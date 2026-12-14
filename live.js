@@ -1,10 +1,32 @@
-/* Ce qui vient d'internet (météo, cours) et le rangement des photos ajoutées. */
+/* Ce qui vient d'internet (position, météo, cours) et le rangement des photos ajoutées. */
 window.Live = (function () {
   'use strict';
 
-  /* ---------- météo : Open-Meteo, seule la ville est envoyée ---------- */
+  /* ---------- position du téléphone ---------- */
+  function json(url) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  /* Arrondie à environ 1 km : c'est tout ce qui sort du téléphone. */
+  function lirePosition() {
+    return new Promise(function (oui, non) {
+      if (!navigator.geolocation) return non(new Error('position'));
+      navigator.geolocation.getCurrentPosition(function (p) {
+        oui({ lat: Math.round(p.coords.latitude * 100) / 100, lon: Math.round(p.coords.longitude * 100) / 100 });
+      }, function (err) {
+        var e = new Error('position'); e.refus = err.code === 1; non(e);
+      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+    });
+  }
+  /* Nom de la ville et pays de la position (BigDataCloud, service gratuit fait pour le navigateur). */
+  function nommer(lat, lon) {
+    return json('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=fr').then(function (d) {
+      return { nom: String(d.city || d.locality || d.principalSubdivision || '').slice(0, 40) || null, pays: /^[A-Z]{2}$/.test(d.countryCode) ? d.countryCode : null };
+    });
+  }
+
+  /* ---------- météo : Open-Meteo ---------- */
   var MKEY = 'mes-comprimes-v1-meteo';
-  var cache = null, encours = null;
+  var cache = null, encours = null, encoursCle = null;
   try { cache = JSON.parse(localStorage.getItem(MKEY) || 'null'); } catch (e) { cache = null; }
 
   function temps(code) {
@@ -19,9 +41,6 @@ window.Live = (function () {
     if (code <= 86) return 'Averses de neige';
     return 'Orage';
   }
-  function json(url) {
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
-  }
   function chercher(ville) {
     var base = 'https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name=' + encodeURIComponent(ville);
     return json(base + '&countryCode=MA').then(function (a) {
@@ -32,21 +51,27 @@ window.Live = (function () {
     });
   }
   /* La météo à montrer : rien si elle date d'un autre jour ou de plus de 3 heures. */
-  function lire(ville) {
-    if (!cache || cache.ville !== ville) return null;
+  function lire(cle) {
+    if (!cache || cache.cle !== cle) return null;
     var age = Date.now() - cache.at;
     if (age > 3 * 3600000 || new Date(cache.at).toDateString() !== new Date().toDateString()) return null;
     return { nom: cache.nom, t: cache.t, min: cache.min, max: cache.max, temps: temps(cache.code) };
   }
-  /* Rafraîchit au besoin. La promesse dit 'neuf', 'pareil', 'ville' (introuvable) ou 'panne'. */
-  function rafraichir(ville) {
-    if (cache && cache.ville === ville && Date.now() - cache.at < 15 * 60000 && lire(ville)) return Promise.resolve('pareil');
-    if (encours) return encours;
-    var lieu = cache && cache.ville === ville ? Promise.resolve({ latitude: cache.lat, longitude: cache.lon, name: cache.nom }) : chercher(ville);
-    encours = lieu.then(function (l) {
+  /* Coordonnées trouvées pour la ville demandée. */
+  function trouve(cle) {
+    return cache && cache.cle === cle ? { lat: cache.lat, lon: cache.lon, nom: cache.nom, pays: cache.pays } : null;
+  }
+  /* lieu : { cle, lat, lon, nom, pays } ou { cle, ville }. La promesse dit 'neuf', 'pareil', 'ville' (introuvable) ou 'panne'. */
+  function rafraichir(lieu) {
+    var cle = lieu.cle;
+    if (cache && cache.cle === cle && Date.now() - cache.at < 15 * 60000 && lire(cle)) return Promise.resolve('pareil');
+    if (encours && encoursCle === cle) return encours;
+    var ou = lieu.lat != null ? Promise.resolve({ latitude: lieu.lat, longitude: lieu.lon, name: lieu.nom, country_code: lieu.pays }) : chercher(lieu.ville);
+    encoursCle = cle;
+    encours = ou.then(function (l) {
       return json('https://api.open-meteo.com/v1/forecast?latitude=' + l.latitude + '&longitude=' + l.longitude +
         '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1').then(function (d) {
-        cache = { ville: ville, nom: l.name, lat: l.latitude, lon: l.longitude, t: Math.round(d.current.temperature_2m), code: d.current.weather_code,
+        cache = { cle: cle, nom: l.name, lat: l.latitude, lon: l.longitude, pays: l.country_code || null, t: Math.round(d.current.temperature_2m), code: d.current.weather_code,
           min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), at: Date.now() };
         try { localStorage.setItem(MKEY, JSON.stringify(cache)); } catch (e) { /* plein */ }
         return 'neuf';
@@ -142,5 +167,5 @@ window.Live = (function () {
     });
   }
 
-  return { meteo: { lire: lire, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire } };
+  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire } };
 })();

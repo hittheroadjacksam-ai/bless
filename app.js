@@ -1,7 +1,7 @@
 /* Les écrans. Les règles des prises sont dans logic.js, les textes dans data.js, l'internet dans live.js. */
 (function () {
   'use strict';
-  var L = window.Logic, D = window.DATA, Live = window.Live;
+  var L = window.Logic, D = window.DATA, Live = window.Live, Priere = window.Priere;
   var KEY = 'mes-comprimes-v1';
   var app = document.getElementById('app');
   var NOM = { matin: 'Matin', midi: 'Midi', soir: 'Soir' };
@@ -10,7 +10,7 @@
 
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
-      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', seen: { ayah: [], mot: [], avis: [] },
+      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, seen: { ayah: [], mot: [], avis: [] },
       morning: null, evening: null, photo: { day: null, index: 0, used: [] } };
   }
   function load() {
@@ -95,6 +95,68 @@
     return '<img class="fond ' + (classe || '') + '" src="' + esc(p.src) + '" alt="" style="object-position:' + p.pos + '"><div class="voile ' + (classe || '') + '" aria-hidden="true"></div>';
   }
 
+  /* ---------- où suis-je ? ---------- */
+  var SEFROU = { ville: 'Sefrou', lat: 33.83, lon: -4.83, nom: 'Sefrou', pays: 'MA' };
+  /* La position du téléphone si elle est suivie, sinon la ville écrite à la main. */
+  function lieu() {
+    var p = state.pos;
+    if (state.geo && p) return { cle: 'geo:' + p.lat + ',' + p.lon, lat: p.lat, lon: p.lon, nom: p.nom || 'Ma position', pays: p.pays };
+    var v = state.villePos && state.villePos.ville === state.ville ? state.villePos : (state.ville === 'Sefrou' ? SEFROU : null);
+    return { cle: state.ville, ville: state.ville, lat: v ? v.lat : null, lon: v ? v.lon : null, nom: v ? v.nom : state.ville, pays: v ? v.pays : null };
+  }
+  function redessiner() {
+    var champ = document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+    if ((ui.view === 'main' || ui.view === 'matin') && !champ) render();
+  }
+  var geoEnCours = false, geoEssai = 0;
+  /* Redemande la position si elle a plus d'une heure (on voyage), ou tout de suite si on le demande.
+     La nuit, une fois la position connue, on ne la redemande pas : aucune question de l'iPhone devant le gros bouton. */
+  function actualiserPosition(force) {
+    if (!state.geo || geoEnCours) return;
+    if (!force) {
+      var h = new Date().getHours();
+      if (state.pos && (h >= 22 || h < 6 || Date.now() - state.pos.at < 3600000)) return;
+      if (Date.now() - geoEssai < 5 * 60000) return;
+    }
+    geoEnCours = true; geoEssai = Date.now();
+    Live.position.lire().then(function (c) {
+      var avant = state.pos, pareil = avant && avant.nom && Math.abs(avant.lat - c.lat) < 0.03 && Math.abs(avant.lon - c.lon) < 0.03;
+      return (pareil ? Promise.resolve(avant) : Live.position.nommer(c.lat, c.lon).catch(function () { return { nom: null, pays: null }; })).then(function (n) {
+        if (!state.geo) return;
+        state.pos = { lat: c.lat, lon: c.lon, nom: n.nom, pays: n.pays, at: Date.now() };
+        state.geoRefus = false;
+        if (force) ui.msg = null;
+        save();
+      });
+    }).catch(function (e) {
+      if (e.refus) { state.geo = false; state.geoRefus = true; save(); }
+      if (force) ui.msg = { text: e.refus ? 'Position refusée. Autorise-la dans les réglages de l’iPhone.' : 'Position introuvable pour le moment.' };
+    }).then(function () {
+      geoEnCours = false;
+      meteo(); salat();
+      if (ui.view === 'main' || ui.view === 'matin') { if (ui.panel === 'meteo') render(); else redessiner(); }
+    });
+  }
+  function salat() {
+    Priere.charger(lieu(), new Date()).then(function (r) { if (r === 'neuf') redessiner(); });
+  }
+  /* Les 5 prières du jour, la prochaine en évidence. Après Isha : le Fajr de demain. */
+  function bandeSalat() {
+    var l = lieu(), now = new Date(), j = Priere.jour(l, now);
+    if (!j) return '<div class="salat"><small>Horaires de salat : en attente de la position</small></div>';
+    var h = j.h.slice(), suivante = -1;
+    for (var i = 0; i < 5; i++) if (h[i] > now) { suivante = i; break; }
+    if (suivante < 0) {
+      var demain = Priere.jour(l, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12));
+      if (demain) h[0] = demain.h[0];
+      suivante = 0;
+    }
+    var note = { officiel: 'officiels (Habous)', secours: 'calculés, en attente des officiels', calcul: 'calculés (18° / 17°)' }[j.source];
+    return '<div class="salat"><div class="cinq">' + Priere.NOMS.map(function (n, i) {
+      return '<div class="priere' + (i === suivante ? ' suivante' : '') + '"><span>' + n + '</span><b>' + hhmm(h[i]) + '</b></div>';
+    }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + '</small></div>';
+  }
+
   /* ---------- écran principal ---------- */
   function contexte() {
     var when = ui.chosen || new Date(), day = L.dayKey(when), slot = L.slotOf(when);
@@ -123,8 +185,8 @@
     return coursVisibles().length ? '<div class="boite slot-cours"><small>Cours TradingView</small><small>internet nécessaire</small></div>' : '';
   }
   function boutonMeteo() {
-    var m = Live.meteo.lire(state.ville);
-    return '<button class="meteo" data-act="panneau" data-arg="meteo" aria-expanded="' + (ui.panel === 'meteo') + '" aria-label="Météo à ' + esc(state.ville) + '">' + svg('soleil') +
+    var l = lieu(), m = Live.meteo.lire(l.cle);
+    return '<button class="meteo" data-act="panneau" data-arg="meteo" aria-expanded="' + (ui.panel === 'meteo') + '" aria-label="Météo à ' + esc(l.nom) + '">' + svg('soleil') +
       '<span><b>' + (m ? m.t + '°' : '—°') + '</b><small>' + (m ? m.min + '° / ' + m.max + '°' : 'indisponible') + '</small></span></button>';
   }
   function avisOuverts() { var now = Date.now(); return D.releves.avis.liste.filter(function (a) { return new Date(a.fin).getTime() > now; }); }
@@ -166,12 +228,14 @@
       }).join('') + '</div>';
     }
     if (ui.panel === 'meteo') {
-      var m = Live.meteo.lire(state.ville);
-      return '<div class="panneau droit" role="dialog" aria-label="Météo"><h2>' + esc(m ? m.nom : state.ville) + '</h2>' +
+      var l = lieu(), m = Live.meteo.lire(l.cle);
+      return '<div class="panneau droit" role="dialog" aria-label="Météo et position"><h2>' + esc(l.nom) + '</h2>' +
         (m ? '<div><b>' + m.t + '°</b> · ' + m.temps + '<br>min ' + m.min + '° · max ' + m.max + '°</div>' : '<div>Météo indisponible pour le moment.</div>') +
-        '<form class="rang" data-act="ville"><input id="ville" aria-label="Changer de ville" placeholder="Changer de ville" maxlength="60" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' +
+        '<button class="bleu" data-act="maposition">' + (state.geo ? 'Actualiser ma position' : 'Utiliser ma position') + '</button>' +
+        '<form class="rang" data-act="ville"><input id="ville" aria-label="Choisir une ville" placeholder="Ou choisir une ville" maxlength="60" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' +
         (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-        '<small>Source : Open-Meteo.com</small></div>';
+        '<small>' + (state.geo ? 'La ville suit ta position, pour la météo et les salats.' : 'Ville choisie à la main.') + '</small>' +
+        '<small>Ta position, à 1 km près, sert à Open-Meteo (météo) et BigDataCloud (nom de la ville).</small></div>';
     }
     if (ui.panel === 'avis') {
       var o = avisOuverts();
@@ -210,7 +274,7 @@
       var on = !ui.off[m.id];
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
-    return '<div class="ecran principal">' + fond() + entete() + panneau() +
+    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases">' + L.SLOTS.map(function (s) { return carte(x.day, s, s === x.slot); }).join('') + '</div>' +
       '<div class="zone-message" role="status">' + message(x) + '</div>' +
@@ -273,12 +337,46 @@
     var k = L.dayKey(d);
     return { texte: 'Comptera pour : ' + dateLongue(fromKey(k)).toLowerCase() + ', ' + NOM[L.slotOf(d)].toLowerCase(), bouton: 'Enregistrer à ' + hhmm(d), ok: true, date: d };
   }
+  function roue(id, n, val) {
+    var crans = '';
+    for (var i = 0; i < n; i++) crans += '<button type="button" class="cran' + (i === val ? ' mi' : '') + '" data-act="cran" data-arg="' + id + ':' + i + '">' + pad(i) + '</button>';
+    return '<div class="roue" id="roue-' + id + '" role="group" aria-label="' + (id === 'h' ? 'Heures' : 'Minutes') + '">' + crans + '</div>';
+  }
+  /* Amène l'heure choisie au milieu des deux roues. */
+  function calerRoues() {
+    [['roue-h', 11], ['roue-m', 14]].forEach(function (x) {
+      var r = document.getElementById(x[0]);
+      if (r) r.scrollTop = Number(ui.h.slice(x[1], x[1] + 2)) * r.firstElementChild.offsetHeight;
+    });
+  }
+  function majApercu() {
+    var a = apercu(), v = document.getElementById('valider');
+    document.getElementById('apercu').textContent = a.texte;
+    v.textContent = a.bouton;
+    v.classList.toggle('grise', !a.ok);
+  }
+  function roueTourne(r) {
+    var n = r.children.length, i = Math.max(0, Math.min(n - 1, Math.round(r.scrollTop / r.firstElementChild.offsetHeight)));
+    if (r.children[i].classList.contains('mi')) return;
+    var avant = r.querySelector('.mi');
+    if (avant) avant.classList.remove('mi');
+    r.children[i].classList.add('mi');
+    var pos = r.id === 'roue-h' ? 11 : 14;
+    ui.h = ui.h.slice(0, pos) + pad(i) + ui.h.slice(pos + 2);
+    ui.lastAct = Date.now();
+    majApercu();
+  }
   function vHeure() {
-    var a = apercu();
+    var a = apercu(), d = ui.h.slice(0, 10), auj = localValue(new Date()).slice(0, 10), hier = L.addDays(auj, -1);
+    function bascule(k, nom) { return '<button class="bascule' + (d === k ? ' on' : '') + '" aria-pressed="' + (d === k) + '" data-act="jourh" data-arg="' + k + '">' + nom + '</button>'; }
     return page('Changer l’heure', 'Exemple : tu l’as pris cette nuit et tu le notes le matin.',
-      '<label class="champ">Jour et heure de la prise<input id="quand" type="datetime-local" value="' + ui.h + '" max="' + localValue(new Date()) + '"></label>' +
-      '<div class="boite large">Avant 5 h, c’est encore « hier ».<br><b id="apercu">' + a.texte + '</b></div>' +
-      '<div class="pied"><button class="principalb" id="valider" data-act="valider">' + a.bouton + '</button><button class="lien" data-act="voir" data-arg="main">Retour sans changer</button></div>');
+      '<div class="deux">' + bascule(auj, 'Aujourd’hui') + bascule(hier, 'Hier') + '</div>' +
+      '<div class="roues">' + roue('h', 24, Number(ui.h.slice(11, 13))) + '<div class="deuxpoints">:</div>' + roue('m', 60, Number(ui.h.slice(14, 16))) + '</div>' +
+      (ui.autreJour || (d !== auj && d !== hier)
+        ? '<label class="champ">Jour de la prise<input id="quand-jour" type="date" value="' + d + '" max="' + auj + '"></label>'
+        : '<button class="lien" data-act="autrejour">Un autre jour</button>') +
+      '<div class="encadre">Avant 5 h, c’est encore « hier ».<br><b id="apercu">' + a.texte + '</b></div>' +
+      '<div class="pied"><button class="principalb' + (a.ok ? '' : ' grise') + '" id="valider" data-act="valider">' + a.bouton + '</button><button class="lien" data-act="voir" data-arg="main">Retour sans changer</button></div>');
   }
   function page(titre, sous, corps) {
     return '<div class="ecran">' + fond('bandeau') + '<div><h1>' + titre + '</h1><div class="sous">' + sous + '</div></div>' + corps + '</div>';
@@ -291,17 +389,17 @@
     if (!liste.length) return page('Mon récap', 'Ajoute d’abord un médicament dans « Ma dose ».', retour());
     if (!liste.some(function (m) { return m.id === ui.recapMed; })) ui.recapMed = liste[0].id;
     var r = L.recap(state, ui.recapMed, ui.recapDays, new Date());
-    var choix = '<div class="rang">' + [7, 30].map(function (n) { return '<button class="puce' + (ui.recapDays === n ? ' on' : '') + '" data-act="periode" data-arg="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>' +
-      '<div class="rang">' + liste.map(function (m) { return '<button class="puce' + (ui.recapMed === m.id ? ' on' : '') + '" data-act="recapmed" data-arg="' + m.id + '">' + esc(m.name) + '</button>'; }).join('') + '</div>';
+    var choix = '<div class="deux">' + [7, 30].map(function (n) { return '<button class="bascule' + (ui.recapDays === n ? ' on' : '') + '" aria-pressed="' + (ui.recapDays === n) + '" data-act="periode" data-arg="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>' +
+      '<div class="rang">' + liste.map(function (m) { return '<button class="choix' + (ui.recapMed === m.id ? ' on' : '') + '" aria-pressed="' + (ui.recapMed === m.id) + '" data-act="recapmed" data-arg="' + m.id + '">' + esc(m.name) + '</button>'; }).join('') + '</div>';
     var corps;
     if (!r.days.length) corps = '<div class="boite large">Le récap commence demain : il compte les journées terminées.</div>';
     else {
       var semaine = r.days.slice(-7);
-      corps = '<div class="total"><b>' + r.taken + ' sur ' + r.expected + '</b><span>prises notées, du ' + dateCourte(r.days[0].day) + ' au ' + dateCourte(r.days[r.days.length - 1].day) + '</span></div>' +
-        '<h2>À quelle heure je le prends</h2><table><tr><th></th><th>En moyenne</th><th>Entre</th></tr>' +
-        L.SLOTS.map(function (s) { var t = r.slots[s]; return '<tr><th>' + NOM[s] + '</th><td>' + (t ? t.avg : '—') + '</td><td>' + (t ? t.min + ' et ' + t.max : '—') + '</td></tr>'; }).join('') + '</table>' +
-        '<h2>Jour par jour</h2><table><tr><th></th>' + semaine.map(function (d) { return '<th>' + fromKey(d.day).toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase() + '</th>'; }).join('') + '</tr>' +
-        L.SLOTS.map(function (s) { return '<tr><th>' + NOM[s] + '</th>' + semaine.map(function (d) { return '<td>' + (d[s] === true ? '✓' : d[s] === false ? '✗' : '·') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
+      corps = '<div class="total bilan vie"><b>' + r.taken + ' sur ' + r.expected + '</b><span>prises notées, du ' + dateCourte(r.days[0].day) + ' au ' + dateCourte(r.days[r.days.length - 1].day) + '</span></div>' +
+        '<h2>À quelle heure je le prends</h2><table class="t vie"><tr><th></th><th>En moyenne</th><th>Entre</th></tr>' +
+        L.SLOTS.map(function (s) { var t = r.slots[s]; return '<tr><th>' + NOM[s] + '</th><td class="moy">' + (t ? t.avg : '—') + '</td><td class="entre">' + (t ? t.min + ' et ' + t.max : '—') + '</td></tr>'; }).join('') + '</table>' +
+        '<h2>Jour par jour</h2><table class="t semaine vie"><tr><th></th>' + semaine.map(function (d) { return '<th>' + fromKey(d.day).toLocaleDateString('fr-FR', { weekday: 'narrow' }).toUpperCase() + '</th>'; }).join('') + '</tr>' +
+        L.SLOTS.map(function (s) { return '<tr><th>' + NOM[s] + '</th>' + semaine.map(function (d) { return d[s] === false ? '<td class="rate">✗</td>' : '<td>' + (d[s] === true ? '✓' : '·') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
         '<small>✗ = rien n’a été noté</small>';
     }
     return page('Mon récap', 'Les journées terminées.', choix + corps + retour());
@@ -428,14 +526,14 @@
     return n;
   }
   function meteoMatin() {
-    var m = Live.meteo.lire(state.ville);
+    var m = Live.meteo.lire(lieu().cle);
     return '<div class="boite meteo-matin">' + svg('soleil') + (m ? '<span><b>' + m.t + '°</b> ' + m.temps + ' · ' + m.min + '° / ' + m.max + '° à ' + esc(m.nom) + '</span>' : '<span>Météo indisponible</span>') + '</div>';
   }
   function vMatin() {
     var a = D.ayahs[ui.ayah];
     return '<div class="ecran matin">' + fond() +
       '<div class="haut-matin"><div class="titre voilee"><h1>Bonjour</h1><div>' + dateLongue(new Date()) + '</div></div>' + caseCours() + '</div>' +
-      meteoMatin() +
+      meteoMatin() + bandeSalat() +
       '<article><small>' + a.theme + '</small><p class="arabe" lang="ar" dir="rtl">' + a.ar + '</p><p>' + a.sens + '</p><b>' + a.ref + '</b><small>Sens simple, pas une traduction officielle</small></article>' +
       '<div class="pied"><button class="secondaire" data-act="autreayah">Une autre ayah</button><button class="principalb" data-act="commencer">Commencer ma journée</button></div></div>';
   }
@@ -457,18 +555,23 @@
   function render() {
     ui.minute = hhmm(new Date());
     app.innerHTML = VUES[ui.view]();
+    if (ui.view === 'heure') calerRoues();
     placerCours();
   }
   function meteo() {
-    var ville = state.ville;
-    return Live.meteo.rafraichir(ville).then(function (r) {
-      var champ = document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
-      if (r === 'neuf' && (ui.view === 'main' || ui.view === 'matin') && !champ) render();
+    var l = lieu();
+    return Live.meteo.rafraichir(l).then(function (r) {
+      var v = l.ville && Live.meteo.trouve(l.cle);
+      if (v && (!state.villePos || state.villePos.ville !== l.ville)) {
+        state.villePos = { ville: l.ville, lat: v.lat, lon: v.lon, nom: v.nom, pays: v.pays };
+        save(); salat();
+      }
+      if (r === 'neuf') redessiner();
       return r;
     });
   }
   function ouvrir(v) {
-    if (v === 'heure') ui.h = localValue(ui.chosen || new Date());
+    if (v === 'heure') { ui.h = localValue(ui.chosen || new Date()); ui.autreJour = false; }
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     ui.view = v; ui.panel = null; ui.msg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
@@ -484,14 +587,26 @@
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
+    maposition: function () {
+      state.geo = true; state.geoRefus = false; save();
+      ui.msg = { text: 'Je cherche ta position…' }; render();
+      geoEssai = 0;
+      actualiserPosition(true);
+    },
     ville: function () {
-      var nom = document.getElementById('ville').value.trim(), avant = state.ville;
+      var nom = document.getElementById('ville').value.trim();
       if (!nom) return;
-      state.ville = nom; ui.msg = { text: 'Je cherche…' }; save(); render();
-      Live.meteo.rafraichir(nom).then(function (r) {
-        if (state.ville !== nom) return;
-        if (r === 'ville') { state.ville = avant; ui.msg = { text: 'Ville introuvable. Vérifie l’orthographe.' }; save(); }
-        else ui.msg = r === 'panne' ? { text: 'Pas de connexion pour le moment.' } : null;
+      ui.msg = { text: 'Je cherche…' }; render();
+      var essai = { cle: nom, ville: nom };
+      Live.meteo.rafraichir(essai).then(function (r) {
+        var v = Live.meteo.trouve(nom);
+        if (r === 'ville') ui.msg = { text: 'Ville introuvable. Vérifie l’orthographe.' };
+        else if (!v) ui.msg = { text: 'Pas de connexion pour le moment.' };
+        else {
+          state.ville = nom; state.geo = false;
+          state.villePos = { ville: nom, lat: v.lat, lon: v.lon, nom: v.nom, pays: v.pays };
+          ui.msg = null; save(); salat();
+        }
         render();
       });
     },
@@ -505,6 +620,12 @@
     noter: function () { ui.panel = null; noter(ui.chosen || new Date()); },
     forcer: function (slot) { noter(ui.chosen || new Date(), slot); },
     maintenant: function () { ui.chosen = null; ui.msg = null; render(); },
+    jourh: function (k) { ui.h = k + ui.h.slice(10); ui.autreJour = false; render(); },
+    autrejour: function () { ui.autreJour = true; render(); },
+    cran: function (arg) {
+      var p = arg.split(':'), r = document.getElementById('roue-' + p[0]);
+      r.scrollTo({ top: Number(p[1]) * r.firstElementChild.offsetHeight, behavior: 'smooth' });
+    },
     annuler: annuler,
     valider: function () {
       var a = apercu();
@@ -591,7 +712,9 @@
     state.tasks = L.rollTasks(state.tasks, today());
     if (state.tasks.length !== avant) save();
     var m = moment();
+    actualiserPosition();
     meteo();
+    salat();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
     if (ui.view === 'main') render();
@@ -609,14 +732,13 @@
   });
   app.addEventListener('input', function (ev) {
     ui.lastAct = Date.now();
-    if (ev.target.id === 'quand') {
-      ui.h = ev.target.value;
-      var a = apercu();
-      document.getElementById('apercu').textContent = a.texte;
-      document.getElementById('valider').textContent = a.bouton;
-    }
   });
+  /* le défilement ne remonte pas : on l'écoute à la descente */
+  app.addEventListener('scroll', function (ev) {
+    if (ev.target.classList && ev.target.classList.contains('roue')) roueTourne(ev.target);
+  }, true);
   app.addEventListener('change', function (ev) {
+    if (ev.target.id === 'quand-jour' && ev.target.value) { ui.h = ev.target.value + ui.h.slice(10); ui.autreJour = true; render(); }
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
   });
