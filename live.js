@@ -57,6 +57,7 @@ window.Live = (function () {
 
   /* ---------- cours : widgets TradingView, posés par-dessus la case (les déplacer les rechargerait) ---------- */
   var SYMBOLES = { masi: 'CSEMA:MASI', or: 'OANDA:XAUUSD', brent: 'TVC:UKOIL' };
+  var NOMS = { masi: 'MASI · différé', or: 'Or · $ l’once', brent: 'Brent · $ baril' };
   var construit = '', tour = 0;
   function boite() { return document.getElementById('cours'); }
   function montrerUn() {
@@ -70,13 +71,15 @@ window.Live = (function () {
     boite().textContent = '';
     ids.forEach(function (id) {
       var w = document.createElement('div'); w.className = 'widget';
+      var nom = document.createElement('div'); nom.className = 'nom'; nom.textContent = NOMS[id];
+      var cadre = document.createElement('div'); cadre.className = 'cadre';
       var c = document.createElement('div'); c.className = 'tradingview-widget-container';
       var dedans = document.createElement('div'); dedans.className = 'tradingview-widget-container__widget';
       var s = document.createElement('script');
       s.async = true;
       s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-single-quote.js';
-      s.text = JSON.stringify({ symbol: SYMBOLES[id], width: 180, colorTheme: sombre ? 'dark' : 'light', isTransparent: true, locale: 'fr' });
-      c.appendChild(dedans); c.appendChild(s); w.appendChild(c); boite().appendChild(w);
+      s.text = JSON.stringify({ symbol: SYMBOLES[id], width: 200, colorTheme: sombre ? 'dark' : 'light', isTransparent: true, locale: 'fr' });
+      c.appendChild(dedans); c.appendChild(s); cadre.appendChild(c); w.appendChild(nom); w.appendChild(cadre); boite().appendChild(w);
     });
     montrerUn();
   }

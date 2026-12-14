@@ -61,10 +61,16 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .fao small { font-size: 10px; }
 .bas { color: var(--rouge); font-size: 12px; }
 
-/* cours : widget de 180 px réduit pour tenir dans la case */
+/* cours : le nom écrit par l'app, puis le widget de 200 px réduit pour tenir dans la case */
 #cours { position: absolute; z-index: 5; overflow: hidden; border-radius: 14px; visibility: hidden; }
-#cours .widget { position: absolute; top: 0; left: 0; width: 180px; transform: scale(.71); transform-origin: top left; }
-#cours .widget:has(iframe) { background: var(--fond); }
+#cours .widget { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; }
+#cours .widget:has(iframe) { background: var(--fond); border: 1px solid var(--bord); }
+#cours .widget:not(:has(iframe)) .nom { display: none; }
+#cours .nom { font-size: 11px; font-weight: 700; }
+#cours .cadre { width: 126px; height: 45px; overflow: hidden; }
+#cours .tradingview-widget-container { width: 200px; transform: scale(.63); transform-origin: top left; }
+/* sans cela, le navigateur met un fond blanc sous le widget en mode sombre */
+#cours iframe { color-scheme: light; }
 
 .cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .case { background: rgba(20, 80, 184, .84); color: #fff; border: 1px solid rgba(255, 255, 255, .5); border-radius: 18px; padding: 8px 4px; text-align: center; font-size: 14px; animation: lueur 3.2s ease-in-out infinite; }
@@ -83,9 +89,9 @@ header { display: flex; justify-content: space-between; align-items: flex-start;
 .heure { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .choisie { border: 3px solid var(--cadre); border-radius: 18px; padding: 4px; }
 .gros {
-  align-self: center; flex: none; width: 176px; height: 176px; border-radius: 50%; padding: 10px; overflow: hidden; overflow-wrap: anywhere;
+  align-self: center; flex: none; width: 176px; height: 176px; border-radius: 50%; padding: 6px; overflow: hidden; overflow-wrap: anywhere;
   border: 4px solid rgba(255, 255, 255, .7); background: radial-gradient(circle at 35% 30%, #4C93FF, #1450B8 75%); color: #fff;
-  font-size: 22px; font-weight: 800; animation: lueur 3.2s ease-in-out infinite;
+  font-size: 21px; font-weight: 800; animation: lueur 3.2s ease-in-out infinite;
 }
 .gros .nom { display: block; font-size: 16px; }
 .gros:active { transform: scale(.97); }
@@ -174,7 +180,7 @@ article h2.arabe { font-size: 26px; }
   .case .signe { font-size: 19px; }
   .case .petit { display: none; }
   .heure { font-size: 28px; }
-  .gros { width: 136px; height: 136px; font-size: 18px; }
+  .gros { width: 136px; height: 136px; font-size: 17px; }
   .gros .nom { font-size: 13px; }
   .puce { min-height: 36px; }
   .panneau.gauche { top: 190px; }
