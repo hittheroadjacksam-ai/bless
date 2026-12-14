@@ -1,0 +1,518 @@
+/* Fabriqué par gen_data.py. */
+window.DATA = {
+ "ayahs": [
+  {
+   "ar": "وَإِذَا مَرِضۡتُ فَهُوَ يَشۡفِينِ",
+   "sens": "Et quand je tombe malade, c'est Lui qui me guérit.",
+   "theme": "Santé",
+   "ref": "Ash-Shu‘arâ’, 26:80"
+  },
+  {
+   "ar": "وَنُنَزِّلُ مِنَ ٱلۡقُرۡءَانِ مَا هُوَ شِفَآءࣱ وَرَحۡمَةࣱ لِّلۡمُؤۡمِنِينَ وَلَا يَزِيدُ ٱلظَّـٰلِمِينَ إِلَّا خَسَارࣰا",
+   "sens": "Nous faisons descendre dans le Coran une guérison et une miséricorde pour les croyants ; les injustes, eux, n'y gagnent qu'en perte.",
+   "theme": "Santé",
+   "ref": "Al-Isrâ’, 17:82"
+  },
+  {
+   "ar": "يَـٰٓأَيُّهَا ٱلنَّاسُ قَدۡ جَآءَتۡكُم مَّوۡعِظَةࣱ مِّن رَّبِّكُمۡ وَشِفَآءࣱ لِّمَا فِي ٱلصُّدُورِ وَهُدࣰى وَرَحۡمَةࣱ لِّلۡمُؤۡمِنِينَ",
+   "sens": "Ô les gens ! Un rappel vous est venu de votre Seigneur, une guérison pour ce qui est dans les cœurs, un guide et une miséricorde pour les croyants.",
+   "theme": "Santé",
+   "ref": "Yûnus, 10:57"
+  },
+  {
+   "ar": "يَخۡرُجُ مِنۢ بُطُونِهَا شَرَابࣱ مُّخۡتَلِفٌ أَلۡوَٰنُهُۥ فِيهِ شِفَآءࣱ لِّلنَّاسِۚ",
+   "sens": "De leur ventre sort une boisson aux couleurs variées, dans laquelle il y a une guérison pour les gens.",
+   "theme": "Santé",
+   "ref": "An-Nahl, 16:69 (extrait)"
+  },
+  {
+   "ar": "وَأَنفِقُواْ فِي سَبِيلِ ٱللَّهِ وَلَا تُلۡقُواْ بِأَيۡدِيكُمۡ إِلَى ٱلتَّهۡلُكَةِ وَأَحۡسِنُوٓاْۚ إِنَّ ٱللَّهَ يُحِبُّ ٱلۡمُحۡسِنِينَ",
+   "sens": "Dépensez dans le chemin d'Allah, ne vous exposez pas vous-mêmes à votre perte et faites le bien : Allah aime ceux qui font le bien.",
+   "theme": "Santé",
+   "ref": "Al-Baqara, 2:195"
+  },
+  {
+   "ar": "يَٰبَنِيٓ ءَادَمَ خُذُواْ زِينَتَكُمۡ عِندَ كُلِّ مَسۡجِدࣲ وَكُلُواْ وَٱشۡرَبُواْ وَلَا تُسۡرِفُوٓاْۚ إِنَّهُۥ لَا يُحِبُّ ٱلۡمُسۡرِفِينَ",
+   "sens": "Ô fils d'Adam, portez vos beaux habits à chaque prière. Mangez et buvez, mais sans excès : Il n'aime pas les gens excessifs.",
+   "theme": "Santé",
+   "ref": "Al-A‘râf, 7:31"
+  },
+  {
+   "ar": "لَا يُكَلِّفُ ٱللَّهُ نَفۡسًا إِلَّا وُسۡعَهَاۚ",
+   "sens": "Allah n'impose à personne plus que ce qu'il peut porter.",
+   "theme": "Le sens de la vie",
+   "ref": "Al-Baqara, 2:286 (extrait)"
+  },
+  {
+   "ar": "فَإِنَّ مَعَ ٱلۡعُسۡرِ يُسۡرًا",
+   "sens": "Avec la difficulté vient la facilité.",
+   "theme": "Le sens de la vie",
+   "ref": "Ash-Sharh, 94:5"
+  },
+  {
+   "ar": "ٱلَّذِينَ ءَامَنُواْ وَتَطۡمَئِنُّ قُلُوبُهُم بِذِكۡرِ ٱللَّهِۗ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ",
+   "sens": "Ceux qui croient, et dont les cœurs s'apaisent au rappel d'Allah. C'est au rappel d'Allah que les cœurs s'apaisent.",
+   "theme": "Le sens de la vie",
+   "ref": "Ar-Ra‘d, 13:28"
+  },
+  {
+   "ar": "لَا تَقۡنَطُواْ مِن رَّحۡمَةِ ٱللَّهِۚ إِنَّ ٱللَّهَ يَغۡفِرُ ٱلذُّنُوبَ جَمِيعًاۚ",
+   "sens": "Ne désespérez pas de la miséricorde d'Allah : Allah pardonne tous les péchés.",
+   "theme": "Le sens de la vie",
+   "ref": "Az-Zumar, 39:53 (extrait)"
+  },
+  {
+   "ar": "يَـٰٓأَيُّهَا ٱلَّذِينَ ءَامَنُواْ ٱسۡتَعِينُواْ بِٱلصَّبۡرِ وَٱلصَّلَوٰةِۚ إِنَّ ٱللَّهَ مَعَ ٱلصَّـٰبِرِينَ",
+   "sens": "Ô vous qui croyez, cherchez secours dans la patience et la prière : Allah est avec les patients.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Al-Baqara, 2:153"
+  },
+  {
+   "ar": "مَنۡ عَمِلَ صَٰلِحࣰا مِّن ذَكَرٍ أَوۡ أُنثَىٰ وَهُوَ مُؤۡمِنࣱ فَلَنُحۡيِيَنَّهُۥ حَيَوٰةࣰ طَيِّبَةࣰۖ وَلَنَجۡزِيَنَّهُمۡ أَجۡرَهُم بِأَحۡسَنِ مَا كَانُواْ يَعۡمَلُونَ",
+   "sens": "Toute personne croyante, homme ou femme, qui fait le bien, Nous lui donnerons une vie bonne et Nous la récompenserons selon le meilleur de ses actes.",
+   "theme": "Faire le bien",
+   "ref": "An-Nahl, 16:97"
+  },
+  {
+   "ar": "إِنَّ ٱللَّهَ يَأۡمُرُ بِٱلۡعَدۡلِ وَٱلۡإِحۡسَٰنِ وَإِيتَآيِٕ ذِي ٱلۡقُرۡبَىٰ وَيَنۡهَىٰ عَنِ ٱلۡفَحۡشَآءِ وَٱلۡمُنكَرِ وَٱلۡبَغۡيِۚ يَعِظُكُمۡ لَعَلَّكُمۡ تَذَكَّرُونَ",
+   "sens": "Allah ordonne la justice, la bonté et l'aide aux proches. Il interdit la turpitude, le mal et l'injustice. Il vous conseille pour que vous vous souveniez.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "An-Nahl, 16:90"
+  },
+  {
+   "ar": "وَقَضَىٰ رَبُّكَ أَلَّا تَعۡبُدُوٓاْ إِلَّآ إِيَّاهُ وَبِٱلۡوَٰلِدَيۡنِ إِحۡسَٰنًاۚ",
+   "sens": "Ton Seigneur a ordonné de n'adorer que Lui et d'être bon envers ses père et mère.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Al-Isrâ’, 17:23 (extrait)"
+  },
+  {
+   "ar": "يَٰبُنَيَّ أَقِمِ ٱلصَّلَوٰةَ وَأۡمُرۡ بِٱلۡمَعۡرُوفِ وَٱنۡهَ عَنِ ٱلۡمُنكَرِ وَٱصۡبِرۡ عَلَىٰ مَآ أَصَابَكَۖ إِنَّ ذَٰلِكَ مِنۡ عَزۡمِ ٱلۡأُمُورِ",
+   "sens": "Mon fils, accomplis la prière, encourage le bien, empêche le mal et supporte avec patience ce qui t'arrive : cela demande de la détermination.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Luqmân, 31:17"
+  },
+  {
+   "ar": "وَلَا تُصَعِّرۡ خَدَّكَ لِلنَّاسِ وَلَا تَمۡشِ فِي ٱلۡأَرۡضِ مَرَحًاۖ إِنَّ ٱللَّهَ لَا يُحِبُّ كُلَّ مُخۡتَالࣲ فَخُورࣲ",
+   "sens": "Ne regarde pas les gens de haut et ne marche pas avec arrogance : Allah n'aime pas l'orgueilleux plein de vantardise.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Luqmân, 31:18"
+  },
+  {
+   "ar": "يَـٰٓأَيُّهَا ٱلنَّاسُ إِنَّا خَلَقۡنَٰكُم مِّن ذَكَرࣲ وَأُنثَىٰ وَجَعَلۡنَٰكُمۡ شُعُوبࣰا وَقَبَآئِلَ لِتَعَارَفُوٓاْۚ إِنَّ أَكۡرَمَكُمۡ عِندَ ٱللَّهِ أَتۡقَىٰكُمۡۚ إِنَّ ٱللَّهَ عَلِيمٌ خَبِيرࣱ",
+   "sens": "Ô les gens, Nous vous avons créés d'un homme et d'une femme, et faits peuples et tribus pour que vous vous connaissiez. Le plus noble auprès d'Allah est le plus pieux.",
+   "theme": "Le sens de la vie",
+   "ref": "Al-Hujurât, 49:13"
+  },
+  {
+   "ar": "وَتَعَاوَنُواْ عَلَى ٱلۡبِرِّ وَٱلتَّقۡوَىٰۖ وَلَا تَعَاوَنُواْ عَلَى ٱلۡإِثۡمِ وَٱلۡعُدۡوَٰنِۚ",
+   "sens": "Entraidez-vous dans le bien et la piété, pas dans le péché et l'agression.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Al-Mâ’ida, 5:2 (extrait)"
+  },
+  {
+   "ar": "مَّثَلُ ٱلَّذِينَ يُنفِقُونَ أَمۡوَٰلَهُمۡ فِي سَبِيلِ ٱللَّهِ كَمَثَلِ حَبَّةٍ أَنۢبَتَتۡ سَبۡعَ سَنَابِلَ فِي كُلِّ سُنۢبُلَةࣲ مِّاْئَةُ حَبَّةࣲۗ وَٱللَّهُ يُضَٰعِفُ لِمَن يَشَآءُۚ وَٱللَّهُ وَٰسِعٌ عَلِيمٌ",
+   "sens": "Ceux qui donnent de leurs biens dans le chemin d'Allah sont comme un grain qui produit sept épis de cent grains chacun. Allah multiplie pour qui Il veut.",
+   "theme": "Faire le bien",
+   "ref": "Al-Baqara, 2:261"
+  },
+  {
+   "ar": "لَن تَنَالُواْ ٱلۡبِرَّ حَتَّىٰ تُنفِقُواْ مِمَّا تُحِبُّونَۚ وَمَا تُنفِقُواْ مِن شَيۡءࣲ فَإِنَّ ٱللَّهَ بِهِۦ عَلِيمࣱ",
+   "sens": "Vous n'atteindrez la vraie bonté qu'en donnant de ce que vous aimez. Tout ce que vous donnez, Allah le sait.",
+   "theme": "Faire le bien",
+   "ref": "Âl ‘Imrân, 3:92"
+  },
+  {
+   "ar": "فَمَن يَعۡمَلۡ مِثۡقَالَ ذَرَّةٍ خَيۡرࣰا يَرَهُۥ",
+   "sens": "Quiconque fait le poids d'un atome de bien le verra.",
+   "theme": "Faire le bien",
+   "ref": "Az-Zalzala, 99:7"
+  },
+  {
+   "ar": "هَلۡ جَزَآءُ ٱلۡإِحۡسَٰنِ إِلَّا ٱلۡإِحۡسَٰنُ",
+   "sens": "La récompense du bien est-elle autre chose que le bien ?",
+   "theme": "Faire le bien",
+   "ref": "Ar-Rahmân, 55:60"
+  },
+  {
+   "ar": "وَلَا تُفۡسِدُواْ فِي ٱلۡأَرۡضِ بَعۡدَ إِصۡلَٰحِهَا وَٱدۡعُوهُ خَوۡفࣰا وَطَمَعًاۚ إِنَّ رَحۡمَتَ ٱللَّهِ قَرِيبࣱ مِّنَ ٱلۡمُحۡسِنِينَ",
+   "sens": "Ne semez pas le désordre sur terre après qu'elle a été mise en ordre. Invoquez-Le avec crainte et espoir : la miséricorde d'Allah est proche de ceux qui font le bien.",
+   "theme": "Faire le bien",
+   "ref": "Al-A‘râf, 7:56"
+  },
+  {
+   "ar": "وَٱصۡبِرۡ فَإِنَّ ٱللَّهَ لَا يُضِيعُ أَجۡرَ ٱلۡمُحۡسِنِينَ",
+   "sens": "Sois patient : Allah ne laisse pas perdre la récompense de ceux qui font le bien.",
+   "theme": "Faire le bien",
+   "ref": "Hûd, 11:115"
+  },
+  {
+   "ar": "وَلَا تَسۡتَوِي ٱلۡحَسَنَةُ وَلَا ٱلسَّيِّئَةُۚ ٱدۡفَعۡ بِٱلَّتِي هِيَ أَحۡسَنُ فَإِذَا ٱلَّذِي بَيۡنَكَ وَبَيۡنَهُۥ عَدَٰوَةࣱ كَأَنَّهُۥ وَلِيٌّ حَمِيمࣱ",
+   "sens": "La bonne action et la mauvaise ne se valent pas. Réponds par ce qui est meilleur, et celui qui était ton ennemi deviendra comme un ami proche.",
+   "theme": "Faire le bien",
+   "ref": "Fussilat, 41:34"
+  },
+  {
+   "ar": "لَئِن شَكَرۡتُمۡ لَأَزِيدَنَّكُمۡۖ",
+   "sens": "Si vous êtes reconnaissants, Je vous donnerai davantage.",
+   "theme": "Le sens de la vie",
+   "ref": "Ibrâhîm, 14:7 (extrait)"
+  },
+  {
+   "ar": "وَمَن يَتَوَكَّلۡ عَلَى ٱللَّهِ فَهُوَ حَسۡبُهُۥٓۚ",
+   "sens": "Celui qui place sa confiance en Allah, Allah lui suffit.",
+   "theme": "Le sens de la vie",
+   "ref": "At-Talâq, 65:3 (extrait)"
+  },
+  {
+   "ar": "فَٱسۡتَبِقُواْ ٱلۡخَيۡرَٰتِۚ",
+   "sens": "Rivalisez dans les bonnes actions.",
+   "theme": "Faire le bien",
+   "ref": "Al-Baqara, 2:148 (extrait)"
+  },
+  {
+   "ar": "ٱلَّذِي خَلَقَ ٱلۡمَوۡتَ وَٱلۡحَيَوٰةَ لِيَبۡلُوَكُمۡ أَيُّكُمۡ أَحۡسَنُ عَمَلࣰاۚ وَهُوَ ٱلۡعَزِيزُ ٱلۡغَفُورُ",
+   "sens": "Il a créé la mort et la vie pour éprouver qui de vous agit le mieux. Il est le Tout-Puissant, le Pardonneur.",
+   "theme": "Le sens de la vie",
+   "ref": "Al-Mulk, 67:2"
+  },
+  {
+   "ar": "وَمَا خَلَقۡتُ ٱلۡجِنَّ وَٱلۡإِنسَ إِلَّا لِيَعۡبُدُونِ",
+   "sens": "Je n'ai créé les djinns et les humains que pour qu'ils M'adorent.",
+   "theme": "Le sens de la vie",
+   "ref": "Adh-Dhâriyât, 51:56"
+  },
+  {
+   "ar": "ٱلۡمَالُ وَٱلۡبَنُونَ زِينَةُ ٱلۡحَيَوٰةِ ٱلدُّنۡيَاۖ وَٱلۡبَٰقِيَٰتُ ٱلصَّـٰلِحَٰتُ خَيۡرٌ عِندَ رَبِّكَ ثَوَابࣰا وَخَيۡرٌ أَمَلࣰا",
+   "sens": "Les biens et les enfants sont la parure de cette vie. Mais les bonnes œuvres qui restent valent mieux auprès de ton Seigneur, pour la récompense et pour l'espoir.",
+   "theme": "Le sens de la vie",
+   "ref": "Al-Kahf, 18:46"
+  },
+  {
+   "ar": "فَإِذَا عَزَمۡتَ فَتَوَكَّلۡ عَلَى ٱللَّهِۚ إِنَّ ٱللَّهَ يُحِبُّ ٱلۡمُتَوَكِّلِينَ",
+   "sens": "Quand tu as pris ta décision, fais confiance à Allah : Il aime ceux qui Lui font confiance.",
+   "theme": "Ce qu'Allah nous demande",
+   "ref": "Âl ‘Imrân, 3:159 (extrait)"
+  }
+ ],
+ "mots": [
+  {
+   "fr": "Sérénité",
+   "frEx": "J'ai abordé la réunion avec sérénité.",
+   "en": "Serenity",
+   "enEx": "She answered with serenity.",
+   "ar": "السكينة",
+   "arEx": "أسأل الله السكينة.",
+   "sens": "Un calme profond, même quand tout bouge autour."
+  },
+  {
+   "fr": "Persévérance",
+   "frEx": "Sa persévérance a fini par payer.",
+   "en": "Perseverance",
+   "enEx": "Perseverance beats talent.",
+   "ar": "المثابرة",
+   "arEx": "النجاح ثمرة المثابرة.",
+   "sens": "Continuer malgré les difficultés."
+  },
+  {
+   "fr": "Bienveillance",
+   "frEx": "Il corrige toujours avec bienveillance.",
+   "en": "Kindness",
+   "enEx": "Treat people with kindness.",
+   "ar": "الرفق",
+   "arEx": "الرفق يزين كل شيء.",
+   "sens": "Vouloir du bien et le montrer avec douceur."
+  },
+  {
+   "fr": "Résilience",
+   "frEx": "La famille a montré une grande résilience.",
+   "en": "Resilience",
+   "enEx": "Resilience helps us recover.",
+   "ar": "الصمود",
+   "arEx": "أظهر الفريق صموداً كبيراً.",
+   "sens": "Se relever après un coup dur."
+  },
+  {
+   "fr": "Gratitude",
+   "frEx": "Je garde de la gratitude pour mon équipe.",
+   "en": "Gratitude",
+   "enEx": "Gratitude changes the day.",
+   "ar": "الامتنان",
+   "arEx": "أشعر بالامتنان لكل من ساعدني.",
+   "sens": "Reconnaître le bien reçu."
+  },
+  {
+   "fr": "Discernement",
+   "frEx": "Il faut du discernement avant de trancher.",
+   "en": "Discernment",
+   "enEx": "Good leaders show discernment.",
+   "ar": "البصيرة",
+   "arEx": "يتخذ قراراته عن بصيرة.",
+   "sens": "Voir juste et distinguer ce qui compte."
+  },
+  {
+   "fr": "Concision",
+   "frEx": "Merci d'écrire avec concision.",
+   "en": "Conciseness",
+   "enEx": "Conciseness saves time.",
+   "ar": "الإيجاز",
+   "arEx": "خير الكلام ما فيه إيجاز.",
+   "sens": "Dire beaucoup en peu de mots."
+  },
+  {
+   "fr": "Assiduité",
+   "frEx": "Son assiduité est remarquée.",
+   "en": "Diligence",
+   "enEx": "Diligence builds trust.",
+   "ar": "المواظبة",
+   "arEx": "المواظبة سر التقدم.",
+   "sens": "Être présent et régulier dans ce qu’on fait."
+  },
+  {
+   "fr": "Pertinence",
+   "frEx": "Ta remarque est d'une grande pertinence.",
+   "en": "Relevance",
+   "enEx": "Check the relevance of the data.",
+   "ar": "الملاءمة",
+   "arEx": "نتحقق من ملاءمة العرض.",
+   "sens": "Ce qui tombe juste, qui sert le sujet."
+  },
+  {
+   "fr": "Anticipation",
+   "frEx": "Un bon dossier demande de l'anticipation.",
+   "en": "Foresight",
+   "enEx": "Foresight avoids delays.",
+   "ar": "الاستباق",
+   "arEx": "الاستباق يجنبنا التأخير.",
+   "sens": "Préparer avant que le problème arrive."
+  },
+  {
+   "fr": "Intégrité",
+   "frEx": "On le respecte pour son intégrité.",
+   "en": "Integrity",
+   "enEx": "Integrity is not negotiable.",
+   "ar": "النزاهة",
+   "arEx": "النزاهة أساس العمل العمومي.",
+   "sens": "Rester honnête, même sans témoin."
+  },
+  {
+   "fr": "Sollicitude",
+   "frEx": "Elle a demandé des nouvelles avec sollicitude.",
+   "en": "Thoughtfulness",
+   "enEx": "Thank you for your thoughtfulness.",
+   "ar": "العناية",
+   "arEx": "يحيط والديه بالعناية.",
+   "sens": "Une attention sincère portée à quelqu'un."
+  },
+  {
+   "fr": "Sobriété",
+   "frEx": "Une présentation d'une belle sobriété.",
+   "en": "Restraint",
+   "enEx": "He spends with restraint.",
+   "ar": "القناعة",
+   "arEx": "القناعة كنز لا يفنى.",
+   "sens": "Se contenter de ce qu'il faut, sans excès."
+  },
+  {
+   "fr": "Magnanimité",
+   "frEx": "Il a pardonné avec magnanimité.",
+   "en": "Magnanimity",
+   "enEx": "She showed magnanimity in victory.",
+   "ar": "الشهامة",
+   "arEx": "عُرف بالشهامة والكرم.",
+   "sens": "La grandeur de cœur."
+  },
+  {
+   "fr": "Probité",
+   "frEx": "Sa probité inspire confiance.",
+   "en": "Probity",
+   "enEx": "The role requires probity.",
+   "ar": "الاستقامة",
+   "arEx": "الاستقامة طريق الثقة.",
+   "sens": "Une honnêteté rigoureuse."
+  },
+  {
+   "fr": "Concertation",
+   "frEx": "La décision est prise après concertation.",
+   "en": "Consultation",
+   "enEx": "We decided after consultation.",
+   "ar": "التشاور",
+   "arEx": "التشاور يقوي القرار.",
+   "sens": "Demander les avis avant de décider."
+  },
+  {
+   "fr": "Rigueur",
+   "frEx": "Ce cahier des charges exige de la rigueur.",
+   "en": "Rigour",
+   "enEx": "The audit was done with rigour.",
+   "ar": "الدقة",
+   "arEx": "نعمل بدقة وإتقان.",
+   "sens": "Travailler avec précision, sans rien laisser au hasard."
+  },
+  {
+   "fr": "Apaisement",
+   "frEx": "Ses mots ont apporté un apaisement.",
+   "en": "Relief",
+   "enEx": "The news brought relief.",
+   "ar": "الطمأنينة",
+   "arEx": "وجد في الصلاة طمأنينة.",
+   "sens": "Le retour au calme."
+  },
+  {
+   "fr": "Éphémère",
+   "frEx": "La colère est souvent éphémère.",
+   "en": "Fleeting",
+   "enEx": "Fame can be fleeting.",
+   "ar": "العابر",
+   "arEx": "هذا غضب عابر.",
+   "sens": "Qui ne dure pas."
+  },
+  {
+   "fr": "Opportun",
+   "frEx": "Le moment est opportun pour en parler.",
+   "en": "Timely",
+   "enEx": "Your reminder was timely.",
+   "ar": "المناسب",
+   "arEx": "هذا هو الوقت المناسب.",
+   "sens": "Qui arrive au bon moment."
+  },
+  {
+   "fr": "Tempérance",
+   "frEx": "La tempérance protège la santé.",
+   "en": "Temperance",
+   "enEx": "Temperance is a quiet strength.",
+   "ar": "الاعتدال",
+   "arEx": "الاعتدال في الأكل صحة.",
+   "sens": "Garder la juste mesure."
+  },
+  {
+   "fr": "Ténacité",
+   "frEx": "Avec ténacité, il a bouclé le projet.",
+   "en": "Tenacity",
+   "enEx": "Her tenacity impressed everyone.",
+   "ar": "العزيمة",
+   "arEx": "بالعزيمة نتجاوز الصعاب.",
+   "sens": "Ne pas lâcher ce qu'on a commencé."
+  },
+  {
+   "fr": "Empathie",
+   "frEx": "Écouter avec empathie change tout.",
+   "en": "Empathy",
+   "enEx": "Empathy opens doors.",
+   "ar": "التعاطف",
+   "arEx": "أظهر تعاطفاً صادقاً.",
+   "sens": "Comprendre ce que l'autre ressent."
+  },
+  {
+   "fr": "Altruisme",
+   "frEx": "Son altruisme est un exemple.",
+   "en": "Selflessness",
+   "enEx": "Selflessness makes teams strong.",
+   "ar": "الإيثار",
+   "arEx": "الإيثار خلق نبيل.",
+   "sens": "Penser aux autres avant soi."
+  },
+  {
+   "fr": "Humilité",
+   "frEx": "Il accepte la critique avec humilité.",
+   "en": "Humility",
+   "enEx": "Humility helps us learn.",
+   "ar": "التواضع",
+   "arEx": "التواضع يرفع صاحبه.",
+   "sens": "Ne pas se croire au-dessus des autres."
+  },
+  {
+   "fr": "Lucidité",
+   "frEx": "Gardons notre lucidité.",
+   "en": "Clear-headedness",
+   "enEx": "Stress reduces clear-headedness.",
+   "ar": "الوعي",
+   "arEx": "نتعامل مع الأمر بوعي.",
+   "sens": "Voir la situation telle qu’elle est."
+  },
+  {
+   "fr": "Efficience",
+   "frEx": "Cette méthode améliore l'efficience.",
+   "en": "Efficiency",
+   "enEx": "Efficiency saves public money.",
+   "ar": "النجاعة",
+   "arEx": "نسعى إلى النجاعة في التدبير.",
+   "sens": "Obtenir le résultat avec le moins de moyens."
+  },
+  {
+   "fr": "Transparence",
+   "frEx": "La procédure se fait en toute transparence.",
+   "en": "Transparency",
+   "enEx": "Transparency builds confidence.",
+   "ar": "الشفافية",
+   "arEx": "الشفافية تعزز الثقة.",
+   "sens": "Agir au grand jour, sans rien cacher."
+  },
+  {
+   "fr": "Exemplarité",
+   "frEx": "L'exemplarité commence par soi.",
+   "en": "Leading by example",
+   "enEx": "He is leading by example.",
+   "ar": "القدوة",
+   "arEx": "كن قدوة حسنة.",
+   "sens": "Montrer par ses actes ce qu’on demande."
+  },
+  {
+   "fr": "Épanouissement",
+   "frEx": "Ce travail participe à son épanouissement.",
+   "en": "Fulfilment",
+   "enEx": "Helping others brings fulfilment.",
+   "ar": "الارتقاء",
+   "arEx": "العلم سبيل الارتقاء.",
+   "sens": "Grandir et se sentir à sa place."
+  }
+ ],
+ "photos": [
+  {
+   "src": "img/photo0.jpg",
+   "pos": "62% 50%"
+  }
+ ],
+ "releves": {
+  "date": "14/12",
+  "cours": [
+   {
+    "id": "masi",
+    "titre": "MASI · différé",
+    "valeur": "16 371,58",
+    "variation": "▲ +1,15 %",
+    "haut": true
+   },
+   {
+    "id": "or",
+    "titre": "Or · $ l'once",
+    "valeur": "3 662,13",
+    "variation": "▼ −1,87 %",
+    "haut": false
+   },
+   {
+    "id": "brent",
+    "titre": "Brent $/baril",
+    "valeur": "84,79",
+    "variation": "▲ +0,34 %",
+    "haut": true
+   }
+  ],
+  "fao": {
+   "titre": "FAO aliments · nov.",
+   "valeur": "132,0",
+   "variation": "▼ −1,3 %"
+  },
+  "avis": {
+   "vu": "14/12 à 19:42",
+   "liste": [
+    {
+     "id": "125/2026/INDH/PS",
+     "type": "BC",
+     "nom": "Conception et impression de supports de communication destinés à la division de l’action sociale de la province de Sefrou.",
+     "fin": "2026-12-16T12:00:00",
+     "date": "Clôture : mer. 16 déc. à 12:00"
+    }
+   ]
+  }
+ }
+};
