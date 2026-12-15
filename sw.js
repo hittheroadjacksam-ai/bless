@@ -1,6 +1,6 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-4';
-const FICHIERS = ['./', 'index.html', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'live.js', 'app.js', 'manifest.webmanifest',
+const VERSION = 'mc-5';
+const FICHIERS = ['./', 'index.html', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -11,8 +11,24 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const plage = e.request.headers.get('range');
+  if (plage) { e.respondWith(morceau(e.request, plage)); return; }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });
+/* Safari lit les sons par morceaux : on découpe le fichier gardé. */
+function morceau(req, plage) {
+  return caches.match(req.url, { ignoreSearch: true }).then((r) => {
+    if (!r) return fetch(req);
+    return r.arrayBuffer().then((buf) => {
+      const m = /bytes=(\d*)-(\d*)/.exec(plage) || [], n = buf.byteLength;
+      let debut = m[1] ? Number(m[1]) : 0, fin = m[2] ? Number(m[2]) : n - 1;
+      if (!m[1] && m[2]) { debut = Math.max(0, n - Number(m[2])); fin = n - 1; }
+      fin = Math.min(fin, n - 1);
+      return new Response(buf.slice(debut, fin + 1), { status: 206, headers: {
+        'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'Content-Range': 'bytes ' + debut + '-' + fin + '/' + n, 'Content-Length': String(fin - debut + 1), 'Accept-Ranges': 'bytes' } });
+    });
+  });
+}
 
 /* Notifications envoyées par le facteur. */
 self.addEventListener('push', (e) => {
@@ -22,5 +38,9 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => (l.length ? l[0].focus() : self.clients.openWindow('./'))));
+  const t = e.notification.tag || '', adhan = t.indexOf('adhan:') === 0 ? t.slice(6) : null;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
+    if (l.length) { if (adhan) l[0].postMessage({ adhan }); return l[0].focus(); }
+    return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : './');
+  }));
 });

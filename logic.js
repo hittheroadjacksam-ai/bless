@@ -4,19 +4,15 @@
   var SLOTS = ['matin', 'midi', 'soir'];
   function pad(n) { return String(n).padStart(2, '0'); }
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  /* La journée commence à 5 h. */
-  function dayKey(date) {
-    var d = new Date(date.getTime());
-    if (d.getHours() < 5) d.setDate(d.getDate() - 1);
-    return iso(d);
-  }
+  /* La journée commence à minuit. */
+  function dayKey(date) { return iso(date); }
   function addDays(key, n) {
     var p = key.split('-').map(Number);
     return iso(new Date(p[0], p[1] - 1, p[2] + n, 12));
   }
   function slotOf(date) {
     var h = date.getHours();
-    if (h >= 5 && h < 12) return 'matin';
+    if (h < 12) return 'matin';
     if (h >= 12 && h < 17) return 'midi';
     return 'soir';
   }
@@ -36,10 +32,24 @@
   function entryFor(entries, medId, day, slot) {
     return entries.find(function (e) { return e.medId === medId && e.day === day && e.slot === slot; }) || null;
   }
-  /* Ne modifie pas l'état : rend les prises à ajouter et les doublons. */
-  function record(state, when, ids, forced) {
+  /* Le soir d'hier n'est pas fini pour ces médicaments : prévu et pas encore noté. */
+  function hierSoir(state, day, ids, avantAjout) {
+    var hier = addDays(day, -1);
+    return expected(state.meds, hier, 'soir').filter(function (m) {
+      return (!ids || ids.indexOf(m.id) >= 0) && (avantAjout || hier >= since(m)) && !entryFor(state.entries, m.id, hier, 'soir');
+    });
+  }
+  /* Où compte une prise. Avant 5 h, elle va au soir d'hier s'il n'est pas noté, sinon au matin. */
+  function placer(state, when, ids) {
     var day = dayKey(when);
-    var slot = forced || slotOf(when);
+    if (when.getHours() < 5 && hierSoir(state, day, ids, true).length) return { day: addDays(day, -1), slot: 'soir' };
+    return { day: day, slot: slotOf(when) };
+  }
+  /* Ne modifie pas l'état : rend les prises à ajouter et les doublons. forced : case choisie, forcedDay : jour choisi. */
+  function record(state, when, ids, forced, forcedDay) {
+    var p = placer(state, when, ids);
+    var day = forcedDay || (forced ? dayKey(when) : p.day);
+    var slot = forced || p.slot;
     var added = [];
     var duplicates = [];
     expected(state.meds, day, slot).forEach(function (m) {
@@ -96,7 +106,7 @@
   function rollTasks(tasks, today) {
     return tasks.filter(function (t) { return !t.done || t.done >= today; });
   }
-  var api = { SLOTS: SLOTS, since: since, dayKey: dayKey, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
+  var api = { SLOTS: SLOTS, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);

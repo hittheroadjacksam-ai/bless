@@ -126,8 +126,11 @@ window.Live = (function () {
   /* ---------- photos ajoutées : gardées sur l'iPhone ---------- */
   function ouvrir() {
     return new Promise(function (oui, non) {
-      var r = indexedDB.open('mes-comprimes', 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore('photos', { autoIncrement: true }); };
+      var r = indexedDB.open('mes-comprimes', 2);
+      r.onupgradeneeded = function () {
+        if (!r.result.objectStoreNames.contains('photos')) r.result.createObjectStore('photos', { autoIncrement: true });
+        if (!r.result.objectStoreNames.contains('sons')) r.result.createObjectStore('sons');
+      };
       r.onsuccess = function () { oui(r.result); };
       r.onerror = function () { non(r.error); };
     });
@@ -135,8 +138,13 @@ window.Live = (function () {
   function photos() {
     return ouvrir().then(function (db) {
       return new Promise(function (oui, non) {
-        var r = db.transaction('photos').objectStore('photos').getAll();
-        r.onsuccess = function () { oui(r.result.map(function (b) { return URL.createObjectURL(b); })); };
+        var liste = [], r = db.transaction('photos').objectStore('photos').openCursor();
+        r.onsuccess = function () {
+          var c = r.result;
+          if (!c) return oui(liste);
+          liste.push({ cle: 'b:' + c.key, src: URL.createObjectURL(c.value) });
+          c.continue();
+        };
         r.onerror = function () { non(r.error); };
       });
     });
@@ -144,9 +152,19 @@ window.Live = (function () {
   function ajouterPhoto(blob) {
     return ouvrir().then(function (db) {
       return new Promise(function (oui, non) {
-        var t = db.transaction('photos', 'readwrite');
-        t.objectStore('photos').add(blob);
-        t.oncomplete = function () { oui(URL.createObjectURL(blob)); };
+        var t = db.transaction('photos', 'readwrite'), r = t.objectStore('photos').add(blob);
+        t.oncomplete = function () { oui({ cle: 'b:' + r.result, src: URL.createObjectURL(blob) }); };
+        t.onerror = t.onabort = function () { non(t.error); };
+      });
+    });
+  }
+  /* L'adhan ajouté depuis l'iPhone : un seul fichier, gardé sur l'iPhone. */
+  function son(blob) {
+    return ouvrir().then(function (db) {
+      return new Promise(function (oui, non) {
+        var t = db.transaction('sons', blob === undefined ? 'readonly' : 'readwrite'), st = t.objectStore('sons');
+        var r = blob === undefined ? st.get('adhan') : st.put(blob, 'adhan');
+        t.oncomplete = function () { oui(blob === undefined ? (r.result ? URL.createObjectURL(r.result) : null) : URL.createObjectURL(blob)); };
         t.onerror = t.onabort = function () { non(t.error); };
       });
     });
@@ -167,5 +185,5 @@ window.Live = (function () {
     });
   }
 
-  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire } };
+  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire }, son: son };
 })();

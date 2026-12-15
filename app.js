@@ -10,8 +10,8 @@
 
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
-      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [] } };
+      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, seen: { ayah: [], mot: [], avis: [] },
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null } };
   }
   function load() {
     var raw = null;
@@ -43,7 +43,7 @@
   }
 
   var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
-    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '' };
+    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null };
 
   /* ---------- petites aides ---------- */
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -69,12 +69,22 @@
     liste: '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"/>',
     cloche: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
-    poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'
+    poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    reveil: '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4L2 7M19 4l3 3"/>',
+    graphe: '<path d="M4 20V4M4 20h16M7 15l4-4 3 3 5-6"/>'
   };
   function svg(n) { return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>'; }
 
   /* ---------- photos ---------- */
-  function photos() { return D.photos.concat(mesPhotos.map(function (src) { return { src: src, pos: '50% 50%' }; })); }
+  /* Toutes les photos, dans l'ordre choisi (les nouvelles à la fin). */
+  function photos() {
+    var l = D.photos.map(function (p) { return { cle: p.src, src: p.src, pos: p.pos }; })
+      .concat(mesPhotos.map(function (p) { return { cle: p.cle, src: p.src, pos: '50% 50%' }; }));
+    var o = state.photo.ordre;
+    if (!o) return l;
+    function rang(p) { var i = o.indexOf(p.cle); return i < 0 ? 1e6 : i; }
+    return l.map(function (p, i) { return [p, i]; }).sort(function (a, b) { return rang(a[0]) - rang(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+  }
   function photoDuJour() {
     var t = today(), n = photos().length, ph = state.photo;
     if (ph.day !== t) {
@@ -91,8 +101,43 @@
     }
     return photos()[ph.index] || photos()[0];
   }
+  /* Les couleurs de l'app suivent la photo du jour : on garde sa teinte, pas sa clarté, pour rester lisible. */
+  var teinteFaite = {};
+  function teinte(src) {
+    var r = document.documentElement.style;
+    function poser(t) {
+      r.setProperty('--h', t.h); r.setProperty('--sk', t.sk);
+      r.setProperty('--dl', (t.h > 35 && t.h < 200) ? '-12%' : '0%');
+    }
+    if (teinteFaite[src]) return poser(teinteFaite[src]);
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var c = document.createElement('canvas'); c.width = 48; c.height = 48;
+        var x = c.getContext('2d'); x.drawImage(img, 0, 0, 48, 48);
+        var d = x.getImageData(0, 0, 48, 48).data, sx = 0, sy = 0, poids = 0, ssat = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4) {
+          var R = d[i] / 255, G = d[i + 1] / 255, B = d[i + 2] / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), ch = mx - mn;
+          n++;
+          if (ch < 0.08 || mx < 0.12) continue;
+          var h = mx === R ? ((G - B) / ch) % 6 : mx === G ? (B - R) / ch + 2 : (R - G) / ch + 4;
+          h = h * 60 * Math.PI / 180;
+          var w = ch * ch;
+          sx += Math.cos(h) * w; sy += Math.sin(h) * w; poids += w; ssat += ch;
+        }
+        var t = { h: 218, sk: 1 };
+        if (poids && ssat / n > 0.06) {
+          t.h = Math.round((Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360);
+          t.sk = Math.max(0.45, Math.min(1, ssat / n * 3.2)).toFixed(2);
+        }
+        teinteFaite[src] = t; poser(t);
+      } catch (e) { /* image d'un autre site : on garde le bleu */ }
+    };
+    img.src = src;
+  }
   function fond(classe) {
     var p = photoDuJour();
+    teinte(p.src);
     return '<img class="fond ' + (classe || '') + '" src="' + esc(p.src) + '" alt="" style="object-position:' + p.pos + '"><div class="voile ' + (classe || '') + '" aria-hidden="true"></div>';
   }
 
@@ -178,7 +223,7 @@
         if (j) j.h.forEach(function (h, i) {
           var nom = Priere.NOMS[i], ou = hhmm(h) + ' à ' + j.ville;
           items.push({ t: h.getTime() - 5 * 60000, titre: nom + ' dans 5 minutes', texte: ou, tag: 'salat' });
-          items.push({ t: h.getTime(), titre: 'C’est l’heure de ' + nom, texte: ou, tag: 'salat' });
+          items.push({ t: h.getTime(), titre: 'C’est l’heure de ' + nom, texte: ou + (state.adhan.voix ? ' · touche pour l’adhan' : ''), tag: 'adhan:' + nom });
         });
       }
       if (c.ayah) {
@@ -263,15 +308,66 @@
       '<small>Le facteur (Cloudflare) reçoit seulement les heures et les textes à envoyer.</small>';
   }
 
+  /* ---------- adhan : joué dans l'app (l'iPhone ne laisse pas une web app changer le son des notifications) ---------- */
+  var VOIX = [
+    { id: 'azeez', nom: 'Aaqib Azeez', src: 'son/adhan-azeez.mp3', note: 'inclus, marche sans internet' },
+    { id: 'moi', nom: 'Mon adhan', src: null, note: 'un fichier audio de ton iPhone' }
+  ];
+  var son = new Audio(), sonPret = false, monAdhan = null, joues = {};
+  son.preload = 'none';
+  son.addEventListener('ended', function () { ui.joue = null; if (ui.view === 'main') render(); });
+  function srcVoix(id) { return id === 'moi' ? monAdhan : (VOIX.filter(function (v) { return v.id === id; })[0] || {}).src; }
+  /* Safari ne joue un son qu'après un toucher : on le prépare au premier toucher. */
+  function preparerSon() {
+    if (sonPret || !state.adhan.voix || !srcVoix(state.adhan.voix)) return;
+    sonPret = true;
+    son.src = srcVoix(state.adhan.voix); son.muted = true;
+    var p = son.play();
+    if (p && p.then) p.then(function () { if (!ui.joue) { son.pause(); son.currentTime = 0; } son.muted = false; }).catch(function () { son.muted = false; sonPret = false; });
+    else son.muted = false;
+  }
+  function jouer(nom, voix) {
+    var src = srcVoix(voix || state.adhan.voix);
+    if (!src) return;
+    if (son.getAttribute('src') !== src) son.src = src;
+    son.muted = false; son.currentTime = 0;
+    ui.joue = nom; ui.adhanProp = null;
+    var p = son.play();
+    if (p && p.catch) p.catch(function () { ui.joue = null; ui.adhanProp = nom === 'essai' ? null : nom; if (ui.view === 'main') render(); });
+    if (ui.view === 'main') render();
+  }
+  function arreter() { son.pause(); ui.joue = null; render(); }
+  /* Chaque seconde : si une salat commence et que BLESS est ouverte, l'adhan se lance. */
+  function veilleAdhan() {
+    if (!state.adhan.voix || document.hidden) return;
+    var now = new Date(), j = Priere.jour(lieu(), now);
+    if (!j) return;
+    j.h.forEach(function (h, i) {
+      var k = today() + i, d = now - h;
+      if (d >= 0 && d < 90000 && !joues[k]) { joues[k] = true; jouer(Priere.NOMS[i]); }
+    });
+  }
+  function blocAdhan() {
+    var v = state.adhan.voix;
+    return '<h2>Adhan</h2>' + [{ id: null, nom: 'Pas d’adhan', note: 'juste la notification' }].concat(VOIX).map(function (x) {
+      var on = v === x.id;
+      return '<div class="rang voix"><button class="ligne" data-act="voix" data-arg="' + (x.id || '') + '" aria-pressed="' + on + '"><span>' + x.nom + '<small>' + x.note + '</small></span><b>' + (on ? '✓' : '') + '</b></button>' +
+        (x.id && (x.id !== 'moi' || monAdhan) ? '<button class="rond" data-act="ecouter" data-arg="' + x.id + '" aria-label="Écouter ' + x.nom + '">' + (ui.joue === 'essai' ? '■' : '▶') + '</button>' : '') + '</div>';
+    }).join('') +
+      '<label class="secondaire fichier">' + (monAdhan ? 'Changer mon adhan' : 'Ajouter mon adhan') + '<input id="mon-adhan" type="file" accept="audio/*"></label>' +
+      '<small>L’adhan se joue à l’heure si BLESS est ouverte. Sinon, touche la notification puis ▶ Adhan.</small>';
+  }
+
   /* ---------- écran principal ---------- */
+  function idsCoches() { return actifs().filter(function (m) { return !ui.off[m.id]; }).map(function (m) { return m.id; }); }
   function contexte() {
-    var when = ui.chosen || new Date(), day = L.dayKey(when), slot = L.slotOf(when);
+    var when = ui.chosen || new Date(), p = ui.cible || L.placer(state, when, idsCoches()), day = p.day, slot = p.slot;
     var prevus = L.expected(state.meds, day, slot);
     var restants = prevus.filter(function (m) { return !L.entryFor(state.entries, m.id, day, slot); });
     var coches = restants.filter(function (m) { return !ui.off[m.id]; });
     return { when: when, day: day, slot: slot, prevus: prevus, restants: restants, coches: coches };
   }
-  function carte(day, slot, courant) {
+  function carte(day, slot, courant, titre) {
     var prevus = L.expected(state.meds, day, slot);
     var pris = state.entries.filter(function (e) { return e.day === day && e.slot === slot; });
     var n = prevus.filter(function (m) { return L.entryFor(state.entries, m.id, day, slot); }).length;
@@ -284,7 +380,7 @@
     } else if (prevus.length) {
       signe = '–'; ligne = 'à prendre'; bas = prevus.length + ' méd.';
     }
-    return '<div class="' + cls + '"><div>' + NOM[slot] + '</div><div class="signe">' + signe + '</div><div class="quand">' + ligne + '</div><div class="petit">' + (bas || '&nbsp;') + '</div></div>';
+    return '<button class="' + cls + '" data-act="cible" data-arg="' + day + ':' + slot + '" aria-pressed="' + !!courant + '"><div>' + (titre || NOM[slot]) + '</div><div class="signe">' + signe + '</div><div class="quand">' + ligne + '</div><div class="petit">' + (bas || '&nbsp;') + '</div></button>';
   }
   function coursVisibles() { return ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }); }
   function caseCours() {
@@ -302,12 +398,13 @@
     var f = D.releves.fao;
     return '<header>' +
       '<div class="col">' +
-        '<div class="titre voilee"><h1>' + (ui.chosen ? 'Ce jour-là' : 'Aujourd’hui') + '</h1><div>' + dateLongue(fromKey(L.dayKey(ui.chosen || new Date()))) + '</div><div>' + (n ? plural(n, 'médicament') : 'Aucun médicament') + '</div></div>' +
-        '<button class="pilule" data-act="voir" data-arg="dose">Ma dose</button>' +
+        '<div class="titre voilee"><h1 class="date">' + dateLongue(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1>' + (ui.chosen ? '<div>Heure choisie</div>' : '') + '</div>' +
+        '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
         '<div class="rang">' +
           '<button class="rond" data-act="voir" data-arg="photos" aria-label="Mes photos">' + svg('photo') + '</button>' +
           '<button class="rond" data-act="panneau" data-arg="yeux" aria-expanded="' + (ui.panel === 'yeux') + '" aria-label="Afficher ou masquer les indices">' + svg('oeil') + '</button>' +
           '<button class="rond" data-act="voir" data-arg="taches" aria-label="Mes tâches : ' + restant + ' à faire">' + svg('liste') + (restant ? '<span class="pastille bleue">' + restant + '</span>' : '') + '</button>' +
+          '<a class="rond" href="clock-alarm://" aria-label="Ouvrir le réveil de l’iPhone">' + svg('reveil') + '</a>' +
         '</div>' +
       '</div>' +
       '<div class="col droite">' +
@@ -331,7 +428,7 @@
       var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
       return '<div class="panneau gauche">' + l.map(function (x) {
         return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
-      }).join('') + blocNotif() + '</div>';
+      }).join('') + blocNotif() + blocAdhan() + '</div>';
     }
     if (ui.panel === 'meteo') {
       var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -365,6 +462,24 @@
     }
     return '<div class="note">' + esc(m.text) + '</div>' + (autres ? '<div class="rang centre">' + autres + '</div>' : '');
   }
+  /* Les tâches pas encore faites, sous les salats (3 au plus). */
+  function tachesMini() {
+    var l = state.tasks.filter(function (t) { return !t.done; });
+    if (!l.length) return '';
+    return '<div class="taches-mini">' + (l.length > 3 ? '<button class="plus" data-act="voir" data-arg="taches">+ ' + (l.length - 3) + ' autre' + (l.length > 4 ? 's' : '') + '</button>' : '') + l.slice(0, 3).map(function (t) {
+      return '<div class="tm"><button class="coche" data-act="faite" data-arg="' + t.id + '" aria-label="Marquer comme faite"></button><span>' + esc(t.text) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  /* Une case « Hier soir » tant que le soir d'hier n'est pas noté. */
+  function hierSoirVisible() {
+    var hier = L.addDays(today(), -1);
+    return !ui.chosen && state.firstDay && hier >= state.firstDay && L.hierSoir(state, today()).length ? hier : null;
+  }
+  function bandeAdhan() {
+    if (ui.joue) return '<div class="note adhan"><span>Adhan de ' + esc(ui.joue) + '</span><button class="pilule" data-act="stopadhan">■ Arrêter</button></div>';
+    if (ui.adhanProp) return '<div class="note adhan"><span>C’est l’heure de ' + esc(ui.adhanProp) + '</span><button class="pilule" data-act="jouer" data-arg="' + esc(ui.adhanProp) + '">▶ Adhan</button></div>';
+    return '';
+  }
   function vMain() {
     var x = contexte();
     var label, act = 'noter';
@@ -375,31 +490,34 @@
     else if (x.coches.length === 1) label = 'J’ai pris<br><span class="nom">' + esc(x.coches[0].name) + '</span>';
     else if (x.coches.length === x.prevus.length) label = 'J’ai pris<br>les ' + x.coches.length;
     else label = 'J’ai pris<br>' + x.coches.length + ' sur ' + x.prevus.length;
+    if (x.day < L.dayKey(x.when) && act === 'noter' && x.restants.length) label += '<span class="nom">hier soir</span>';
     var puces = x.prevus.map(function (m) {
       if (L.entryFor(state.entries, m.id, x.day, x.slot)) return '<div class="puce fait">' + esc(m.name) + ' : noté</div>';
       var on = !ui.off[m.id];
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
-    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() +
+    var hier = hierSoirVisible();
+    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
-      '<div class="cases">' + L.SLOTS.map(function (s) { return carte(x.day, s, s === x.slot); }).join('') + '</div>' +
+      '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
+        L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
       '<div class="zone-message" role="status">' + message(x) + '</div>' +
       '<div class="rang centre' + (ui.chosen ? ' choisie' : '') + '"><div class="heure" id="horloge">' + hhmm(x.when) + '</div>' +
-        '<button class="pilule bord" data-act="voir" data-arg="heure">Modifier</button>' +
+        '<button class="pilule bord petite" data-act="voir" data-arg="heure">Modifier</button>' +
         (ui.chosen ? '<button class="pilule" data-act="maintenant">Maintenant</button>' : '') + '</div>' +
       '<div class="rang centre">' + puces + '</div>' +
       '<button class="gros" data-act="' + act + '"' + (act === 'voir' ? ' data-arg="dose"' : '') + '>' + label + '</button>' +
       '<nav><button data-act="annuler">Annuler</button><button class="bord" data-act="voir" data-arg="recap">Récap</button><button data-act="voir" data-arg="historique">Historique</button></nav>' +
-      '<div class="essai">Aperçu : <button data-act="voir" data-arg="matin">voir l’ayah</button> · <button data-act="voir" data-arg="soir">voir le mot</button></div>' +
     '</div>';
   }
 
   /* ---------- noter ---------- */
-  function noter(when, slot) {
-    var day = L.dayKey(when), s = slot || L.slotOf(when);
+  function noter(when, slot, jour) {
+    var p = jour ? { day: jour, slot: slot } : (slot ? { day: L.dayKey(when), slot: slot } : (ui.cible || L.placer(state, when, idsCoches())));
+    var day = p.day, s = p.slot;
     var prevus = L.expected(state.meds, day, s);
     var ids = prevus.filter(function (m) { return !ui.off[m.id]; }).map(function (m) { return m.id; });
-    var r = L.record(state, when, ids, s);
+    var r = L.record(state, when, ids, s, day);
     if (!r.added.length) {
       ui.view = 'main';
       if (!prevus.length) ui.msg = { text: 'Rien n’est prévu ' + LE[s] + '.', autres: true };
@@ -413,13 +531,13 @@
     state.lastPress = r.added.map(function (e) { return e.id; });
     if (!state.firstDay || day < state.firstDay) state.firstDay = day;
     save();
-    ui.apres = { n: r.added.length, slot: s, at: when.getTime() };
-    ui.chosen = null; ui.off = {}; ui.msg = null; ui.view = 'apres';
+    ui.apres = { n: r.added.length, slot: s, at: when.getTime(), hier: day < L.dayKey(when) };
+    ui.chosen = null; ui.cible = null; ui.off = {}; ui.msg = null; ui.view = 'apres';
     render();
   }
   function annuler() {
     var ids = state.lastPress;
-    var vises = state.entries.filter(function (e) { return ids.indexOf(e.id) >= 0 && L.dayKey(new Date()) === e.day; });
+    var vises = state.entries.filter(function (e) { return ids.indexOf(e.id) >= 0 && e.day >= L.addDays(today(), -1); });
     ui.view = 'main';
     if (!vises.length) { ui.msg = { text: 'Rien à annuler. Pour corriger, ouvre Historique.' }; return render(); }
     state.entries = state.entries.filter(function (e) { return vises.indexOf(e) < 0; });
@@ -431,7 +549,7 @@
   function vApres() {
     var a = ui.apres;
     return '<div class="ecran apres">' + fond('grand') +
-      '<div class="ok">✓</div><h1>C’est noté !</h1><div class="voilee">' + plural(a.n, 'médicament') + ', ' + LE[a.slot] + ' à ' + hhmm(a.at) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' +
+      '<div class="ok">✓</div><h1>C’est noté !</h1><div class="voilee">' + plural(a.n, 'médicament') + ', ' + (a.hier ? 'hier soir' : LE[a.slot]) + ' à ' + hhmm(a.at) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' +
       '<div class="pied"><button class="principalb" data-act="voir" data-arg="main">OK</button><button class="lien" data-act="annuler">Annuler (je me suis trompé)</button></div></div>';
   }
 
@@ -440,8 +558,8 @@
     var d = new Date(ui.h);
     if (isNaN(d)) return { texte: 'Choisis le jour et l’heure.', bouton: 'Enregistrer', ok: false };
     if (d.getTime() > Date.now() + 60000) return { texte: 'Cette heure n’est pas encore passée.', bouton: 'Enregistrer', ok: false };
-    var k = L.dayKey(d);
-    return { texte: 'Comptera pour : ' + dateLongue(fromKey(k)).toLowerCase() + ', ' + NOM[L.slotOf(d)].toLowerCase(), bouton: 'Enregistrer à ' + hhmm(d), ok: true, date: d };
+    var p = L.placer(state, d, idsCoches());
+    return { texte: 'Comptera pour : ' + dateLongue(fromKey(p.day)).toLowerCase() + ', ' + NOM[p.slot].toLowerCase(), bouton: 'Enregistrer à ' + hhmm(d), ok: true, date: d };
   }
   function roue(id, n, val) {
     var crans = '';
@@ -481,7 +599,7 @@
       (ui.autreJour || (d !== auj && d !== hier)
         ? '<label class="champ">Jour de la prise<input id="quand-jour" type="date" value="' + d + '" max="' + auj + '"></label>'
         : '<button class="lien" data-act="autrejour">Un autre jour</button>') +
-      '<div class="encadre">Avant 5 h, c’est encore « hier ».<br><b id="apercu">' + a.texte + '</b></div>' +
+      '<div class="encadre">Avant 5 h, ça compte pour hier soir s’il n’est pas noté.<br><b id="apercu">' + a.texte + '</b></div>' +
       '<div class="pied"><button class="principalb' + (a.ok ? '' : ' grise') + '" id="valider" data-act="valider">' + a.bouton + '</button><button class="lien" data-act="voir" data-arg="main">Retour sans changer</button></div>');
   }
   function page(titre, sous, corps) {
@@ -492,7 +610,7 @@
   /* ---------- récap ---------- */
   function vRecap() {
     var liste = actifs();
-    if (!liste.length) return page('Mon récap', 'Ajoute d’abord un médicament dans « Ma dose ».', retour());
+    if (!liste.length) return page('Mon récap', 'Ajoute d’abord un médicament dans « Médocs ».', retour());
     if (!liste.some(function (m) { return m.id === ui.recapMed; })) ui.recapMed = liste[0].id;
     var r = L.recap(state, ui.recapMed, ui.recapDays, new Date());
     var choix = '<div class="deux">' + [7, 30].map(function (n) { return '<button class="bascule' + (ui.recapDays === n ? ' on' : '') + '" aria-pressed="' + (ui.recapDays === n) + '" data-act="periode" data-arg="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>' +
@@ -538,6 +656,7 @@
       return lignes ? '<section><h2>' + dateLongue(fromKey(k)) + '</h2>' + lignes + '</section>' : '';
     }).join('');
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + (corps || '<div class="boite large">Rien pour le moment.</div>') +
+      '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       '<h2>Mes données</h2><div class="rang"><button class="puce" data-act="sauvegarder">Sauvegarder</button><label class="puce fichier">Restaurer<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
       (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
       retour());
@@ -582,7 +701,7 @@
       '<button class="lien" data-act="retirer">' + (ui.sure === 'med' ? 'Oui, retirer ' : 'Retirer ') + esc(m.name) + '</button>';
     }
     corps += '<div class="pied"><small>Compte à partir d’aujourd’hui. Les jours passés ne changent pas.</small><button class="principalb" data-act="voir" data-arg="main">Enregistrer</button></div>';
-    return page('Ma dose', 'Mets ce que ton médecin t’a dit.', corps);
+    return page('Médocs', 'Mets ce que ton médecin t’a dit.', corps);
   }
 
   /* ---------- tâches ---------- */
@@ -591,17 +710,17 @@
     return page('Mes tâches', dateLongue(fromKey(today())) + ' · ' + (n ? n + ' à faire' : 'rien à faire'),
       '<form class="rang" data-act="ajouttache"><input id="nouvelle-tache" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche" maxlength="200" autocomplete="off"><button class="bleu" type="submit">Ajouter</button></form>' +
       (state.tasks.length ? state.tasks.map(function (t) {
-        return '<div class="tache' + (t.done ? ' faite' : '') + '"><button class="coche" data-act="faite" data-arg="' + t.id + '" aria-pressed="' + !!t.done + '" aria-label="Marquer comme faite">' + (t.done ? '✓' : '') + '</button><div>' + esc(t.text) + '</div><button class="rond" data-act="jeter" data-arg="' + t.id + '" aria-label="Supprimer">' + svg('poubelle') + '</button></div>';
+        return '<div class="tache' + (t.done ? ' faite' : '') + '" data-glisse="taches" data-cle="' + t.id + '"><button class="coche" data-act="faite" data-arg="' + t.id + '" aria-pressed="' + !!t.done + '" aria-label="Marquer comme faite">' + (t.done ? '✓' : '') + '</button><div>' + esc(t.text) + '</div><button class="rond" data-act="jeter" data-arg="' + t.id + '" aria-label="Supprimer">' + svg('poubelle') + '</button></div>';
       }).join('') : '<div class="boite large">Aucune tâche pour aujourd’hui.</div>') +
-      '<div class="pied"><small>Ce qui n’est pas fait reste pour demain.</small><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>');
+      '<div class="pied"><small>Ce qui n’est pas fait reste pour demain. Garde le doigt sur une tâche pour la déplacer.</small><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>');
   }
 
   /* ---------- photos ---------- */
   function vPhotos() {
     var cur = photoDuJour();
-    return page('Mes photos', 'Une nouvelle photo chaque jour.',
+    return page('Mes photos', 'Une nouvelle photo chaque jour. Garde le doigt sur une photo pour la déplacer.',
       '<img class="apercu" src="' + esc(cur.src) + '" alt="Photo choisie">' +
-      '<div class="grille">' + photos().map(function (p, i) { return '<button class="vignette' + (i === state.photo.index ? ' on' : '') + '" data-act="photo" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(p.src) + '" alt="" loading="lazy"></button>'; }).join('') +
+      '<div class="grille">' + photos().map(function (p, i) { return '<button class="vignette' + (i === state.photo.index ? ' on' : '') + '" data-glisse="photos" data-cle="' + esc(p.cle) + '" data-act="photo" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(p.src) + '" alt="" loading="lazy" draggable="false"></button>'; }).join('') +
       '<label class="vignette ajout">+ Ajouter<input id="fichier" type="file" accept="image/*" multiple></label></div>' +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + retour());
   }
@@ -611,6 +730,7 @@
       return suite.then(function () {
         return Live.photos.reduire(file).then(Live.photos.ajouter).then(function (url) {
           mesPhotos.push(url);
+          if (state.photo.ordre) state.photo.ordre.push(url.cle);
           state.photo.index = photos().length - 1;
         }).catch(function () { rate++; });
       });
@@ -693,6 +813,16 @@
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
+    cible: function (arg) {
+      var p = arg.split(':'), c = { day: p[0], slot: p[1] };
+      var auto = L.placer(state, ui.chosen || new Date(), idsCoches());
+      ui.cible = (auto.day === c.day && auto.slot === c.slot) ? null : c;
+      ui.off = {}; ui.msg = null; ui.lastAct = Date.now(); render();
+    },
+    voix: function (id) { state.adhan.voix = id || null; save(); sonPret = false; preparerSon(); render(); },
+    ecouter: function (id) { if (ui.joue) return arreter(); jouer('essai', id); render(); },
+    jouer: function (nom) { jouer(nom); },
+    stopadhan: arreter,
     activernotif: activerNotif,
     coupernotif: couperNotif,
     choixnotif: function (k) { state.notif.choix[k] = !state.notif.choix[k]; save(); render(); },
@@ -830,12 +960,21 @@
     if (ui.view === 'main') render();
   }
 
-  app.addEventListener('click', function (ev) {
+  var sansClic = false;
+  document.addEventListener('click', function (ev) {
     ui.lastAct = Date.now();
+    preparerSon();
+    if (sansClic) { sansClic = false; ev.preventDefault(); ev.stopPropagation(); return; }
     var b = ev.target.closest('[data-act]');
-    if (!b || b.tagName === 'FORM') return;
+    var dansPanneau = ev.target.closest('.panneau');
+    if (ui.panel && !dansPanneau && !(b && b.getAttribute('data-act') === 'panneau')) {
+      ui.panel = null; ui.msg = null;
+      ev.preventDefault(); ev.stopPropagation();
+      render(); return;
+    }
+    if (!b || b.tagName === 'FORM' || !app.contains(b)) return;
     ACT[b.getAttribute('data-act')](b.getAttribute('data-arg'));
-  });
+  }, true);
   app.addEventListener('submit', function (ev) {
     ev.preventDefault();
     ACT[ev.target.getAttribute('data-act')]();
@@ -851,10 +990,82 @@
     if (ev.target.id === 'quand-jour' && ev.target.value) { ui.h = ev.target.value + ui.h.slice(10); ui.autreJour = true; render(); }
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if (ev.target.id === 'mon-adhan' && ev.target.files[0]) {
+      Live.son(ev.target.files[0]).then(function (url) { monAdhan = url; state.adhan.voix = 'moi'; save(); sonPret = false; ui.panel = 'yeux'; render(); })
+        .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé.' }; render(); });
+    }
   });
+  /* ---------- glisser : vers la droite = retour, vers la gauche (écran principal) = historique ---------- */
+  var tx = null;
+  document.addEventListener('touchstart', function (ev) {
+    var t = ev.touches[0], c = ev.target;
+    tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  document.addEventListener('touchend', function (ev) {
+    if (!tx || glisse) { tx = null; return; }
+    var t = ev.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y;
+    tx = null;
+    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else ouvrir('main'); }
+    else if (dx < 0 && ui.view === 'main') ouvrir('historique');
+  }, { passive: true });
+
+  /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ---------- */
+  var glisse = null, attente = null, depart = null;
+  function pointDe(ev) { var t = ev.touches ? (ev.touches[0] || ev.changedTouches[0]) : ev; return { x: t.clientX, y: t.clientY }; }
+  function debutGlisse(ev) {
+    var el = ev.target.closest('[data-glisse]');
+    if (!el || ev.target.closest('.coche, [data-act="jeter"]')) return;
+    depart = pointDe(ev);
+    clearTimeout(attente);
+    attente = setTimeout(function () {
+      glisse = { el: el, groupe: el.getAttribute('data-glisse') };
+      el.classList.add('glisse');
+    }, 350);
+  }
+  function bougeGlisse(ev) {
+    var p = pointDe(ev);
+    if (!glisse) {
+      if (attente && depart && Math.hypot(p.x - depart.x, p.y - depart.y) > 8) { clearTimeout(attente); attente = null; }
+      return;
+    }
+    if (ev.cancelable) ev.preventDefault();
+    var sous = document.elementFromPoint(p.x, p.y), cible = sous && sous.closest('[data-glisse="' + glisse.groupe + '"]');
+    if (cible && cible !== glisse.el) {
+      var r = cible.getBoundingClientRect(), apres = glisse.groupe === 'photos' ? p.x > r.left + r.width / 2 : p.y > r.top + r.height / 2;
+      cible.parentNode.insertBefore(glisse.el, apres ? cible.nextSibling : cible);
+    }
+  }
+  function finGlisse() {
+    clearTimeout(attente); attente = null;
+    if (!glisse) return;
+    var g = glisse; glisse = null;
+    g.el.classList.remove('glisse');
+    sansClic = true; setTimeout(function () { sansClic = false; }, 400);
+    var cles = Array.prototype.map.call(document.querySelectorAll('[data-glisse="' + g.groupe + '"]'), function (e) { return e.getAttribute('data-cle'); });
+    if (g.groupe === 'taches') {
+      state.tasks.sort(function (a, b) { return cles.indexOf(String(a.id)) - cles.indexOf(String(b.id)); });
+    } else {
+      var cur = photos()[state.photo.index];
+      state.photo.ordre = cles;
+      var i = photos().map(function (p) { return p.cle; }).indexOf(cur && cur.cle);
+      state.photo.index = i < 0 ? 0 : i; state.photo.used = [state.photo.index];
+    }
+    save(); render();
+  }
+  app.addEventListener('touchstart', debutGlisse, { passive: true });
+  app.addEventListener('touchmove', bougeGlisse, { passive: false });
+  app.addEventListener('touchend', finGlisse);
+  app.addEventListener('touchcancel', finGlisse);
+  app.addEventListener('mousedown', function (ev) { if (ev.button === 0) debutGlisse(ev); });
+  window.addEventListener('mousemove', bougeGlisse);
+  window.addEventListener('mouseup', finGlisse);
+  app.addEventListener('contextmenu', function (ev) { if (ev.target.closest('[data-glisse]')) ev.preventDefault(); });
+
   setInterval(function () {
+    veilleAdhan();
     if (ui.view !== 'main') return;
-    if (ui.chosen && Date.now() - ui.lastAct > 120000) { ui.chosen = null; ui.msg = null; render(); }
+    if ((ui.chosen || ui.cible) && Date.now() - ui.lastAct > 120000) { ui.chosen = null; ui.cible = null; ui.msg = null; render(); }
     else if (hhmm(new Date()) !== ui.minute && !(document.activeElement && document.activeElement.tagName === 'INPUT')) reprendre();
     else placerCours();
   }, 1000);
@@ -865,6 +1076,14 @@
     if (ev.key === KEY) { state = load(); render(); }
   });
 
+  function proposerAdhan(nom) {
+    if (!nom || Priere.NOMS.indexOf(nom) < 0 || !state.adhan.voix) return;
+    ui.adhanProp = nom; ui.view = 'main'; render();
+  }
+  var q = new URLSearchParams(location.search);
+  if (q.get('adhan')) { var nomAdhan = q.get('adhan'); history.replaceState(null, '', location.pathname); setTimeout(function () { proposerAdhan(nomAdhan); }, 0); }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan); });
+  Live.son().then(function (u) { monAdhan = u; }).catch(function () {});
   Live.photos.toutes().then(function (p) { mesPhotos = p; }).catch(function () { /* pas de photos ajoutées */ }).then(function () {
     render();
     reprendre();
