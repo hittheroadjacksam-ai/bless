@@ -126,10 +126,11 @@ window.Live = (function () {
   /* ---------- photos ajoutées : gardées sur l'iPhone ---------- */
   function ouvrir() {
     return new Promise(function (oui, non) {
-      var r = indexedDB.open('mes-comprimes', 2);
+      var r = indexedDB.open('mes-comprimes', 3);
       r.onupgradeneeded = function () {
         if (!r.result.objectStoreNames.contains('photos')) r.result.createObjectStore('photos', { autoIncrement: true });
         if (!r.result.objectStoreNames.contains('sons')) r.result.createObjectStore('sons');
+        if (!r.result.objectStoreNames.contains('docs')) r.result.createObjectStore('docs');
       };
       r.onsuccess = function () { oui(r.result); };
       r.onerror = function () { non(r.error); };
@@ -169,6 +170,38 @@ window.Live = (function () {
       });
     });
   }
+  /* Documents médicaux : une page = un fichier (photo réduite ou PDF), gardé sur l'iPhone sous une clé de texte. */
+  function docsOp(mode, faire) {
+    return ouvrir().then(function (db) {
+      return new Promise(function (oui, non) {
+        var t = db.transaction('docs', mode), r = faire(t.objectStore('docs'));
+        t.oncomplete = function () { oui(r && r.result); };
+        t.onerror = t.onabort = function () { non(t.error); };
+      });
+    });
+  }
+  function docAjouter(blob) {
+    var cle = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    return docsOp('readwrite', function (st) { return st.put(blob, cle); }).then(function () { return cle; });
+  }
+  function docLire(cle) { return docsOp('readonly', function (st) { return st.get(cle); }); }
+  function docSupprimer(cle) { return docsOp('readwrite', function (st) { return st.delete(cle); }); }
+  /* Une photo de document reste assez grande pour être lue (2200 px) ; un PDF est gardé tel quel (15 Mo au plus). */
+  function docReduire(file) {
+    if (file.type === 'application/pdf') return file.size <= 15 * 1048576 ? Promise.resolve(file) : Promise.reject(new Error('gros'));
+    return new Promise(function (oui, non) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 2200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { if (b) oui(b); else non(new Error('image')); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); non(new Error('image')); };
+      img.src = url;
+    });
+  }
   /* Réduit une image de la galerie avant de la garder. */
   function reduire(file) {
     return new Promise(function (oui, non) {
@@ -185,5 +218,5 @@ window.Live = (function () {
     });
   }
 
-  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire }, son: son };
+  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire }, docs: { ajouter: docAjouter, lire: docLire, supprimer: docSupprimer, reduire: docReduire }, son: son };
 })();

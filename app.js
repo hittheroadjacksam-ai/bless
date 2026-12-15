@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null } };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [] };
   }
   function load() {
     var raw = null;
@@ -27,7 +27,9 @@
     try {
       var s = JSON.parse(raw);
       if (!s || !Array.isArray(s.meds) || !Array.isArray(s.entries)) throw new Error('format');
-      return Object.assign(blank(), s);
+      var etat = Object.assign(blank(), s);
+      if (s.marches === undefined) etat.marches = true;   /* une app déjà installée garde ses marchés */
+      return etat;
     } catch (e) {
       try { localStorage.setItem(KEY + '-abime', raw); } catch (e2) { /* plein */ }
       avertissement = 'Les anciennes données étaient illisibles : une copie est gardée, l’app repart de zéro.';
@@ -36,14 +38,59 @@
   }
   var state = load();
   var mesPhotos = [];
+  /* Copies de sécurité : une par jour, gardées dans l'app (les 14 dernières). */
+  var COPIES = 'bless-copies', ERREURS = 'bless-erreurs';
+  function lireCopies() {
+    try { var l = JSON.parse(localStorage.getItem(COPIES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  }
+  function copierAuto() {
+    var l = lireCopies(), auj = L.dayKey(new Date()), c = l.filter(function (x) { return x.day === auj; })[0];
+    if (c && Date.now() - c.at < 10 * 60000) return;
+    var n = L.copier(l, state, new Date());
+    if (n === l) return;
+    while (n.length) {
+      try { localStorage.setItem(COPIES, JSON.stringify(n)); return; } catch (e) { n = n.slice(1); }
+    }
+  }
+  /* Rend vrai si c'est bien écrit dans la mémoire de l'iPhone. */
   function save() {
+    var ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { avertissement = 'Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'; }
+    catch (e) { ok = false; avertissement = 'Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'; }
+    if (ok) copierAuto();
     if (state.notif && state.notif.on) setTimeout(function () { synchroniser(false); }, 0);
+    return ok;
+  }
+  function noterErreur(m) {
+    try {
+      var l = JSON.parse(localStorage.getItem(ERREURS) || '[]');
+      l.push({ at: Date.now(), m: String(m || 'erreur').slice(0, 160) });
+      localStorage.setItem(ERREURS, JSON.stringify(l.slice(-10)));
+    } catch (e) { /* tant pis */ }
+  }
+  window.addEventListener('error', function (ev) { noterErreur(ev.message); });
+  window.addEventListener('unhandledrejection', function (ev) { noterErreur(ev.reason && ev.reason.message ? ev.reason.message : ev.reason); });
+  /* Petite vibration : Android la permet ; sur iPhone, l'astuce d'un interrupteur caché (iOS 17.4 ou plus récent). */
+  var interrupteur = null;
+  function vibrer() {
+    try {
+      if (navigator.vibrate) { navigator.vibrate(35); return; }
+      if (!interrupteur) {
+        interrupteur = document.createElement('label');
+        interrupteur.setAttribute('aria-hidden', 'true');
+        interrupteur.style.cssText = 'position:fixed;left:-100px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+        var c = document.createElement('input'); c.type = 'checkbox'; c.setAttribute('switch', ''); c.tabIndex = -1;
+        interrupteur.appendChild(c); document.body.appendChild(interrupteur);
+      }
+      interrupteur.click();
+    } catch (e) { /* pas de vibration possible */ }
   }
 
   var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
-    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null, editTache: null, cap: null, capOk: false };
+    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null, editTache: null, cap: null, capOk: false,
+    pile: [], maj: false, anim: false, version: null, stockage: null, restaurerCopie: null,
+    docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {} };
+  var TOP = { main: 1, recap: 1, historique: 1, marches: 1, plus: 1 };
 
   /* ---------- petites aides ---------- */
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -79,8 +126,17 @@
     cloche: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
     poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-    reveil: '<circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M5 4L2 7M19 4l3 3"/>',
-    graphe: '<path d="M4 20V4M4 20h16M7 15l4-4 3 3 5-6"/>'
+    graphe: '<path d="M4 20V4M4 20h16M7 15l4-4 3 3 5-6"/>',
+    pilule: '<path d="M10.5 20.5a5 5 0 0 1-7-7l9-9a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
+    barres: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+    histo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    marches: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    points: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+    boussole: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    coeur: '<path d="M12 20s-7.5-4.6-9.3-9.5A5 5 0 0 1 12 6.4a5 5 0 0 1 9.3 4.1C19.5 15.4 12 20 12 20z"/>',
+    page: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+    dossier: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
+    reglages: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
   };
   function svg(n) { return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>'; }
 
@@ -94,8 +150,10 @@
     function rang(p) { var i = o.indexOf(p.cle); return i < 0 ? 1e6 : i; }
     return l.map(function (p, i) { return [p, i]; }).sort(function (a, b) { return rang(a[0]) - rang(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
   }
+  /* Clé du moment : le jour, et en plus la tranche de 2 heures si « Nouvelle photo toutes les 2 heures » est allumé. */
+  function cleFond() { return today() + (state.photo.aleatoire ? '#' + Math.floor(new Date().getHours() / 2) : ''); }
   function photoDuJour() {
-    var t = today(), n = photos().length, ph = state.photo;
+    var t = cleFond(), n = photos().length, ph = state.photo;
     if (ph.day !== t) {
       if (ph.day === null || n < 2) { ph.index = 0; ph.used = [0]; }
       else {
@@ -161,7 +219,7 @@
   }
   function redessiner() {
     var champ = document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
-    if ((ui.view === 'main' || ui.view === 'matin') && !champ) render();
+    if ((ui.view === 'main' || ui.view === 'matin' || ui.view === 'marches') && !champ) render();
   }
   var geoEnCours = false, geoEssai = 0;
   /* Redemande la position si elle a plus d'une heure (on voyage), ou tout de suite si on le demande.
@@ -209,7 +267,7 @@
     var note = { officiel: 'officiels (Habous)', secours: 'calculés, en attente des officiels', calcul: 'calculés (18° / 17°)' }[j.source];
     return '<div class="salat"><div class="cinq">' + Priere.NOMS.map(function (n, i) {
       return '<div class="priere' + (i === suivante ? ' suivante' : '') + '"><span>' + n + '</span><b>' + hhmm(h[i]) + '</b></div>';
-    }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + ' · <button class="lien qibla" data-act="voir" data-arg="qibla">Qibla</button></small></div>';
+    }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + '</small></div>';
   }
 
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
@@ -264,7 +322,7 @@
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), choix = { masi: choisi('masi'), semaine: choisi('semaine'), fao: choisi('fao'), marches: choisi('marches') };
+    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches') };
     var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; })]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
     envoiEnCours = true;
@@ -319,7 +377,7 @@
   function blocNotif() {
     var n = state.notif, on = !!(n && n.on);
     return '<h2>Notifications</h2>' +
-      (on ? CHOIX.map(function (x) {
+      (on ? CHOIX.filter(function (x) { return marchesOn() || ['masi', 'semaine', 'fao', 'marches'].indexOf(x[0]) < 0; }).map(function (x) {
         return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + choisi(x[0]) + '"><span>' + x[1] + '</span><b>' + (choisi(x[0]) ? 'Oui' : 'Non') + '</b></button>';
       }).join('') + '<button class="ligne" data-act="voir" data-arg="tapotements"><span>Noter avec 3 tapotements au dos</span><b>›</b></button>' +
         '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
@@ -403,7 +461,9 @@
     }
     return '<button class="' + cls + '" data-act="cible" data-arg="' + day + ':' + slot + '" aria-pressed="' + !!courant + '"><div>' + (titre || NOM[slot]) + '</div><div class="signe">' + signe + '</div><div class="quand">' + ligne + '</div><div class="petit">' + (bas || '&nbsp;') + '</div></button>';
   }
-  function coursVisibles() { return ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }); }
+  /* Interrupteur « Marchés » (Plus) : bourse, cours, FAO, cloche des marchés publics, graphe et notifications. */
+  function marchesOn() { return state.marches !== false; }
+  function coursVisibles() { return marchesOn() ? ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }) : []; }
   function caseCours() {
     return coursVisibles().length ? '<div class="boite slot-cours"><small>Cours TradingView</small><small>internet nécessaire</small></div>' : '';
   }
@@ -427,40 +487,56 @@
   }
   var avisAt = 0;
   function chargerAvis() {
-    if (!FACTEUR || Date.now() - avisAt < 30 * 60000) return;
+    if (!marchesOn() || !FACTEUR || Date.now() - avisAt < 30 * 60000) return;
     avisAt = Date.now();
     Promise.all([fetch(FACTEUR + 'avis').then(function (r) { return r.json(); }), fetch(FACTEUR + 'fao').then(function (r) { return r.json(); })]).then(function (x) {
       try { localStorage.setItem('bless-avis', JSON.stringify(x[0])); if (x[1] && x[1].mois) localStorage.setItem('bless-fao', JSON.stringify(x[1])); } catch (e) { /* plein */ }
       redessiner();
     }).catch(function () { avisAt = 0; });
   }
-  function entete(p) {
-    var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
-    var neufs = avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length;
+  /* L'indice FAO : le dernier relevé du facteur, sinon celui gardé dans l'app. */
+  function ficheFao() {
     var f = D.releves.fao, fx = lireCache('bless-fao');
     if (fx && fx.mois) {
       var MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
       f = { titre: 'FAO aliments · ' + MC[Number(fx.mois.slice(5)) - 1], valeur: fx.v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
         variation: (fx.varm < 0 ? '▼ −' : '▲ +') + Math.abs(fx.varm).toLocaleString('fr-FR', { minimumFractionDigits: 1 }) + ' %' };
     }
+    return f;
+  }
+  /* Jours fériés confirmés : une petite page de calendrier à côté de la date, dans les 30 prochains jours. */
+  function dansJours(n) { return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : 'dans ' + n + ' j'; }
+  function pastilleFerie() {
+    if (ui.chosen) return '';
+    var l = L.feries(today(), 30, D.releves.feries || []);
+    if (!l.length) return '';
+    var d = fromKey(l[0].day);
+    return '<button class="ferie" data-act="panneau" data-arg="ferie" aria-expanded="' + (ui.panel === 'ferie') + '" aria-label="' +
+      (l.length > 1 ? l.length + ' jours fériés à venir' : 'Jour férié') + ' : ' + esc(l[0].nom) + ', ' + dansJours(l[0].dans) + '">' +
+      '<span class="bande">' + (l.length > 1 ? l.length + ' fériés' : 'Férié') + '</span><b>' + d.getDate() + '</b>' +
+      '<span class="mois">' + d.toLocaleDateString('fr-FR', { month: 'short' }) + '</span><small>' + dansJours(l[0].dans) + '</small></button>';
+  }
+  function entete(p) {
+    var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
+    var neufs = avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length;
+    var f = ficheFao();
     return '<header>' +
       '<div class="col">' +
-        '<div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div></div>' +
-        '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
+        '<div class="ligne-date"><div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' +
+          fromKey(L.dayKey(ui.chosen || new Date())).getFullYear() + ' · ' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div></div>' + pastilleFerie() + '</div>' +
         '<div class="rang">' +
-          '<button class="rond" data-act="voir" data-arg="photos" aria-label="Mes photos">' + svg('photo') + '</button>' +
-          '<button class="rond" data-act="panneau" data-arg="yeux" aria-expanded="' + (ui.panel === 'yeux') + '" aria-label="Afficher ou masquer les indices">' + svg('oeil') + '</button>' +
+          '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
           '<button class="rond" data-act="voir" data-arg="taches" aria-label="Mes tâches : ' + restant + ' à faire">' + svg('liste') + (restant ? '<span class="pastille bleue">' + restant + '</span>' : '') + '</button>' +
-          '<a class="rond" href="clock-alarm://" aria-label="Ouvrir le réveil de l’iPhone">' + svg('reveil') + '</a>' +
+          '<button class="rond" data-act="voir" data-arg="qibla" aria-label="Direction de la Qibla">' + svg('boussole') + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="col droite">' +
         '<div class="rang">' +
           boutonMeteo() +
-          '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Avis Sefrou INDH : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + neufs + '</span>' : '') + '</button>' +
+          (marchesOn() ? '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Avis Sefrou INDH : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + neufs + '</span>' : '') + '</button>' : '') +
         '</div>' +
         caseCours() +
-        (state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
+        (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
       '</div>' +
     '</header>';
   }
@@ -470,15 +546,21 @@
       return encodeURIComponent('search_consultation_entreprise[' + k + ']') + '=' + encodeURIComponent(q[k]);
     }).join('&');
   }
+  /* Les avis ouverts, avec les liens vers le portail (cloche de l'écran principal et onglet Marchés). */
+  function corpsAvis() {
+    var o = avisOuverts();
+    return (o.length ? o.map(function (a) { return '<div class="avis"><small><b>' + a.type + '</b> · ' + esc(a.id) + '</small><div>' + esc(a.nom) + '</div><strong>' + a.date + '</strong></div>'; }).join('') : '<p>Aucun BC ouvert dans ce relevé.</p>') +
+      (function () {
+        var r = lireCache('bless-avis');
+        return r && r.at ? '<small>Marchés vérifiés automatiquement 4 fois par jour · dernière fois ' + dateCourte(L.dayKey(new Date(r.at))) + ' à ' + hhmm(r.at) + '.' + (o.some(function (a) { return a.type === 'Marché'; }) ? '' : ' Aucun marché INDH de Sefrou ouvert.') + '</small>'
+          : '<small>Marchés : la première vérification automatique arrive bientôt.</small>';
+      })() +
+      '<small>Les bons de commande ne peuvent pas être suivis automatiquement : le portail les refuse aux robots. BC relevés le ' + D.releves.avis.vu + '.</small>' +
+      '<a class="secondaire" href="' + esc(lienBC()) + '" target="_blank" rel="noopener">Chercher les BC sur le portail</a>' +
+      '<a class="secondaire" href="https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseAdvancedSearch&amp;searchAnnCons" target="_blank" rel="noopener">Chercher les marchés</a>' +
+      '<small>Le portail est fermé de minuit à 7 h 30.</small>';
+  }
   function panneau() {
-    if (ui.panel === 'yeux') {
-      var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
-      return '<div class="panneau gauche">' + l.map(function (x) {
-        return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
-      }).join('') + blocNotif() + blocAdhan() +
-        '<h2>Date hégirienne</h2><div class="rang hijri-reg"><button class="rond" data-act="hijri" data-arg="-1" aria-label="Un jour plus tôt">−</button><span>' + dateHijri(fromKey(today())) + '</span><button class="rond" data-act="hijri" data-arg="1" aria-label="Un jour plus tard">+</button></div>' +
-        '<small>Calendrier Umm al-Qura. Au Maroc, le mois peut commencer un jour plus tard : ajuste ici.</small></div>';
-    }
     if (ui.panel === 'meteo') {
       var l = lieu(), m = Live.meteo.lire(l.cle);
       return '<div class="panneau droit" role="dialog" aria-label="Météo et position"><h2>' + esc(l.nom) + '</h2>' +
@@ -489,20 +571,16 @@
         '<small>' + (state.geo ? 'La ville suit ta position, pour la météo et les salats.' : 'Ville choisie à la main.') + '</small>' +
         '<small>Ta position, à 1 km près, sert à Open-Meteo (météo) et BigDataCloud (nom de la ville).</small></div>';
     }
-    if (ui.panel === 'avis') {
-      var o = avisOuverts();
-      return '<div class="panneau droit" role="dialog" aria-label="Avis Sefrou INDH"><h2>Sefrou · INDH</h2>' +
-        (o.length ? o.map(function (a) { return '<div class="avis"><small><b>' + a.type + '</b> · ' + esc(a.id) + '</small><div>' + esc(a.nom) + '</div><strong>' + a.date + '</strong></div>'; }).join('') : '<p>Aucun BC ouvert dans ce relevé.</p>') +
-        (function () {
-          var r = lireCache('bless-avis');
-          return r && r.at ? '<small>Marchés vérifiés automatiquement 4 fois par jour · dernière fois ' + dateCourte(L.dayKey(new Date(r.at))) + ' à ' + hhmm(r.at) + '.' + (o.some(function (a) { return a.type === 'Marché'; }) ? '' : ' Aucun marché INDH de Sefrou ouvert.') + '</small>'
-            : '<small>Marchés : la première vérification automatique arrive bientôt.</small>';
-        })() +
-        '<small>Les bons de commande ne peuvent pas être suivis automatiquement : le portail les refuse aux robots. BC relevés le ' + D.releves.avis.vu + '.</small>' +
-        '<a class="secondaire" href="' + esc(lienBC()) + '" target="_blank" rel="noopener">Chercher les BC sur le portail</a>' +
-        '<a class="secondaire" href="https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseAdvancedSearch&amp;searchAnnCons" target="_blank" rel="noopener">Chercher les marchés</a>' +
-        '<small>Le portail est fermé de minuit à 7 h 30.</small></div>';
+    if (ui.panel === 'ferie') {
+      var fl = L.feries(today(), 120, D.releves.feries || []).slice(0, 6);
+      return '<div class="panneau droit" role="dialog" aria-label="Jours fériés"><h2>Jours fériés à venir</h2>' +
+        fl.map(function (f) {
+          var dd = fromKey(f.day);
+          return '<div class="ferie-ligne"><b>' + cap(dd.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '</b><span>' + esc(f.nom) + ' · ' + dansJours(f.dans) + '</span></div>';
+        }).join('') +
+        '<small>Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien) s’ajoutent ici dès que les Habous confirment leur date.</small></div>';
     }
+    if (ui.panel === 'avis') return '<div class="panneau droit" role="dialog" aria-label="Avis Sefrou INDH"><h2>Sefrou · INDH</h2>' + corpsAvis() + '</div>';
     return '';
   }
   function message(x) {
@@ -540,6 +618,31 @@
     if (ui.adhanProp) return '<div class="note adhan"><span>C’est l’heure de ' + esc(ui.adhanProp) + '</span><button class="pilule" data-act="jouer" data-arg="' + esc(ui.adhanProp) + '">▶ Adhan</button></div>';
     return '';
   }
+  /* ---------- barre du bas, bandeaux de mise à jour et de sauvegarde ---------- */
+  function alerteSante() {
+    var n = state.notif;
+    return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
+  }
+  function onglets() {
+    var T = [['main', 'Aujourd’hui', 'pilule'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['plus', 'Plus', 'points']];
+    if (!marchesOn()) T = T.filter(function (t) { return t[0] !== 'marches'; });
+    return '<nav class="onglets" style="grid-template-columns:repeat(' + T.length + ',minmax(0,1fr))" aria-label="Navigation">' + T.map(function (t) {
+      return '<button class="onglet' + (ui.view === t[0] ? ' on' : '') + '" data-act="voir" data-arg="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' +
+        '<span class="ico">' + svg(t[2]) + (t[0] === 'plus' && alerteSante() ? '<span class="point-rouge" aria-label="À regarder"></span>' : '') + '</span><span>' + t[1] + '</span></button>';
+    }).join('') + '</nav>';
+  }
+  function bandeMaj() {
+    return ui.maj ? '<button class="note maj" data-act="majapp">Nouvelle version prête · <b>Mettre à jour</b></button>' : '';
+  }
+  /* Données disparues : on propose la dernière copie. */
+  function bandeRestauration() {
+    var c = L.aRestaurer(lireCopies(), state);
+    return c ? '<div class="note alerte avec-bouton"><span>Tes données ont disparu. Copie du ' + dateCourte(c.day) + ' : ' + plural(c.meds, 'médicament') + ', ' + plural(c.prises, 'prise') + '.</span><button class="pilule" data-act="restaurerauto">Restaurer cette copie</button></div>' : '';
+  }
+  function bandeCopie() {
+    var j = L.rappelCopie(state, new Date());
+    return j === null ? '' : '<div class="note rappel avec-bouton"><span>Pas de copie dans Fichiers depuis ' + plural(j, 'jour') + '.</span><span class="rang centre"><button class="pilule" data-act="sauvegarder">Envoyer une copie</button><button class="lien" data-act="pluscopie">Plus tard</button></span></div>';
+  }
   function vMain() {
     var x = contexte();
     var label, act = 'noter';
@@ -557,18 +660,17 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + stockBas() +
+    return '<div class="ecran principal avec-onglets">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
-      '<div class="zone-message" role="status">' + message(x) + '</div>' +
+      '<div class="zone-message" role="status">' + message(x) + (L.annulable(state, new Date()) ? '<button class="lien annuler-rapide" data-act="annuler">Annuler la dernière prise (' + hhmm(Math.max.apply(null, state.entries.filter(function (e) { return state.lastPress.indexOf(e.id) >= 0; }).map(function (e) { return e.at; }))) + ')</button>' : '') + '</div>' +
       '<div class="rang centre' + (ui.chosen ? ' choisie' : '') + '"><div class="heure" id="horloge">' + hhmm(x.when) + '</div>' +
         '<button class="pilule bord petite" data-act="voir" data-arg="heure">Modifier</button>' +
         (ui.chosen ? '<button class="pilule" data-act="maintenant">Maintenant</button>' : '') + '</div>' +
       '<div class="rang centre">' + puces + '</div>' +
       '<button class="gros" data-act="' + act + '"' + (act === 'voir' ? ' data-arg="dose"' : '') + '>' + label + '</button>' +
-      '<nav><button data-act="annuler">Annuler</button><button class="bord" data-act="voir" data-arg="recap">Récap</button><button data-act="voir" data-arg="historique">Historique</button></nav>' +
-    '</div>';
+    '</div>' + onglets();
   }
 
   /* ---------- noter ---------- */
@@ -587,10 +689,18 @@
       } else ui.msg = { text: 'Touche d’abord un médicament.' };
       return render();
     }
+    var avant = { entries: state.entries, lastPress: state.lastPress, lastPressAt: state.lastPressAt, firstDay: state.firstDay };
     state.entries = state.entries.concat(r.added);
     state.lastPress = r.added.map(function (e) { return e.id; });
+    state.lastPressAt = Date.now();
     if (!state.firstDay || day < state.firstDay) state.firstDay = day;
-    save();
+    /* Jamais de « C'est noté » si l'iPhone n'a pas pu l'écrire. */
+    if (!save()) {
+      Object.assign(state, avant);
+      ui.view = 'main'; ui.msg = { text: '⚠ PAS enregistré : la mémoire de l’iPhone refuse d’écrire. Ne compte pas sur cette prise, réessaie.' };
+      return render();
+    }
+    vibrer();
     ui.apres = { n: r.added.length, slot: s, at: when.getTime(), hier: day < L.dayKey(when) };
     ui.chosen = null; ui.cible = null; ui.off = {}; ui.msg = null; ui.view = 'apres';
     render();
@@ -609,8 +719,8 @@
   function vApres() {
     var a = ui.apres;
     return '<div class="ecran apres">' + fond('grand') +
-      '<div class="ok">✓</div><h1>C’est noté !</h1><div class="voilee">' + plural(a.n, 'médicament') + ', ' + (a.hier ? 'hier soir' : LE[a.slot]) + ' à ' + hhmm(a.at) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' +
-      '<div class="pied"><button class="principalb" data-act="voir" data-arg="main">OK</button><button class="lien" data-act="annuler">Annuler (je me suis trompé)</button></div></div>';
+      '<div class="ok">✓</div><h1>C’est noté !</h1><div class="gros-pris voilee">Pris à ' + hhmm(a.at) + '</div><div class="voilee">' + plural(a.n, 'médicament') + ', ' + (a.hier ? 'hier soir' : LE[a.slot]) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' + bandeMaj() + bandeCopie() +
+      '<div class="pied"><button class="principalb" data-act="voir" data-arg="main">OK</button><button class="secondaire" data-act="annuler">Annuler (je me suis trompé)</button></div></div>';
   }
 
   /* ---------- heure ---------- */
@@ -662,10 +772,12 @@
       '<div class="encadre">Avant 5 h, ça compte pour hier soir s’il n’est pas noté.<br><b id="apercu">' + a.texte + '</b></div>' +
       '<div class="pied"><button class="principalb' + (a.ok ? '' : ' grise') + '" id="valider" data-act="valider">' + a.bouton + '</button><button class="lien" data-act="voir" data-arg="main">Retour sans changer</button></div>');
   }
+  /* Un écran : les écrans de la barre du bas la montrent, les autres ont un bouton Retour. */
   function page(titre, sous, corps) {
-    return '<div class="ecran">' + fond('bandeau') + '<div><h1>' + titre + '</h1><div class="sous">' + sous + '</div></div>' + corps + '</div>';
+    var haut = !!TOP[ui.view];
+    return '<div class="ecran' + (haut ? ' avec-onglets' : '') + '">' + fond('bandeau') + '<div><h1>' + titre + '</h1><div class="sous">' + sous + '</div></div>' + (haut ? bandeMaj() : '') + corps + '</div>' + (haut ? onglets() : '');
   }
-  function retour() { return '<div class="pied"><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>'; }
+  function retour() { return TOP[ui.view] ? '' : '<div class="pied"><button class="secondaire" data-act="retour">Retour</button></div>'; }
 
   /* ---------- récap ---------- */
   function vRecap() {
@@ -693,7 +805,7 @@
   /* ---------- historique ---------- */
   var MKEY_MASI = 'bless-masi';
   function chargerMasi() {
-    if (!FACTEUR) return;
+    if (!FACTEUR || !marchesOn()) return;
     fetch(FACTEUR + 'masi').then(function (r) { return r.json(); }).then(function (r) {
       try { localStorage.setItem(MKEY_MASI, JSON.stringify(r.masi || [])); } catch (e) { /* plein */ }
       if (ui.view === 'historique') render();
@@ -744,21 +856,22 @@
       return lignes ? '<section><h2>' + dateLongue(fromKey(k)) + '</h2>' + lignes + '</section>' : '';
     }).join('');
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI jour par jour</button>' + (ui.masi ? grapheMasi() : '') +
+      (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI jour par jour</button>' + (ui.masi ? grapheMasi() : '') : '') +
       (corps || '<div class="boite large">Rien pour le moment.</div>') +
       '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
-      '<h2>Mes données</h2><div class="rang"><button class="puce" data-act="sauvegarder">Sauvegarder</button><label class="puce fichier">Restaurer<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
-      (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
       retour());
   }
 
+  /* Envoie une copie dans Fichiers / iCloud (feuille de partage de l'iPhone). Noté « fait » seulement si le partage va au bout. */
   function sauvegarder() {
     var nom = 'bless-' + today() + '.json';
     var file = new File([JSON.stringify(state)], nom, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () { /* annulé */ }); return; }
+    function fait() { state.sauve = { at: Date.now() }; save(); if (ui.view === 'main' || ui.view === 'sante') render(); }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(fait, function () { /* annulé */ }); return; }
     var a = document.createElement('a');
     a.href = URL.createObjectURL(file); a.download = nom;
     document.body.appendChild(a); a.click(); a.remove();
+    fait();
   }
   function lireSauvegarde(file) {
     file.text().then(function (t) {
@@ -797,7 +910,7 @@
       })() +
       '<button class="lien" data-act="retirer">' + (ui.sure === 'med' ? 'Oui, retirer ' : 'Retirer ') + esc(m.name) + '</button>';
     }
-    corps += '<div class="pied"><small>Compte à partir d’aujourd’hui. Les jours passés ne changent pas.</small><button class="principalb" data-act="voir" data-arg="main">Enregistrer</button></div>';
+    corps += '<div class="pied"><small>Compte à partir d’aujourd’hui. Les jours passés ne changent pas.</small><button class="principalb" data-act="retour">Enregistrer</button></div>';
     return page('Médocs', 'Mets ce que ton médecin t’a dit.', corps);
   }
 
@@ -823,7 +936,7 @@
     return '<div class="ecran page medecin"><h1>Suivi des prises</h1><p class="sous">30 derniers jours · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
       (blocs || '<div class="boite large">Pas encore de journée terminée.</div>') +
       '<p class="sous">✗ = rien n’a été noté (pas forcément oublié). Heures notées par le patient.</p>' +
-      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="voir" data-arg="recap">Retour</button></div></div>';
+      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="retour">Retour</button></div></div>';
   }
 
   /* ---------- noter avec 3 tapotements au dos de l'iPhone ---------- */
@@ -885,14 +998,166 @@
           ? '<form class="rang edition" data-act="savetache"><input id="edit-tache" value="' + esc(t.text) + '" maxlength="200" aria-label="Modifier la tâche" autocomplete="off"><button class="bleu" type="submit">OK</button></form>'
           : '<button class="texte" data-act="edittache" data-arg="' + t.id + '" aria-label="Modifier : ' + esc(t.text) + '">' + esc(t.text) + '</button>') + '<button class="rond" data-act="jeter" data-arg="' + t.id + '" aria-label="Supprimer">' + svg('poubelle') + '</button></div>';
       }).join('') : '<div class="boite large">Aucune tâche pour aujourd’hui.</div>') +
-      '<div class="pied"><small>Touche une tâche pour la modifier. Garde le doigt dessus pour la déplacer. Ce qui n’est pas fait reste pour demain.</small><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>');
+      '<div class="pied"><small>Touche une tâche pour la modifier. Garde le doigt dessus pour la déplacer. Ce qui n’est pas fait reste pour demain.</small><button class="secondaire" data-act="retour">Retour</button></div>');
   }
 
   /* ---------- photos ---------- */
+
+  /* ---------- documents médicaux : photo ou fichier, date, nature, médecin ---------- */
+  var NATURES = ['Analyse', 'Ordonnance', 'Certificat', 'Radio / imagerie', 'Compte rendu', 'Autre'];
+  function dateComplete(k) { return fromKey(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function dateMoyenne(k) { return fromKey(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function nomFichierDoc(d, i) {
+    var base = [d.date, d.nature, d.medecin].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '-');
+    return base + (d.pages.length > 1 ? ' p' + (i + 1) : '') + (d.pages[i].type === 'application/pdf' ? '.pdf' : '.jpg');
+  }
+  /* Charge les pages dont on a besoin (miniatures ou pages entières), puis redessine une seule fois. */
+  function chargerPagesDocs(pages) {
+    var manque = pages.filter(function (p) { return p && ui.docUrls[p.cle] === undefined; });
+    if (!manque.length) return;
+    manque.forEach(function (p) { ui.docUrls[p.cle] = ''; });
+    Promise.all(manque.map(function (p) {
+      return Live.docs.lire(p.cle).then(function (b) { if (b) ui.docUrls[p.cle] = URL.createObjectURL(b); }).catch(function () { /* page absente */ });
+    })).then(function () { if (/^doc/.test(ui.view)) render(); });
+  }
+  function ligneDoc(d) {
+    var p = d.pages[0], u = p && ui.docUrls[p.cle];
+    var vig = p && p.type === 'application/pdf' ? '<span class="vig pdf">PDF</span>' : (u ? '<img class="vig" src="' + esc(u) + '" alt="" loading="lazy">' : '<span class="vig vide">' + svg('page') + '</span>');
+    return '<div class="doc"><button class="doc-ouvrir" data-act="docvoir" data-arg="' + esc(d.id) + '" aria-label="Ouvrir : ' + esc(d.nature) + ', ' + dateComplete(d.date) + '">' + vig + '</button>' +
+      '<div class="doc-infos"><div class="chips">' +
+        '<button class="puce nature" data-act="docfiltre" data-arg="nature|' + esc(L.normNom(d.nature)) + '">' + esc(d.nature) + '</button>' +
+        '<button class="puce" data-act="docfiltre" data-arg="medecin|' + esc(L.normNom(d.medecin)) + '">' + (d.medecin ? esc(d.medecin) : 'Sans médecin') + '</button>' +
+        '<button class="puce" data-act="docfiltre" data-arg="date|' + d.date + '">' + dateMoyenne(d.date) + '</button></div>' +
+        (d.note ? '<small>' + esc(d.note) + '</small>' : '') +
+        '<button class="lien" data-act="docvoir" data-arg="' + esc(d.id) + '">Ouvrir' + (d.pages.length > 1 ? ' · ' + d.pages.length + ' pages' : '') + ' ›</button></div></div>';
+  }
+  function listeDocs(l) {
+    chargerPagesDocs(l.map(function (d) { return d.pages[0]; }));
+    var mois = '', h = '';
+    l.forEach(function (d) {
+      var m = cap(fromKey(d.date).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));
+      if (ui.docVue === 'date' && !ui.docFiltre && m !== mois) { mois = m; h += '<h2>' + m + '</h2>'; }
+      h += ligneDoc(d);
+    });
+    return h;
+  }
+  function vDocs() {
+    var tous = state.docs, f = ui.docFiltre, mode = ui.docVue;
+    var corps = '<button class="principalb" data-act="docnouveau">+ Ajouter un document</button>';
+    if (!tous.length) {
+      return page('Documents médicaux', 'Analyses, ordonnances, certificats… gardés sur cet iPhone.',
+        corps + '<div class="encadre centre">Rien pour l’instant. Prends en photo une ordonnance, une analyse ou un certificat : tu choisis sa date, sa nature et le médecin, et tu le retrouves ensuite.</div>' + retour());
+    }
+    corps += '<div class="trois">' + [['date', 'Date'], ['nature', 'Nature'], ['medecin', 'Médecin']].map(function (x) {
+      return '<button class="bascule' + (!f && mode === x[0] ? ' on' : '') + '" aria-pressed="' + (!f && mode === x[0]) + '" data-act="docvue" data-arg="' + x[0] + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+    if (f) {
+      corps += '<div class="filtre"><span>' + esc(f.nom) + '</span><button class="puce" data-act="docfiltre" data-arg="">Tout voir ✕</button></div>' + listeDocs(L.docsFiltrer(tous, f.champ, f.cle));
+    } else if (mode === 'date') {
+      corps += listeDocs(L.docsTries(tous));
+    } else {
+      corps += '<div class="groupe">' + L.docsGroupes(tous, mode).map(function (g) {
+        return '<button class="ligne menu" data-act="docfiltre" data-arg="' + mode + '|' + esc(g.cle) + '"><span class="mi">' + svg('dossier') + '</span><span class="mt">' + (g.nom ? esc(g.nom) : 'Sans médecin') + '</span><b>' + g.n + ' ›</b></button>';
+      }).join('') + '</div>';
+    }
+    corps += '<button class="secondaire" data-act="docpartagertout">Enregistrer tous les documents dans Fichiers</button>' +
+      '<small class="centre">Les documents restent sur cet iPhone : ils ne sont envoyés nulle part. Si tu supprimes l’icône de BLESS, ils sont perdus : garde une copie dans Fichiers.</small>' +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '');
+    return page('Documents médicaux', plural(tous.length, 'document') + ' · touche une date, une nature ou un médecin pour les retrouver.', corps + retour());
+  }
+  function vDocVoir() {
+    var d = state.docs.filter(function (x) { return x.id === ui.docId; })[0];
+    if (!d) return page('Document', 'Ce document n’existe plus.', retour());
+    chargerPagesDocs(d.pages);
+    var pages = d.pages.map(function (p, i) {
+      var u = ui.docUrls[p.cle];
+      if (p.type === 'application/pdf') return u ? '<a class="secondaire" href="' + esc(u) + '" target="_blank" rel="noopener">Ouvrir le PDF' + (d.pages.length > 1 ? ' (page ' + (i + 1) + ')' : '') + '</a>' : '<div class="encadre centre">Chargement…</div>';
+      return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img class="page-doc" src="' + esc(u) + '" alt="Page ' + (i + 1) + ' sur ' + d.pages.length + ' : touche pour agrandir"></a>' : '<div class="encadre centre">Chargement…</div>';
+    }).join('');
+    return page(esc(d.nature), dateComplete(d.date) + (d.medecin ? ' · ' + esc(d.medecin) : ''),
+      '<div class="chips"><button class="puce nature" data-act="docfiltre" data-arg="nature|' + esc(L.normNom(d.nature)) + '">Tous : ' + esc(d.nature) + '</button>' +
+        '<button class="puce" data-act="docfiltre" data-arg="medecin|' + esc(L.normNom(d.medecin)) + '">' + (d.medecin ? 'Tous : ' + esc(d.medecin) : 'Sans médecin') + '</button>' +
+        '<button class="puce" data-act="docfiltre" data-arg="date|' + d.date + '">Ce jour-là</button></div>' +
+      (d.note ? '<div class="encadre">' + esc(d.note) + '</div>' : '') + pages +
+      (d.pages.some(function (p) { return p.type !== 'application/pdf'; }) ? '<small class="centre">Touche la page pour l’agrandir.</small>' : '') +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<button class="secondaire" data-act="docpartager" data-arg="' + esc(d.id) + '">Enregistrer dans Fichiers ou partager</button>' +
+      '<button class="secondaire" data-act="docmodifier" data-arg="' + esc(d.id) + '">Modifier (date, nature, médecin, pages)</button>' +
+      (ui.docSupprimer === d.id
+        ? '<button class="puce danger" data-act="docsupprimer2" data-arg="' + esc(d.id) + '">Oui, supprimer ce document pour toujours</button><button class="secondaire" data-act="docannulersup">Non, le garder</button>'
+        : '<button class="puce danger" data-act="docsupprimer" data-arg="' + esc(d.id) + '">Supprimer</button>') + retour());
+  }
+  /* Le formulaire : ce qui est tapé reste dans la page ; on le reprend avant de redessiner. */
+  function capterDoc() {
+    var f = ui.docForm; if (!f) return;
+    ['date', 'autre', 'medecin', 'note'].forEach(function (k) { var e = document.getElementById('doc-' + k); if (e) f[k] = e.value; });
+  }
+  function vDocForm() {
+    var f = ui.docForm;
+    if (!f) return vDocs();
+    var meds = L.docsGroupes(state.docs, 'medecin').filter(function (g) { return g.nom; });
+    var natureLibre = f.nature && NATURES.indexOf(f.nature) < 0 ? true : f.nature === 'Autre';
+    var pages = f.pages.map(function (p, i) {
+      var u = ui.docUrls[p.cle];
+      return '<div class="page-form">' + (p.type === 'application/pdf' ? '<span class="vig pdf">PDF</span>' : '<img class="vig" src="' + esc(u || '') + '" alt="Page ' + (i + 1) + '">') +
+        '<button class="rond" data-act="docretirerpage" data-arg="' + i + '" aria-label="Retirer la page ' + (i + 1) + '">✕</button></div>';
+    }).join('');
+    return page(f.id ? 'Modifier le document' : 'Nouveau document', 'Photo ou fichier, date, nature et médecin.',
+      '<h2>1 · Photo ou fichier</h2>' + (pages ? '<div class="pages-form">' + pages + '</div>' : '') +
+      '<div class="rang"><label class="secondaire fichier">Prendre une photo<input id="doc-camera" type="file" accept="image/*" capture="environment"></label>' +
+      '<label class="secondaire fichier">' + (f.pages.length ? 'Ajouter une page' : 'Choisir une photo ou un PDF') + '<input id="doc-fichier" type="file" accept="image/*,application/pdf" multiple></label></div>' +
+      '<h2>2 · Date du document</h2><input id="doc-date" type="date" value="' + esc(f.date) + '" aria-label="Date du document">' +
+      '<h2>3 · Nature</h2><div class="chips">' + NATURES.map(function (n) {
+        var on = n === 'Autre' ? natureLibre : f.nature === n;
+        return '<button class="puce' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="docnature" data-arg="' + esc(n) + '">' + n + '</button>';
+      }).join('') + '</div>' +
+      (natureLibre ? '<input id="doc-autre" placeholder="Écris la nature (ex : facture, vaccin)" maxlength="40" autocomplete="off" value="' + esc(NATURES.indexOf(f.nature) < 0 ? f.nature : f.autre || '') + '">' : '') +
+      '<h2>4 · Médecin</h2><input id="doc-medecin" list="doc-medecins" placeholder="Nom du médecin (facultatif)" maxlength="60" autocomplete="off" value="' + esc(f.medecin) + '">' +
+      '<datalist id="doc-medecins">' + meds.map(function (g) { return '<option value="' + esc(g.nom) + '">'; }).join('') + '</datalist>' +
+      (meds.length ? '<div class="chips">' + meds.slice(0, 4).map(function (g) { return '<button class="puce" data-act="docmedecin" data-arg="' + esc(g.nom) + '">' + esc(g.nom) + '</button>'; }).join('') + '</div>' : '') +
+      '<h2>Note (facultatif)</h2><input id="doc-note" placeholder="Ex : bilan sanguin de contrôle" maxlength="80" autocomplete="off" value="' + esc(f.note) + '">' +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<button class="principalb" data-act="docenregistrer">Enregistrer</button>' +
+      '<div class="pied"><button class="secondaire" data-act="docannuler">Annuler</button></div>');
+  }
+  /* Une page ajoutée est gardée tout de suite sur l'iPhone ; si on annule, on la retire. */
+  function ajouterPagesDoc(files) {
+    var f = ui.docForm; if (!f) return;
+    capterDoc();
+    ui.msg = { text: 'Je garde le document…' }; render();
+    files.reduce(function (suite, file) {
+      return suite.then(function () {
+        return Live.docs.reduire(file).then(function (blob) {
+          return Live.docs.ajouter(blob).then(function (cle) { ui.docUrls[cle] = URL.createObjectURL(blob); f.pages.push({ cle: cle, type: blob.type || file.type, neuf: true }); });
+        });
+      });
+    }, Promise.resolve()).then(function () { ui.msg = null; render(); })
+      .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé (image illisible, PDF de plus de 15 Mo ou mémoire pleine).' }; render(); });
+  }
+  function nettoyerFormDoc() {
+    var f = ui.docForm;
+    if (f) f.pages.forEach(function (p) { if (p.neuf) Live.docs.supprimer(p.cle).catch(function () {}); });
+    ui.docForm = null;
+  }
+  /* Partager = ouvrir la feuille de partage de l'iPhone (Enregistrer dans Fichiers, Messages, Mail…). */
+  function partagerDocs(docs) {
+    var jobs = [];
+    docs.forEach(function (d) { d.pages.forEach(function (p, i) { jobs.push(Live.docs.lire(p.cle).then(function (b) { return b ? new File([b], nomFichierDoc(d, i), { type: p.type }) : null; })); }); });
+    return Promise.all(jobs).then(function (fichiers) {
+      fichiers = fichiers.filter(Boolean);
+      if (!fichiers.length) throw new Error('vide');
+      if (navigator.canShare && navigator.canShare({ files: fichiers })) return navigator.share({ files: fichiers });
+      fichiers.forEach(function (f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+    }).catch(function (e) { if (e && e.name === 'AbortError') return; ui.msg = { text: 'Le partage n’a pas marché sur cet appareil.' }; render(); });
+  }
   function vPhotos() {
     var cur = photoDuJour();
-    return page('Mes photos', 'Une nouvelle photo chaque jour. Garde le doigt sur une photo pour la déplacer.',
+    var h2 = state.photo.aleatoire, prochain = (Math.floor(new Date().getHours() / 2) * 2 + 2) % 24;
+    return page('Mes photos', (h2 ? 'Une nouvelle photo toutes les 2 heures.' : 'Une nouvelle photo chaque jour.') + ' Garde le doigt sur une photo pour la déplacer.',
       '<img class="apercu" src="' + esc(cur.src) + '" alt="Photo choisie">' +
+      '<button class="ligne interr" role="switch" aria-checked="' + !!h2 + '" data-act="photos2h"><span>Nouvelle photo toutes les 2 heures<small>' +
+        (h2 ? 'Au hasard, sans répéter avant d’avoir tout vu. Prochain changement vers ' + pad(prochain) + ':00.' : 'Éteint : une seule photo par jour.') +
+        '</small></span><i class="inter' + (h2 ? ' on' : '') + '" aria-hidden="true"><b></b></i></button>' +
       '<div class="grille">' + photos().map(function (p, i) { return '<button class="vignette' + (i === state.photo.index ? ' on' : '') + '" data-glisse="photos" data-cle="' + esc(p.cle) + '" data-act="photo" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(p.src) + '" alt="" loading="lazy" draggable="false"></button>'; }).join('') +
       '<label class="vignette ajout">+ Ajouter<input id="fichier" type="file" accept="image/*" multiple></label></div>' +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + retour());
@@ -933,7 +1198,7 @@
     return '<div class="ecran matin">' + fond() +
       '<div class="haut-matin"><div class="titre voilee"><h1>Bonjour</h1><div>' + dateLongue(new Date()) + '</div></div>' + caseCours() + '</div>' +
       meteoMatin() + bandeSalat() +
-      '<article><small>' + a.theme + '</small><p class="arabe" lang="ar" dir="rtl">' + a.ar + '</p><p>' + a.sens + '</p><b>' + a.ref + '</b><small>Sens simple, pas une traduction officielle</small></article>' +
+      '<article><small>' + a.theme + '</small><p class="arabe" lang="ar" dir="rtl">' + a.ar + '</p><p>' + a.sens + '</p><b>' + a.ref + '</b><small>Sens simple, pas une traduction officielle</small></article>' + bandeMaj() + bandeRestauration() + bandeCopie() +
       '<div class="pied"><button class="secondaire" data-act="autreayah">Une autre ayah</button><button class="principalb" data-act="commencer">Commencer ma journée</button></div></div>';
   }
   function vSoir() {
@@ -946,16 +1211,118 @@
       '<div class="pied"><button class="secondaire" data-act="autremot">Un autre mot</button><button class="principalb" data-act="continuer">Continuer</button></div></div>';
   }
 
+  /* ---------- Marchés, Plus, Réglages, Santé ---------- */
+  function vMarches() {
+    var f = ficheFao();
+    return page('Marchés', 'Bourse, indices et marchés publics.',
+      '<h2>MASI, jour par jour</h2>' + grapheMasi() +
+      '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
+      '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>' +
+      '<small>Les cours en direct (MASI, or, Brent) sont sur l’écran Aujourd’hui.</small>');
+  }
+  function ligneMenu(act, arg, icone, titre, droite) {
+    return '<button class="ligne menu" data-act="' + act + '" data-arg="' + arg + '"><span class="mi">' + svg(icone) + '</span><span class="mt">' + titre + '</span><b>' + (droite ? droite + ' ' : '') + '›</b></button>';
+  }
+  function vPlus() {
+    var restant = state.tasks.filter(function (t) { return !t.done; }).length, n = actifs().length;
+    return page('Plus', 'Tout le reste de BLESS.',
+      '<div class="groupe">' +
+        ligneMenu('voir', 'dose', 'pilule', 'Mes médicaments', n ? String(n) : '') +
+        ligneMenu('voir', 'docs', 'dossier', 'Documents médicaux', state.docs.length ? String(state.docs.length) : '') +
+        ligneMenu('voir', 'taches', 'liste', 'Mes tâches', restant ? restant + ' à faire' : '') +
+        ligneMenu('voir', 'photos', 'photo', 'Mes photos', '') +
+        ligneMenu('voir', 'qibla', 'boussole', 'Direction de la Qibla', '') +
+      '</div><div class="groupe">' +
+        '<button class="ligne interr" role="switch" aria-checked="' + marchesOn() + '" data-act="basculermarches"><span>Marchés<small>' +
+          (marchesOn() ? 'Bourse (MASI, or, Brent, FAO) et marchés publics de Sefrou : affichés.' : 'Éteint : ni bourse ni marchés publics, nulle part dans BLESS.') +
+          '</small></span><i class="inter' + (marchesOn() ? ' on' : '') + '" aria-hidden="true"><b></b></i></button>' +
+      '</div><div class="groupe">' +
+        ligneMenu('voir', 'medecin', 'page', 'Récap pour le médecin (PDF)', '') +
+        ligneMenu('voir', 'reglages', 'reglages', 'Réglages', (marchesOn() ? 'indices, ' : '') + 'notifications, adhan') +
+        ligneMenu('voir', 'sante', 'coeur', 'Santé et sauvegarde', alerteSante() ? '⚠ à voir' : 'OK') +
+      '</div><small class="centre">BLESS' + (ui.version ? ' · version ' + ui.version : '') + '</small>');
+  }
+  function vReglages() {
+    var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
+    return page('Réglages', 'Ce que BLESS affiche et t’envoie.',
+      (marchesOn() ? '<h2>Affichés en haut de l’écran</h2>' : '') + (marchesOn() ? l : []).map(function (x) {
+        return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
+      }).join('') + blocNotif() + blocAdhan() +
+      '<h2>Date hégirienne</h2><div class="rang hijri-reg"><button class="rond" data-act="hijri" data-arg="-1" aria-label="Un jour plus tôt">−</button><span>' + dateHijri(fromKey(today())) + '</span><button class="rond" data-act="hijri" data-arg="1" aria-label="Un jour plus tard">+</button></div>' +
+      '<small>Calendrier Umm al-Qura. Au Maroc, le mois peut commencer un jour plus tard : ajuste ici.</small>' + retour());
+  }
+  function ilYa(ms) {
+    var m = Math.floor((Date.now() - ms) / 60000);
+    if (m < 1) return 'à l’instant';
+    if (m < 60) return 'il y a ' + plural(m, 'minute');
+    if (m < 2880) return 'il y a ' + plural(Math.floor(m / 60), 'heure');
+    return 'il y a ' + plural(Math.floor(m / 1440), 'jour');
+  }
+  function etat(titre, valeur, bon) {
+    return '<div class="ligne etat"><span>' + titre + '</span><b class="' + (bon === true ? 'bien' : bon === false ? 'mal' : '') + '">' + valeur + '</b></div>';
+  }
+  function vSante() {
+    var n = state.notif, copies = lireCopies(), err = lireCache(ERREURS) || [], der = copies[copies.length - 1], rappel = L.rappelCopie(state, new Date());
+    var notif = !n || !n.on ? etat('Notifications', 'Désactivées', null)
+      : etat('Notifications', n.erreur ? 'Problème' : 'Actives · facteur à jour ' + ilYa(n.at), !n.erreur && Date.now() - n.at < 24 * 3600000);
+    return page('Santé de l’app', 'Ce qui sert à ne rien perdre.',
+      etat('Version', ui.version ? 'Version ' + ui.version + (ui.maj ? ' · une plus récente est prête' : ' · à jour') : '…', !ui.maj) +
+      etat('Données', plural(state.entries.length, 'prise') + ' · ' + plural(actifs().length, 'médicament'), true) +
+      etat('Stockage protégé', ui.stockage === true ? 'Oui' : ui.stockage === false ? 'Non garanti' : '…', ui.stockage === false ? false : (ui.stockage === true ? true : null)) +
+      etat('Copies dans l’app', copies.length ? plural(copies.length, 'copie') + ' · dernière : ' + dateCourte(der.day) : 'pas encore', copies.length > 0) +
+      etat('Copie dans Fichiers', state.sauve && state.sauve.at ? ilYa(state.sauve.at) : 'jamais', rappel === null) +
+      notif +
+      etat('Internet', navigator.onLine ? 'Connecté' : 'Hors ligne (BLESS marche quand même)', navigator.onLine ? true : null) +
+      etat('Erreurs', err.length ? plural(err.length, 'erreur') + ' notée' + (err.length > 1 ? 's' : '') : 'Aucune', err.length === 0) +
+      (err.length ? '<small>' + err.slice(-3).map(function (e) { return hhmm(e.at) + ' · ' + esc(e.m); }).join('<br>') + '</small><button class="lien" data-act="effacererreurs">Effacer la liste</button>' : '') +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<h2>Sauvegarde</h2>' +
+      '<button class="principalb petit-bouton" data-act="sauvegarder">Envoyer une copie dans Fichiers</button>' +
+      '<small>Choisis « Enregistrer dans Fichiers » puis iCloud Drive. C’est cette copie qui te protège si l’icône est supprimée.</small>' +
+      '<div class="rang"><label class="puce fichier">Restaurer depuis un fichier<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
+      (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
+      '<h2>Copies gardées dans l’app</h2>' +
+      (copies.length ? copies.slice().reverse().slice(0, 7).map(function (c) {
+        return '<button class="ligne" data-act="copiechoix" data-arg="' + c.day + '" aria-pressed="' + (ui.restaurerCopie === c.day) + '"><span>' + dateLongue(fromKey(c.day)) + '<small>' + plural(c.prises, 'prise') + ' · ' + plural(c.meds, 'médicament') + '</small></span><b>' + (ui.restaurerCopie === c.day ? '✓' : 'Restaurer') + '</b></button>';
+      }).join('') : '<div class="boite large">La première copie se fait toute seule dès que tu notes une prise.</div>') +
+      (ui.restaurerCopie ? '<div class="note">Remplacer tout ce qui est noté par la copie du ' + dateCourte(ui.restaurerCopie) + ' ?</div><button class="puce danger" data-act="remplacercopie">Oui, remplacer</button>' : '') +
+      '<small>Une copie par jour, les 14 dernières. Elles protègent d’une erreur ou d’un fichier abîmé.</small>' +
+      '<h2>Outils</h2><div class="rang">' +
+        (n && n.on ? '<button class="puce" data-act="essainotif">Notification d’essai</button>' : '') +
+        '<button class="puce" data-act="majcheck">Chercher une mise à jour</button></div>' +
+      retour());
+  }
+  function vOups() {
+    return '<div class="ecran oups"><h1>Oups</h1><div class="sous">Un souci d’affichage. Tes données sont intactes.</div>' +
+      '<div class="pied"><button class="principalb" data-act="rechargement">Recharger BLESS</button><button class="secondaire" data-act="voir" data-arg="main">Revenir à l’accueil</button></div></div>';
+  }
+
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, matin: vMatin, soir: vSoir };
   function placerCours() {
     Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
   }
+  /* Si un écran plante, on montre « Oups » au lieu d'un écran vide : les données ne sont pas touchées. */
   function render() {
     ui.minute = hhmm(new Date());
-    app.innerHTML = VUES[ui.view]();
+    var html;
+    try { html = VUES[ui.view](); } catch (e) { noterErreur(e && e.message); html = vOups(); }
+    app.innerHTML = html;
+    if (ui.anim) { ui.anim = false; if (app.firstElementChild) app.firstElementChild.classList.add('entre'); }
     if (ui.view === 'heure') calerRoues();
     placerCours();
+  }
+  /* Quelle version est installée, et le stockage est-il protégé ? */
+  function lireVersion() {
+    if (!window.caches) return;
+    caches.keys().then(function (ks) {
+      var v = ks.filter(function (k) { return /^mc-\d+$/.test(k); }).map(function (k) { return Number(k.slice(3)); }).sort(function (a, b) { return a - b; }).pop();
+      if (v) { ui.version = v; if (ui.view === 'plus' || ui.view === 'sante') render(); }
+    }).catch(function () {});
+  }
+  function lireStockage() {
+    if (!navigator.storage || !navigator.storage.persisted) return;
+    navigator.storage.persisted().then(function (p) { ui.stockage = !!p; if (ui.view === 'sante') render(); }).catch(function () {});
   }
   function meteo() {
     var l = lieu();
@@ -969,8 +1336,20 @@
       return r;
     });
   }
-  function ouvrir(v) {
+  function ouvrir(v, sansPile) {
+    if (v === 'marches' && !marchesOn()) v = 'main';
+    /* La pile garde d'où on vient : Retour ramène à l'écran d'avant. Un écran de la barre du bas la vide. */
+    if (!sansPile) { if (TOP[v]) ui.pile = []; else if (v !== ui.view) ui.pile.push(ui.view); }
+    if (v === 'docs' && TOP[ui.view]) ui.docFiltre = null;
     if (v === 'heure') { ui.h = localValue(ui.chosen || new Date()); ui.autreJour = false; }
+    if (v === 'marches') {
+      chargerMasi(); avisAt = 0; chargerAvis();
+      var vus = false;
+      avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) { state.seen.avis.push(a.id); vus = true; } });
+      if (vus) save();
+    }
+    if (v === 'sante' || v === 'plus') { lireVersion(); lireStockage(); }
+    ui.anim = true; ui.restaurerCopie = null;
     ui.editTache = null;
     if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; }
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
@@ -980,7 +1359,39 @@
     window.scrollTo(0, 0);
   }
   var ACT = {
-    voir: ouvrir,
+    voir: function (v) { ouvrir(v); },
+    retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
+    majapp: function () { location.reload(); },
+    majcheck: function () {
+      if (!navigator.serviceWorker) { ui.msg = { text: 'Cet iPhone ne permet pas la mise à jour automatique.' }; return render(); }
+      ui.msg = { text: 'Je cherche une nouvelle version…' }; render();
+      navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).then(function () {
+        setTimeout(function () { if (!ui.maj) { ui.msg = { text: 'BLESS est à jour.' }; if (ui.view === 'sante') render(); } }, 2500);
+      }).catch(function () { ui.msg = { text: 'Pas de connexion pour le moment.' }; render(); });
+    },
+    rechargement: function () { location.reload(); },
+    restaurerauto: function () {
+      var c = L.aRestaurer(lireCopies(), state);
+      if (!c) return;
+      state = Object.assign(blank(), JSON.parse(JSON.stringify(c.data)));
+      save(); ui.msg = { text: 'Copie du ' + dateCourte(c.day) + ' restaurée.' }; render();
+    },
+    pluscopie: function () { state.sauve = Object.assign({}, state.sauve, { plus: Date.now() + 2 * 86400000 }); save(); render(); },
+    copiechoix: function (day) { ui.restaurerCopie = ui.restaurerCopie === day ? null : day; render(); },
+    remplacercopie: function () {
+      var c = lireCopies().filter(function (x) { return x.day === ui.restaurerCopie; })[0];
+      if (!c) return;
+      state = Object.assign(blank(), JSON.parse(JSON.stringify(c.data)));
+      ui.restaurerCopie = null; save(); ui.msg = { text: 'Copie du ' + dateCourte(c.day) + ' restaurée.' }; render();
+    },
+    essainotif: function () {
+      ui.msg = { text: 'J’envoie une notification d’essai…' }; render();
+      synchroniser(true, null, true).then(function (r) {
+        ui.msg = { text: r && r.ok ? 'C’est parti : la notification arrive dans quelques secondes.' : (state.notif && state.notif.erreur) || 'Le facteur ne répond pas.' };
+        if (ui.view === 'sante') render();
+      });
+    },
+    effacererreurs: function () { try { localStorage.removeItem(ERREURS); } catch (e) { /* rien */ } render(); },
     panneau: function (p) {
       ui.panel = ui.panel === p ? null : p;
       ui.msg = null;
@@ -1129,6 +1540,71 @@
       save(); render();
     },
     jeter: function (id) { state.tasks = state.tasks.filter(function (t) { return String(t.id) !== id; }); save(); render(); },
+    basculermarches: function () {
+      state.marches = !marchesOn();
+      if (!state.marches) { if (ui.panel === 'avis') ui.panel = null; ui.masi = false; }
+      else { avisAt = 0; chargerAvis(); chargerMasi(); }
+      save(); render();
+    },
+    docnouveau: function () { ui.docForm = { id: null, date: today(), nature: '', autre: '', medecin: '', note: '', pages: [] }; ui.msg = null; ouvrir('docajout'); },
+    docvue: function (k) { ui.docVue = k; ui.docFiltre = null; render(); },
+    docfiltre: function (arg) {
+      if (!arg) { ui.docFiltre = null; ui.docVue = 'date'; return render(); }
+      var i = arg.indexOf('|'), champ = arg.slice(0, i), cle = arg.slice(i + 1), nom = cle;
+      if (champ === 'date') nom = 'Le ' + dateComplete(cle);
+      else { var g = L.docsGroupes(state.docs, champ).filter(function (x) { return x.cle === cle; })[0]; nom = g && g.nom ? g.nom : 'Sans médecin'; if (champ === 'nature') nom = 'Nature : ' + nom; else nom = g && g.nom ? 'Dr / médecin : ' + g.nom : 'Sans médecin'; }
+      ui.docFiltre = { champ: champ, cle: cle, nom: nom };
+      if (ui.view !== 'docs') ouvrir('docs'); else render();
+    },
+    docvoir: function (id) { ui.docId = id; ui.docSupprimer = null; ui.msg = null; ouvrir('docvoir'); },
+    docmodifier: function (id) {
+      var d = state.docs.filter(function (x) { return x.id === id; })[0]; if (!d) return;
+      ui.docForm = { id: d.id, date: d.date, nature: d.nature, autre: '', medecin: d.medecin || '', note: d.note || '', pages: d.pages.map(function (p) { return { cle: p.cle, type: p.type }; }), retirees: [] };
+      ui.msg = null; ouvrir('docajout');
+    },
+    docnature: function (n) { capterDoc(); ui.docForm.nature = n === 'Autre' && NATURES.indexOf(ui.docForm.nature) < 0 && ui.docForm.nature ? ui.docForm.nature : n; render(); },
+    docmedecin: function (nom) { capterDoc(); ui.docForm.medecin = nom; render(); },
+    docretirerpage: function (i) {
+      capterDoc();
+      var p = ui.docForm.pages.splice(Number(i), 1)[0];
+      if (p && p.neuf) Live.docs.supprimer(p.cle).catch(function () {});
+      else if (p) (ui.docForm.retirees = ui.docForm.retirees || []).push(p.cle);
+      render();
+    },
+    docenregistrer: function () {
+      capterDoc();
+      var f = ui.docForm, nature = f.nature === 'Autre' ? String(f.autre || '').trim() : f.nature;
+      if (f.nature && NATURES.indexOf(f.nature) < 0) nature = String(f.autre || f.nature).trim();
+      if (!f.pages.length) { ui.msg = { text: 'Ajoute d’abord une photo ou un fichier.' }; return render(); }
+      if (!nature) { ui.msg = { text: 'Choisis la nature du document (ou écris-la).' }; return render(); }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) { ui.msg = { text: 'Choisis la date du document.' }; return render(); }
+      var d = { id: f.id || 'doc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: f.date, nature: nature, medecin: String(f.medecin || '').trim().replace(/\s+/g, ' '), note: String(f.note || '').trim(),
+        pages: f.pages.map(function (p) { return { cle: p.cle, type: p.type }; }), ajoute: Date.now() };
+      var i = state.docs.findIndex(function (x) { return x.id === d.id; });
+      if (i >= 0) { d.ajoute = state.docs[i].ajoute || d.ajoute; state.docs[i] = d; } else state.docs.push(d);
+      (f.retirees || []).forEach(function (c) { Live.docs.supprimer(c).catch(function () {}); });
+      ui.docForm = null; ui.msg = null; ui.docId = d.id;
+      if (!save()) { ui.msg = { text: 'PAS enregistré : la mémoire de l’iPhone refuse d’écrire.' }; }
+      if (!f.id) ouvrir('docvoir', true); else ACT.retour();
+    },
+    docannuler: function () { nettoyerFormDoc(); ACT.retour(); },
+    docsupprimer: function (id) { ui.docSupprimer = id; render(); },
+    docannulersup: function () { ui.docSupprimer = null; render(); },
+    docsupprimer2: function (id) {
+      var d = state.docs.filter(function (x) { return x.id === id; })[0];
+      if (d) d.pages.forEach(function (p) { Live.docs.supprimer(p.cle).catch(function () {}); });
+      state.docs = state.docs.filter(function (x) { return x.id !== id; });
+      ui.docSupprimer = null; ui.docFiltre = null; save();
+      ACT.retour();
+    },
+    docpartager: function (id) { partagerDocs(state.docs.filter(function (x) { return x.id === id; })); },
+    docpartagertout: function () { ui.msg = { text: 'Je prépare les fichiers…' }; render(); partagerDocs(L.docsTries(state.docs)).then(function () { if (ui.msg && /prépare/.test(ui.msg.text)) { ui.msg = null; render(); } }); },
+    photos2h: function () {
+      var ph = state.photo;
+      ph.aleatoire = !ph.aleatoire;
+      ph.day = cleFond();   /* on garde la photo actuelle jusqu'au prochain changement */
+      save(); render();
+    },
     photo: function (i) {
       state.photo.index = Number(i);
       if (state.photo.used.indexOf(Number(i)) < 0) state.photo.used.push(Number(i));
@@ -1169,6 +1645,19 @@
       }).catch(function () {}).then(function () { prisesEnCours = false; });
   }
   function lienPrise() { var n = state.notif || {}; return FACTEUR + 'prise?id=' + n.id + '&cle=' + n.cle; }
+  /* Mise à jour : l'app cherche une nouvelle version toutes les 15 minutes, et propose de l'installer d'un toucher. */
+  var majAt = 0;
+  function chercherMaj() {
+    if (!navigator.serviceWorker || Date.now() - majAt < 15 * 60000) return;
+    majAt = Date.now();
+    navigator.serviceWorker.getRegistration().then(function (r) { return r ? r.update() : null; }).catch(function () { /* hors ligne : rien à faire */ });
+  }
+  var avaitControleur = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!avaitControleur) { avaitControleur = true; return; }
+    ui.maj = true; lireVersion();
+    if (TOP[ui.view] && !(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) render();
+  });
   function reprendre() {
     var avant = state.tasks.length;
     state.tasks = L.rollTasks(state.tasks, today());
@@ -1180,6 +1669,7 @@
     synchroniser(false);
     recupererPrises();
     chargerAvis();
+    chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
     if (ui.view === 'main') render();
@@ -1217,9 +1707,10 @@
   app.addEventListener('change', function (ev) {
     if (ev.target.id === 'quand-jour' && ev.target.value) { ui.h = ev.target.value + ui.h.slice(10); ui.autreJour = true; render(); }
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
+    if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
     if (ev.target.id === 'mon-adhan' && ev.target.files[0]) {
-      Live.son(ev.target.files[0]).then(function (url) { monAdhan = url; state.adhan.voix = 'moi'; save(); sonPret = false; ui.panel = 'yeux'; render(); })
+      Live.son(ev.target.files[0]).then(function (url) { monAdhan = url; state.adhan.voix = 'moi'; save(); sonPret = false; render(); })
         .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé.' }; render(); });
     }
   });
@@ -1234,7 +1725,7 @@
     var t = ev.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y;
     tx = null;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else ouvrir('main'); }
+    if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else if (TOP[ui.view] || ui.view === 'apres') ouvrir('main'); else ACT.retour(); }
     else if (dx < 0 && ui.view === 'main') ouvrir('historique');
   }, { passive: true });
 
@@ -1350,6 +1841,7 @@
   var q = new URLSearchParams(location.search);
   if (q.get('adhan')) { var nomAdhan = q.get('adhan'); history.replaceState(null, '', location.pathname); setTimeout(function () { proposerAdhan(nomAdhan); }, 0); }
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan); });
+  lireVersion();
   Live.son().then(function (u) { monAdhan = u; }).catch(function () {});
   Live.photos.toutes().then(function (p) { mesPhotos = p; }).catch(function () { /* pas de photos ajoutées */ }).then(function () {
     render();

@@ -116,7 +116,81 @@
     var parJour = SLOTS.reduce(function (n, s) { return n + doseAt(med, jour, s); }, 0);
     return { reste: reste, jours: parJour ? Math.floor(reste / parJour) : null };
   }
-  var api = { SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
+  /* ---- copies de sécurité : une par jour, les 14 dernières ---- */
+  var GARDER = 14;
+  function vide(state) { return !(state.meds && state.meds.length) && !(state.entries && state.entries.length); }
+  /* Ajoute ou met à jour la copie du jour. Des données vides ne remplacent jamais une copie et n'en créent pas. */
+  function copier(liste, state, now) {
+    if (vide(state)) return liste;
+    var day = dayKey(now);
+    var l = liste.filter(function (c) { return c.day !== day; });
+    l.push({ day: day, at: now.getTime(), meds: state.meds.length, prises: state.entries.length, data: JSON.parse(JSON.stringify(state)) });
+    l.sort(function (a, b) { return a.day < b.day ? -1 : a.day > b.day ? 1 : 0; });
+    return l.slice(-GARDER);
+  }
+  /* Si les données ont disparu : la copie la plus récente qui contient quelque chose. */
+  function aRestaurer(liste, state) {
+    if (!vide(state)) return null;
+    for (var i = liste.length - 1; i >= 0; i--) if (liste[i].meds || liste[i].prises) return liste[i];
+    return null;
+  }
+  /* Nombre de jours sans copie dans Fichiers, s'il est temps de la rappeler (7 jours, ou plus tard si « plus tard »). */
+  function rappelCopie(state, now) {
+    var ref = state.sauve && state.sauve.at ? state.sauve.at : (state.firstDay ? new Date(state.firstDay + 'T00:00:00').getTime() : null);
+    if (ref === null || vide(state)) return null;
+    var jours = Math.floor((now.getTime() - ref) / 86400000);
+    if (jours < 7 || (state.sauve && state.sauve.plus && now.getTime() < state.sauve.plus)) return null;
+    return jours;
+  }
+  /* Annuler la dernière prise reste proposé 10 minutes, tant que ces prises existent. */
+  function annulable(state, now) {
+    var ids = state.lastPress || [];
+    if (!ids.length || now.getTime() - (state.lastPressAt || 0) > 10 * 60000) return false;
+    return state.entries.some(function (e) { return ids.indexOf(e.id) >= 0; });
+  }
+  /* ---- jours fériés du Maroc ----
+     Dates fixes : fixées par décret, donc confirmées. Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien)
+     dépendent de l'observation de la lune : elles ne figurent que si on les passe dans `confirmes`
+     (paires [AAAA-MM-JJ, nom]) après l'annonce officielle du ministère des Habous. */
+  var FERIES_FIXES = [[1, 1, 'Nouvel an'], [1, 11, 'Manifeste de l’indépendance'], [1, 14, 'Nouvel an amazigh'], [5, 1, 'Fête du Travail'],
+    [7, 30, 'Fête du Trône'], [8, 14, 'Oued Eddahab'], [8, 20, 'Révolution du Roi et du Peuple'], [8, 21, 'Fête de la Jeunesse'],
+    [11, 6, 'Marche verte'], [11, 18, 'Fête de l’Indépendance']];
+  function ecart(a, b) {
+    var p = a.split('-').map(Number), q = b.split('-').map(Number);
+    return Math.round((Date.UTC(q[0], q[1] - 1, q[2]) - Date.UTC(p[0], p[1] - 1, p[2])) / 86400000);
+  }
+  /* Les jours fériés confirmés de `day` à `day` + `jours` : [{ day, nom, dans }], dans l'ordre. */
+  function feries(day, jours, confirmes) {
+    var an = Number(day.slice(0, 4)), tous = [];
+    [an, an + 1].forEach(function (y) {
+      FERIES_FIXES.forEach(function (f) { tous.push({ day: y + '-' + pad(f[0]) + '-' + pad(f[1]), nom: f[2] }); });
+    });
+    (confirmes || []).forEach(function (c) { tous.push({ day: c[0], nom: c[1] }); });
+    return tous.map(function (f) { return { day: f.day, nom: f.nom, dans: ecart(day, f.day) }; })
+      .filter(function (f) { return f.dans >= 0 && f.dans <= jours; })
+      .sort(function (a, b) { return a.dans - b.dans; });
+  }
+  /* ---- documents médicaux : tri, regroupement, filtre ---- */
+  function normNom(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  /* Du plus récent au plus ancien (à date égale, le dernier ajouté d'abord). */
+  function docsTries(docs) {
+    return docs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ajoute || 0) - (a.ajoute || 0); });
+  }
+  /* Regroupe par nature ou par médecin, sans tenir compte des majuscules, accents et espaces en trop.
+     Le nom affiché est l'écriture du document le plus récent ; '' regroupe les documents sans médecin. */
+  function docsGroupes(docs, champ) {
+    var m = {}, ordre = [];
+    docsTries(docs).forEach(function (d) {
+      var k = normNom(d[champ]);
+      if (!m[k]) { m[k] = { cle: k, nom: String(d[champ] || '').trim().replace(/\s+/g, ' '), n: 0, dernier: d.date }; ordre.push(k); }
+      m[k].n++;
+    });
+    return ordre.map(function (k) { return m[k]; });
+  }
+  function docsFiltrer(docs, champ, cle) {
+    return docsTries(docs).filter(function (d) { return champ === 'date' ? d.date === cle : normNom(d[champ]) === cle; });
+  }
+  var api = { normNom: normNom, docsTries: docsTries, docsGroupes: docsGroupes, docsFiltrer: docsFiltrer, feries: feries, ecart: ecart, vide: vide, copier: copier, aRestaurer: aRestaurer, rappelCopie: rappelCopie, annulable: annulable, SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
