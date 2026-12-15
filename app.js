@@ -10,7 +10,7 @@
 
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
-      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, seen: { ayah: [], mot: [], avis: [] },
+      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
       morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null } };
   }
   function load() {
@@ -43,7 +43,7 @@
   }
 
   var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
-    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null };
+    edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null, editTache: null, cap: null, capOk: false };
 
   /* ---------- petites aides ---------- */
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -51,6 +51,15 @@
   function hhmm(d) { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function fromKey(k) { var p = k.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2], 12); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function dateHijri(d) {
+    try {
+      var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (state.hijri || 0), 12);
+      return new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(x).replace(/\s*AH$/, ' H');
+    } catch (e) { return ''; }
+  }
+  function dateDeuxLignes(d) {
+    return '<span>' + cap(d.toLocaleDateString('fr-FR', { weekday: 'long' })) + '</span><span>' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + '</span>';
+  }
   function dateLongue(d) { return cap(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })); }
   function dateCourte(k) { return fromKey(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }); }
   function localValue(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + hhmm(d); }
@@ -200,13 +209,15 @@
     var note = { officiel: 'officiels (Habous)', secours: 'calculés, en attente des officiels', calcul: 'calculés (18° / 17°)' }[j.source];
     return '<div class="salat"><div class="cinq">' + Priere.NOMS.map(function (n, i) {
       return '<div class="priere' + (i === suivante ? ' suivante' : '') + '"><span>' + n + '</span><b>' + hhmm(h[i]) + '</b></div>';
-    }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + '</small></div>';
+    }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + ' · <button class="lien qibla" data-act="voir" data-arg="qibla">Qibla</button></small></div>';
   }
 
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
-  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)']];
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'],
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)']];
+  function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
   function deb64u(t) {
@@ -238,6 +249,14 @@
       if (r.getHours() < 6) r = new Date(r.getFullYear(), r.getMonth(), r.getDate(), 6);
       items.push({ t: r.getTime(), titre: 'Rappel BLESS', texte: '9 h depuis ta dernière prise (' + hhmm(new Date(der)) + '). Pense à noter la suivante.', tag: 'medoc' });
     }
+    actifs().forEach(function (m) {
+      var st = L.stock(state, m, now);
+      if (!st || st.jours === null || st.jours > 7) return;
+      for (var k = 0; k < 2; k++) {
+        var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, 10).getTime();
+        items.push({ t: t, titre: 'Boîte presque vide', texte: m.name + ' : environ ' + plural(Math.max(0, st.jours - k), 'jour') + '. Pense à racheter.', tag: 'stock' });
+      }
+    });
     return items.filter(function (i) { return i.t > now.getTime(); });
   }
   var envoiEnCours = false;
@@ -245,13 +264,14 @@
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), empreinte = JSON.stringify(items.map(function (i) { return [i.t, i.titre]; }));
+    var items = aEnvoyer(new Date()), choix = { masi: choisi('masi'), semaine: choisi('semaine'), fao: choisi('fao') };
+    var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; })]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
     envoiEnCours = true;
     return (sub ? Promise.resolve(sub) : navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })).then(function (s) {
       if (!s) throw new Error('abonnement');
       return fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, essai: !!essai }) });
+        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, choix: choix, essai: !!essai }) });
     }).then(function (r) { return r.json(); }).then(function (r) {
       if (r.ok) { n.empreinte = empreinte; n.at = Date.now(); n.erreur = null; }
       else n.erreur = 'Le facteur a refusé (' + (r.erreur || r.code) + ').';
@@ -300,8 +320,9 @@
     var n = state.notif, on = !!(n && n.on);
     return '<h2>Notifications</h2>' +
       (on ? CHOIX.map(function (x) {
-        return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + !!n.choix[x[0]] + '"><span>' + x[1] + '</span><b>' + (n.choix[x[0]] ? 'Oui' : 'Non') + '</b></button>';
-      }).join('') + '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
+        return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + choisi(x[0]) + '"><span>' + x[1] + '</span><b>' + (choisi(x[0]) ? 'Oui' : 'Non') + '</b></button>';
+      }).join('') + '<button class="ligne" data-act="voir" data-arg="tapotements"><span>Noter avec 3 tapotements au dos</span><b>›</b></button>' +
+        '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
         (n.erreur ? '<div class="note alerte">' + esc(n.erreur) + '</div>' : '')
         : '<button class="bleu" data-act="activernotif">Activer les notifications</button>') +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
@@ -398,7 +419,7 @@
     var f = D.releves.fao;
     return '<header>' +
       '<div class="col">' +
-        '<div class="titre voilee"><h1 class="date">' + dateLongue(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1>' + (ui.chosen ? '<div>Heure choisie</div>' : '') + '</div>' +
+        '<div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div></div>' +
         '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
         '<div class="rang">' +
           '<button class="rond" data-act="voir" data-arg="photos" aria-label="Mes photos">' + svg('photo') + '</button>' +
@@ -428,7 +449,9 @@
       var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
       return '<div class="panneau gauche">' + l.map(function (x) {
         return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
-      }).join('') + blocNotif() + blocAdhan() + '</div>';
+      }).join('') + blocNotif() + blocAdhan() +
+        '<h2>Date hégirienne</h2><div class="rang hijri-reg"><button class="rond" data-act="hijri" data-arg="-1" aria-label="Un jour plus tôt">−</button><span>' + dateHijri(fromKey(today())) + '</span><button class="rond" data-act="hijri" data-arg="1" aria-label="Un jour plus tard">+</button></div>' +
+        '<small>Calendrier Umm al-Qura. Au Maroc, le mois peut commencer un jour plus tard : ajuste ici.</small></div>';
     }
     if (ui.panel === 'meteo') {
       var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -475,6 +498,12 @@
     var hier = L.addDays(today(), -1);
     return !ui.chosen && state.firstDay && hier >= state.firstDay && L.hierSoir(state, today()).length ? hier : null;
   }
+  function stockBas() {
+    var l = actifs().map(function (m) { return [m, L.stock(state, m, new Date())]; }).filter(function (x) { return x[1] && x[1].jours !== null && x[1].jours <= 7; });
+    return l.map(function (x) {
+      return '<button class="note alerte stock" data-act="voir" data-arg="dose">' + esc(x[0].name) + ' : ' + (x[1].reste ? 'plus que ' + plural(x[1].jours, 'jour') + ' (' + comprimes(x[1].reste) + ')' : 'boîte vide') + '. Pense à racheter.</button>';
+    }).join('');
+  }
   function bandeAdhan() {
     if (ui.joue) return '<div class="note adhan"><span>Adhan de ' + esc(ui.joue) + '</span><button class="pilule" data-act="stopadhan">■ Arrêter</button></div>';
     if (ui.adhanProp) return '<div class="note adhan"><span>C’est l’heure de ' + esc(ui.adhanProp) + '</span><button class="pilule" data-act="jouer" data-arg="' + esc(ui.adhanProp) + '">▶ Adhan</button></div>';
@@ -497,7 +526,7 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() +
+    return '<div class="ecran principal">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + stockBas() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
@@ -626,10 +655,38 @@
         L.SLOTS.map(function (s) { return '<tr><th>' + NOM[s] + '</th>' + semaine.map(function (d) { return d[s] === false ? '<td class="rate">✗</td>' : '<td>' + (d[s] === true ? '✓' : '·') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
         '<small>✗ = rien n’a été noté</small>';
     }
-    return page('Mon récap', 'Les journées terminées.', choix + corps + retour());
+    return page('Mon récap', 'Les journées terminées.', choix + corps +
+      (r.days.length ? '<button class="secondaire" data-act="voir" data-arg="medecin">Récap pour le médecin (PDF)</button>' : '') + retour());
   }
 
   /* ---------- historique ---------- */
+  var MKEY_MASI = 'bless-masi';
+  function chargerMasi() {
+    if (!FACTEUR) return;
+    fetch(FACTEUR + 'masi').then(function (r) { return r.json(); }).then(function (r) {
+      try { localStorage.setItem(MKEY_MASI, JSON.stringify(r.masi || [])); } catch (e) { /* plein */ }
+      if (ui.view === 'historique') render();
+    }).catch(function () {});
+  }
+  function grapheMasi() {
+    var d = [];
+    try { d = JSON.parse(localStorage.getItem(MKEY_MASI) || '[]'); } catch (e) { d = []; }
+    if (d.length < 2) return '<div class="boite large">' + (d.length ? 'Une seule clôture notée (' + d[0].v.toLocaleString('fr-FR') + ' points, le ' + dateCourte(d[0].d) + ').' : 'Pas encore de clôture notée.') + ' Le facteur note la clôture du MASI chaque jour de bourse à 16 h : le graphe se remplit jour après jour.</div>';
+    d = d.slice(-90);
+    var W = 340, H = 170, g = 34, vs = d.map(function (x) { return x.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+    if (mx === mn) { mx += 1; mn -= 1; }
+    function X(i) { return g + i * (W - g - 6) / (d.length - 1); }
+    function Y(v) { return 10 + (mx - v) * (H - 34) / (mx - mn); }
+    var pts = d.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.v).toFixed(1); }).join(' ');
+    var der = d[d.length - 1], prem = d[0], ev = (der.v - prem.v) / prem.v * 100;
+    return '<div class="graphe vie"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="MASI, clôtures du ' + dateCourte(prem.d) + ' au ' + dateCourte(der.d) + '">' +
+      [mx, (mx + mn) / 2, mn].map(function (v) { return '<line x1="' + g + '" x2="' + (W - 6) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (Y(v) + 4) + '" class="axe" text-anchor="end">' + Math.round(v / 100) / 10 + 'k</text>'; }).join('') +
+      '<polyline points="' + g + ',' + (H - 24) + ' ' + pts + ' ' + (W - 6) + ',' + (H - 24) + '" class="aire"/>' +
+      '<polyline points="' + pts + '" class="courbe"/>' +
+      '<circle cx="' + X(d.length - 1) + '" cy="' + Y(der.v) + '" r="4" class="point"/>' +
+      '<text x="' + g + '" y="' + (H - 6) + '" class="axe">' + dateCourte(prem.d) + '</text><text x="' + (W - 6) + '" y="' + (H - 6) + '" class="axe" text-anchor="end">' + dateCourte(der.d) + '</text></svg>' +
+      '<div class="legende"><b>' + der.v.toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + '</b> pts le ' + dateCourte(der.d) + ' (' + (der.var > 0 ? '+' : '') + String(der.var).replace('.', ',') + ' % ce jour-là) · ' + (ev >= 0 ? '+' : '') + ev.toFixed(1).replace('.', ',') + ' % depuis le ' + dateCourte(prem.d) + '</div></div>';
+  }
   function vHistorique() {
     var jours = [], t = today();
     for (var i = 0; i < 30; i++) {
@@ -655,7 +712,9 @@
       }).join('');
       return lignes ? '<section><h2>' + dateLongue(fromKey(k)) + '</h2>' + lignes + '</section>' : '';
     }).join('');
-    return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + (corps || '<div class="boite large">Rien pour le moment.</div>') +
+    return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI jour par jour</button>' + (ui.masi ? grapheMasi() : '') +
+      (corps || '<div class="boite large">Rien pour le moment.</div>') +
       '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       '<h2>Mes données</h2><div class="rang"><button class="puce" data-act="sauvegarder">Sauvegarder</button><label class="puce fichier">Restaurer<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
       (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
@@ -698,10 +757,91 @@
         }).join('') + '</div></div>';
       }).join('') + '</div>' +
       '<div class="total"><span>' + esc(m.name) + ', par jour</span><b>' + (total ? comprimes(total) : 'à choisir') + '</b></div>' +
+      (function () {
+        var st = L.stock(state, m, new Date());
+        return '<h2>Ma boîte</h2><div class="boite large stockbox">' +
+          (st ? '<div><b>' + comprimes(st.reste) + '</b> restant' + (st.reste > 1 ? 's' : '') + (st.jours !== null ? ' · environ ' + plural(st.jours, 'jour') : '') + '</div>' : '<div>Combien de comprimés as-tu ? BLESS compte et te prévient 7 jours avant la fin.</div>') +
+          '<form class="rang" data-act="stock"><input id="stock-n" type="number" inputmode="decimal" min="0" max="2000" step="0.5" aria-label="Comprimés dans la boîte" placeholder="' + (st ? 'Nouveau total' : 'Nombre de comprimés') + '"><button class="bleu" type="submit">' + (st ? 'Mettre à jour' : 'OK') + '</button></form>' +
+          (st ? '<button class="lien" data-act="stockoff">Ne plus compter</button>' : '') + '</div>';
+      })() +
       '<button class="lien" data-act="retirer">' + (ui.sure === 'med' ? 'Oui, retirer ' : 'Retirer ') + esc(m.name) + '</button>';
     }
     corps += '<div class="pied"><small>Compte à partir d’aujourd’hui. Les jours passés ne changent pas.</small><button class="principalb" data-act="voir" data-arg="main">Enregistrer</button></div>';
     return page('Médocs', 'Mets ce que ton médecin t’a dit.', corps);
+  }
+
+  /* ---------- récap pour le médecin : une page à imprimer ou garder en PDF ---------- */
+  function demi(x) { return x === 0.5 ? '½' : String(x).replace('.5', '½'); }
+  function vMedecin() {
+    var maintenant = new Date(), liste = actifs();
+    var blocs = liste.map(function (m) {
+      var r = L.recap(state, m.id, 30, maintenant), v = version(m);
+      if (!r.days.length) return '';
+      return '<section class="med"><h2>' + esc(m.name) + '</h2>' +
+        '<p>Dose : matin ' + demi(v.matin) + ' · midi ' + demi(v.midi) + ' · soir ' + demi(v.soir) + ' comprimé(s). Prises notées : <b>' + r.taken + ' sur ' + r.expected + '</b> (' + Math.round(100 * r.taken / Math.max(1, r.expected)) + ' %), du ' + dateCourte(r.days[0].day) + ' au ' + dateCourte(r.days[r.days.length - 1].day) + '.</p>' +
+        '<table class="imp"><tr><th></th><th>Heure moyenne</th><th>Plus tôt</th><th>Plus tard</th></tr>' + L.SLOTS.map(function (s) {
+          var t = r.slots[s]; return '<tr><th>' + NOM[s] + '</th><td>' + (t ? t.avg : '—') + '</td><td>' + (t ? t.min : '—') + '</td><td>' + (t ? t.max : '—') + '</td></tr>';
+        }).join('') + '</table>' +
+        '<table class="imp jours"><tr><th>Jour</th>' + L.SLOTS.map(function (s) { return '<th>' + NOM[s] + '</th>'; }).join('') + '</tr>' + r.days.map(function (d) {
+          return '<tr><th>' + dateCourte(d.day) + '</th>' + L.SLOTS.map(function (s) {
+            var e = L.entryFor(state.entries, m.id, d.day, s);
+            return '<td>' + (e ? hhmm(e.at) : d[s] === false ? '✗' : '') + '</td>';
+          }).join('') + '</tr>';
+        }).join('') + '</table></section>';
+    }).join('');
+    return '<div class="ecran page medecin"><h1>Suivi des prises</h1><p class="sous">30 derniers jours · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
+      (blocs || '<div class="boite large">Pas encore de journée terminée.</div>') +
+      '<p class="sous">✗ = rien n’a été noté (pas forcément oublié). Heures notées par le patient.</p>' +
+      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="voir" data-arg="recap">Retour</button></div></div>';
+  }
+
+  /* ---------- noter avec 3 tapotements au dos de l'iPhone ---------- */
+  function vTapotements() {
+    if (!state.notif || !state.notif.on) return page('3 tapotements', 'Active d’abord les notifications (bouton œil).', retour());
+    return page('3 tapotements', 'Noter une prise sans ouvrir BLESS, même la nuit.',
+      '<ol class="etapes">' +
+      '<li>Copie ton lien personnel :<div class="lienperso">' + esc(lienPrise()) + '</div><button class="principalb" data-act="copier">Copier le lien</button></li>' +
+      '<li>Ouvre l’app <b>Raccourcis</b> → <b>+</b> → <b>Ajouter une action</b> → cherche <b>« Obtenir le contenu de l’URL »</b>.</li>' +
+      '<li>Touche <b>URL</b> et colle le lien.</li>' +
+      '<li>Ajoute l’action <b>« Afficher la notification »</b> et laisse le texte proposé (« Contenu de l’URL ») : il dira « C’est noté ✓ ».</li>' +
+      '<li>Nomme le raccourci <b>J’ai pris</b>, puis touche <b>OK</b>.</li>' +
+      '<li>Ouvre <b>Réglages</b> → <b>Accessibilité</b> → <b>Toucher</b> → <b>Toucher le dos</b> → <b>Toucher 3 fois</b> → choisis <b>J’ai pris</b>.</li>' +
+      '</ol>' +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<small>La prise est notée à l’heure des tapotements, pour tous tes médicaments prévus à ce moment. Elle apparaît dans BLESS à la prochaine ouverture. Ce lien est à toi seul : ne le partage pas.</small>' + retour());
+  }
+
+  /* ---------- Qibla ---------- */
+  var KAABA = [21.4225, 39.8262];
+  function capQibla(lat, lon) {
+    var r = Math.PI / 180, f1 = lat * r, f2 = KAABA[0] * r, dl = (KAABA[1] - lon) * r;
+    var y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  function distance(lat, lon) {
+    var r = Math.PI / 180, a = Math.sin((KAABA[0] - lat) * r / 2), b = Math.sin((KAABA[1] - lon) * r / 2);
+    return Math.round(12742 * Math.asin(Math.sqrt(a * a + Math.cos(lat * r) * Math.cos(KAABA[0] * r) * b * b)));
+  }
+  function ecouterBoussole(ev) {
+    var h = ev.webkitCompassHeading != null ? ev.webkitCompassHeading : (ev.absolute && ev.alpha != null ? 360 - ev.alpha : null);
+    if (h == null) return;
+    ui.cap = h;
+    var c = document.getElementById('cadran'), l = lieu();
+    if (c && l.lat != null) {
+      var d = (capQibla(l.lat, l.lon) - h + 360) % 360;
+      c.style.transform = 'rotate(' + (-h) + 'deg)';
+      document.getElementById('qibla-ok').classList.toggle('bon', d < 5 || d > 355);
+    }
+  }
+  function vQibla() {
+    var l = lieu();
+    if (l.lat == null) return page('Qibla', 'Il faut ta position ou une ville.', retour());
+    var c = Math.round(capQibla(l.lat, l.lon));
+    return page('Qibla', esc(l.nom) + ' · La Mecque à ' + distance(l.lat, l.lon).toLocaleString('fr-FR') + ' km',
+      '<div class="boussole"><div id="cadran" class="cadran"><span class="n">N</span><div id="aiguille" class="aiguille" style="transform: rotate(' + c + 'deg)"><span>🕋</span></div></div></div>' +
+      '<div id="qibla-ok" class="encadre centre">Direction : <b>' + c + '°</b> depuis le nord.<br>' + (ui.capOk ? 'Tourne-toi jusqu’à ce que la Kaaba soit en haut.' : 'Touche le bouton pour suivre la boussole de l’iPhone.') + '</div>' +
+      (ui.capOk ? '' : '<button class="principalb" data-act="boussole">Activer la boussole</button>') +
+      '<small>Tiens l’iPhone à plat, loin des objets en métal.</small>' + retour());
   }
 
   /* ---------- tâches ---------- */
@@ -710,9 +850,11 @@
     return page('Mes tâches', dateLongue(fromKey(today())) + ' · ' + (n ? n + ' à faire' : 'rien à faire'),
       '<form class="rang" data-act="ajouttache"><input id="nouvelle-tache" aria-label="Nouvelle tâche" placeholder="Nouvelle tâche" maxlength="200" autocomplete="off"><button class="bleu" type="submit">Ajouter</button></form>' +
       (state.tasks.length ? state.tasks.map(function (t) {
-        return '<div class="tache' + (t.done ? ' faite' : '') + '" data-glisse="taches" data-cle="' + t.id + '"><button class="coche" data-act="faite" data-arg="' + t.id + '" aria-pressed="' + !!t.done + '" aria-label="Marquer comme faite">' + (t.done ? '✓' : '') + '</button><div>' + esc(t.text) + '</div><button class="rond" data-act="jeter" data-arg="' + t.id + '" aria-label="Supprimer">' + svg('poubelle') + '</button></div>';
+        return '<div class="tache' + (t.done ? ' faite' : '') + '" data-glisse="taches" data-cle="' + t.id + '"><button class="coche" data-act="faite" data-arg="' + t.id + '" aria-pressed="' + !!t.done + '" aria-label="Marquer comme faite">' + (t.done ? '✓' : '') + '</button>' + (ui.editTache === t.id
+          ? '<form class="rang edition" data-act="savetache"><input id="edit-tache" value="' + esc(t.text) + '" maxlength="200" aria-label="Modifier la tâche" autocomplete="off"><button class="bleu" type="submit">OK</button></form>'
+          : '<button class="texte" data-act="edittache" data-arg="' + t.id + '" aria-label="Modifier : ' + esc(t.text) + '">' + esc(t.text) + '</button>') + '<button class="rond" data-act="jeter" data-arg="' + t.id + '" aria-label="Supprimer">' + svg('poubelle') + '</button></div>';
       }).join('') : '<div class="boite large">Aucune tâche pour aujourd’hui.</div>') +
-      '<div class="pied"><small>Ce qui n’est pas fait reste pour demain. Garde le doigt sur une tâche pour la déplacer.</small><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>');
+      '<div class="pied"><small>Touche une tâche pour la modifier. Garde le doigt dessus pour la déplacer. Ce qui n’est pas fait reste pour demain.</small><button class="secondaire" data-act="voir" data-arg="main">Retour</button></div>');
   }
 
   /* ---------- photos ---------- */
@@ -774,7 +916,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, dose: vDose, taches: vTaches, photos: vPhotos, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, matin: vMatin, soir: vSoir };
   function placerCours() {
     Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
   }
@@ -798,6 +940,8 @@
   }
   function ouvrir(v) {
     if (v === 'heure') { ui.h = localValue(ui.chosen || new Date()); ui.autreJour = false; }
+    ui.editTache = null;
+    if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; }
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     ui.view = v; ui.panel = null; ui.msg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
@@ -823,9 +967,34 @@
     ecouter: function (id) { if (ui.joue) return arreter(); jouer('essai', id); render(); },
     jouer: function (nom) { jouer(nom); },
     stopadhan: arreter,
+    edittache: function (id) { ui.editTache = Number(id); render(); var i = document.getElementById('edit-tache'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } },
+    savetache: function () {
+      var i = document.getElementById('edit-tache'), t = state.tasks.filter(function (x) { return x.id === ui.editTache; })[0], v = i ? i.value.trim() : '';
+      if (t && v) t.text = v;
+      ui.editTache = null; save(); render();
+    },
+    stock: function () {
+      var v = parseFloat(String(document.getElementById('stock-n').value).replace(',', '.')), m = med(ui.doseMed);
+      if (!m || !(v >= 0) || v > 2000) return;
+      m.stock = { n: Math.round(v * 2) / 2, at: Date.now() }; save(); render();
+    },
+    stockoff: function () { var m = med(ui.doseMed); if (m) { delete m.stock; save(); render(); } },
+    imprimer: function () { window.print(); },
+    hijri: function (d) { state.hijri = Math.max(-2, Math.min(2, (state.hijri || 0) + Number(d))); save(); render(); },
+    boussole: function () {
+      var D2 = window.DeviceOrientationEvent;
+      function brancher() { ui.capOk = true; window.addEventListener('deviceorientation', ecouterBoussole); window.addEventListener('deviceorientationabsolute', ecouterBoussole); render(); }
+      if (D2 && typeof D2.requestPermission === 'function') D2.requestPermission().then(function (r) { if (r === 'granted') brancher(); else { ui.msg = { text: 'Boussole refusée.' }; render(); } }).catch(function () {});
+      else if (D2) brancher();
+    },
     activernotif: activerNotif,
     coupernotif: couperNotif,
-    choixnotif: function (k) { state.notif.choix[k] = !state.notif.choix[k]; save(); render(); },
+    choixnotif: function (k) { state.notif.choix[k] = !choisi(k); save(); render(); },
+    copier: function () {
+      var t = lienPrise(), fini = function () { ui.msg = { text: 'Lien copié.' }; render(); };
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(fini, function () { ui.msg = { text: 'Copie impossible : garde le doigt sur le lien pour le copier.' }; render(); });
+    },
+    graphemasi: function () { ui.masi = !ui.masi; render(); if (ui.masi) chargerMasi(); },
     maposition: function () {
       state.geo = true; state.geoRefus = false; save();
       ui.msg = { text: 'Je cherche ta position…' }; render();
@@ -946,6 +1115,29 @@
     if (h === 22) return 'soir';
     return null;
   }
+  /* Les prises notées avec 3 tapotements attendent chez le facteur : on les ajoute ici. */
+  var prisesEnCours = false;
+  function recupererPrises() {
+    var n = state.notif;
+    if (!FACTEUR || !n || !n.on || prisesEnCours) return;
+    prisesEnCours = true;
+    fetch(FACTEUR + 'prises', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id, cle: n.cle }) })
+      .then(function (r) { return r.json(); }).then(function (r) {
+        var notees = [];
+        (r.prises || []).forEach(function (t) {
+          var when = new Date(t), ids = actifs().map(function (m) { return m.id; });
+          var res = L.record(state, when, ids);
+          if (res.added.length) { Array.prototype.push.apply(state.entries, res.added); notees.push(hhmm(when)); }
+        });
+        if (notees.length) {
+          state.lastPress = [];
+          save();
+          ui.msg = { text: 'Noté avec 3 tapotements : ' + notees.join(', ') + '.' };
+          if (ui.view === 'main') render();
+        }
+      }).catch(function () {}).then(function () { prisesEnCours = false; });
+  }
+  function lienPrise() { var n = state.notif || {}; return FACTEUR + 'prise?id=' + n.id + '&cle=' + n.cle; }
   function reprendre() {
     var avant = state.tasks.length;
     state.tasks = L.rollTasks(state.tasks, today());
@@ -955,6 +1147,7 @@
     meteo();
     salat();
     synchroniser(false);
+    recupererPrises();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
     if (ui.view === 'main') render();
@@ -978,6 +1171,9 @@
   app.addEventListener('submit', function (ev) {
     ev.preventDefault();
     ACT[ev.target.getAttribute('data-act')]();
+  });
+  app.addEventListener('focusout', function (ev) {
+    if (ev.target.id === 'edit-tache' && ui.editTache !== null) setTimeout(function () { if (ui.editTache !== null && document.activeElement && document.activeElement.id !== 'edit-tache') ACT.savetache(); }, 150);
   });
   app.addEventListener('input', function (ev) {
     ui.lastAct = Date.now();
@@ -1010,48 +1206,87 @@
     else if (dx < 0 && ui.view === 'main') ouvrir('historique');
   }, { passive: true });
 
-  /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ---------- */
-  var glisse = null, attente = null, depart = null;
+  /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ----------
+     L'élément se soulève et suit le doigt ; une place vide montre où il ira ; les autres glissent pour lui faire de la place. */
+  var glisse = null, attente = null, attenteEl = null, depart = null;
   function pointDe(ev) { var t = ev.touches ? (ev.touches[0] || ev.changedTouches[0]) : ev; return { x: t.clientX, y: t.clientY }; }
+  function freres(g) { return Array.prototype.filter.call(g.place.parentNode.children, function (e) { return e !== g.el && (e.getAttribute('data-glisse') === g.groupe || e === g.place); }); }
+  /* Les autres éléments glissent doucement vers leur nouvelle place. */
+  function animer(g, change) {
+    var avant = new Map();
+    freres(g).forEach(function (e) { if (e !== g.place) avant.set(e, e.getBoundingClientRect()); });
+    change();
+    avant.forEach(function (r, e) {
+      var n = e.getBoundingClientRect(), dx = r.left - n.left, dy = r.top - n.top;
+      if (!dx && !dy) return;
+      e.style.transition = 'none'; e.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      requestAnimationFrame(function () { e.style.transition = 'transform .18s ease'; e.style.transform = ''; });
+    });
+  }
+  function soulever(el, p) {
+    var r = el.getBoundingClientRect(), place = document.createElement('div');
+    place.className = 'place ' + (el.getAttribute('data-glisse') === 'photos' ? 'place-photo' : 'place-tache');
+    place.style.height = r.height + 'px';
+    el.parentNode.insertBefore(place, el);
+    glisse = { el: el, groupe: el.getAttribute('data-glisse'), place: place, dx: p.x - r.left, dy: p.y - r.top, w: r.width, h: r.height };
+    el.classList.add('glisse');
+    el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
+    el.style.left = r.left + 'px'; el.style.top = r.top + 'px';
+    document.body.classList.add('en-glisse');
+  }
   function debutGlisse(ev) {
     var el = ev.target.closest('[data-glisse]');
-    if (!el || ev.target.closest('.coche, [data-act="jeter"]')) return;
+    if (!el || ev.target.closest('.coche, [data-act="jeter"], input, form')) return;
     depart = pointDe(ev);
     clearTimeout(attente);
-    attente = setTimeout(function () {
-      glisse = { el: el, groupe: el.getAttribute('data-glisse') };
-      el.classList.add('glisse');
-    }, 350);
+    el.classList.add('presse');
+    attente = setTimeout(function () { el.classList.remove('presse'); soulever(el, depart); }, 350);
+    attenteEl = el;
   }
   function bougeGlisse(ev) {
     var p = pointDe(ev);
     if (!glisse) {
-      if (attente && depart && Math.hypot(p.x - depart.x, p.y - depart.y) > 8) { clearTimeout(attente); attente = null; }
+      if (attente && depart && Math.hypot(p.x - depart.x, p.y - depart.y) > 8) { attenteEl.classList.remove('presse'); clearTimeout(attente); attente = null; }
       return;
     }
     if (ev.cancelable) ev.preventDefault();
-    var sous = document.elementFromPoint(p.x, p.y), cible = sous && sous.closest('[data-glisse="' + glisse.groupe + '"]');
-    if (cible && cible !== glisse.el) {
-      var r = cible.getBoundingClientRect(), apres = glisse.groupe === 'photos' ? p.x > r.left + r.width / 2 : p.y > r.top + r.height / 2;
-      cible.parentNode.insertBefore(glisse.el, apres ? cible.nextSibling : cible);
-    }
+    var g = glisse;
+    g.el.style.left = (p.x - g.dx) + 'px'; g.el.style.top = (p.y - g.dy) + 'px';
+    g.el.style.pointerEvents = 'none';
+    var sous = document.elementFromPoint(p.x, p.y), cible = sous && sous.closest('[data-glisse="' + g.groupe + '"]');
+    if (!cible || cible === g.el) return;
+    var r = cible.getBoundingClientRect(), apres = g.groupe === 'photos' ? p.x > r.left + r.width / 2 : p.y > r.top + r.height / 2;
+    var ref = apres ? cible.nextSibling : cible;
+    if (ref === g.place || ref === g.place.nextSibling) return;
+    animer(g, function () { cible.parentNode.insertBefore(g.place, ref); });
+    /* faire défiler la page si on approche du bord */
+    if (p.y < 80) window.scrollBy(0, -12); else if (p.y > window.innerHeight - 80) window.scrollBy(0, 12);
   }
   function finGlisse() {
+    if (attenteEl) attenteEl.classList.remove('presse');
     clearTimeout(attente); attente = null;
     if (!glisse) return;
     var g = glisse; glisse = null;
-    g.el.classList.remove('glisse');
+    var r = g.place.getBoundingClientRect();
+    g.el.style.transition = 'left .16s ease, top .16s ease, transform .16s ease, box-shadow .16s ease';
+    g.el.style.left = r.left + 'px'; g.el.style.top = r.top + 'px';
+    g.el.classList.add('pose');
     sansClic = true; setTimeout(function () { sansClic = false; }, 400);
-    var cles = Array.prototype.map.call(document.querySelectorAll('[data-glisse="' + g.groupe + '"]'), function (e) { return e.getAttribute('data-cle'); });
-    if (g.groupe === 'taches') {
-      state.tasks.sort(function (a, b) { return cles.indexOf(String(a.id)) - cles.indexOf(String(b.id)); });
-    } else {
-      var cur = photos()[state.photo.index];
-      state.photo.ordre = cles;
-      var i = photos().map(function (p) { return p.cle; }).indexOf(cur && cur.cle);
-      state.photo.index = i < 0 ? 0 : i; state.photo.used = [state.photo.index];
-    }
-    save(); render();
+    setTimeout(function () {
+      g.place.parentNode.insertBefore(g.el, g.place);
+      g.place.remove();
+      document.body.classList.remove('en-glisse');
+      var cles = Array.prototype.map.call(document.querySelectorAll('[data-glisse="' + g.groupe + '"]'), function (e) { return e.getAttribute('data-cle'); });
+      if (g.groupe === 'taches') {
+        state.tasks.sort(function (a, b) { return cles.indexOf(String(a.id)) - cles.indexOf(String(b.id)); });
+      } else {
+        var cur = photos()[state.photo.index];
+        state.photo.ordre = cles;
+        var i = photos().map(function (x) { return x.cle; }).indexOf(cur && cur.cle);
+        state.photo.index = i < 0 ? 0 : i; state.photo.used = [state.photo.index];
+      }
+      save(); render();
+    }, 170);
   }
   app.addEventListener('touchstart', debutGlisse, { passive: true });
   app.addEventListener('touchmove', bougeGlisse, { passive: false });

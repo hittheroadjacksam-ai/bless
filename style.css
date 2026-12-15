@@ -219,6 +219,11 @@ button.case { font: inherit; width: 100%; min-width: 0; }
 .quatre-cases .case { font-size: 13px; padding: 5px 2px; }
 .quatre-cases .case .signe { font-size: 20px; }
 header h1.date { font-size: 22px; line-height: 1.15; }
+header h1.date span { display: block; white-space: nowrap; }
+/* chaque case prend la taille de son contenu */
+.principal .titre { width: fit-content; max-width: 100%; }
+.principal .fao { width: auto; min-width: 0; }
+.principal .col.droite > * { max-width: 100%; }
 .pilule.petite { min-height: 36px; padding: 0 12px; font-size: 13px; }
 a.rond { text-decoration: none; }
 .taches-mini { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-radius: 14px; border: 1px solid var(--bord); background: var(--boite); }
@@ -237,7 +242,44 @@ a.rond { text-decoration: none; }
 label.fichier { position: relative; overflow: hidden; }
 label.fichier input { position: absolute; inset: 0; opacity: 0; }
 [data-glisse] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.glisse { opacity: .85; transform: scale(1.04); box-shadow: 0 8px 22px rgba(0, 0, 0, .25); z-index: 5; position: relative; }
+.presse { transform: scale(.97); transition: transform .3s ease; }
+.glisse { position: fixed !important; z-index: 50; background: var(--fond) !important; margin: 0 !important; transform: scale(1.06) rotate(-1deg); box-shadow: 0 18px 40px rgba(0, 0, 0, .28), 0 0 0 2px var(--bleu); opacity: .97; transition: transform .15s ease, box-shadow .15s ease; }
+.glisse.pose { transform: none; box-shadow: 0 4px 10px rgba(0, 0, 0, .15); }
+.place { border: 2px dashed var(--bleu); border-radius: 16px; background: hsl(var(--h) calc(80% * var(--sk)) 60% / .1); box-sizing: border-box; }
+.grille .place { aspect-ratio: 1; height: auto !important; border-radius: 12px; }
+body.en-glisse { -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+.tache .texte { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.tache.faite .texte { text-decoration: line-through; color: var(--second); }
+.tache .edition { flex: 1; min-width: 0; flex-wrap: nowrap; }
+.tache .edition input { min-width: 0; }
+header .hijri { font-size: 14px; color: var(--second); }
+.note.stock { width: 100%; text-align: left; font: inherit; font-size: 13px; line-height: 1.25; padding: 5px 10px; }
+.stockbox { display: flex; flex-direction: column; gap: 8px; }
+.stockbox input { min-width: 0; }
+.salat .lien.qibla { min-height: 0; padding: 0; font-size: 10px; font-weight: 700; }
+.hijri-reg { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+.hijri-reg span { font-weight: 700; text-align: center; }
+.boussole { display: flex; justify-content: center; padding: 8px 0; }
+.cadran { position: relative; width: 240px; height: 240px; border-radius: 50%; border: 3px solid var(--bord); background: radial-gradient(circle, var(--boite) 55%, var(--clair)); box-shadow: 0 0 24px hsl(var(--h) calc(76% * var(--sk)) 47% / .25); transition: transform .2s linear; }
+.cadran .n { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font-weight: 800; color: #C62828; }
+.aiguille { position: absolute; inset: 22px; display: flex; justify-content: center; transition: transform .2s linear; }
+.aiguille::before { content: ''; position: absolute; top: 30px; bottom: 50%; left: calc(50% - 3px); width: 6px; border-radius: 3px; background: var(--bleu); }
+.aiguille span { font-size: 30px; line-height: 1; }
+.encadre.centre { text-align: center; }
+.encadre.bon { background: hsl(140 60% 45% / .15); border-color: hsl(140 55% 35%); }
+.medecin section { margin-bottom: 8px; }
+.medecin p { margin: 4px 0; }
+table.imp { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+table.imp th, table.imp td { border: 1px solid var(--trait); padding: 3px 4px; text-align: center; }
+table.imp.jours th:first-child { text-align: left; white-space: nowrap; }
+@media print {
+  @page { margin: 14mm; }
+  body, .ecran { background: #fff !important; color: #000 !important; }
+  .ecran-seul, .fond, nav { display: none !important; }
+  .medecin { padding: 0 !important; max-width: none; }
+  table.imp th, table.imp td { border-color: #999; }
+  .medecin section { break-inside: avoid-page; }
+}
 
 /* écran principal ajusté pour l'iPhone 14 (390 × 844) */
 .principal { gap: 6px; }
@@ -278,3 +320,17 @@ label.fichier input { position: absolute; inset: 0; opacity: 0; }
   .puce { min-height: 36px; }
   .panneau.gauche { top: 190px; }
 }
+
+/* 3 tapotements et graphe du MASI */
+.etapes { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 1.4; }
+.lienperso { margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: var(--clair); font-size: 12px; overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.bouton-graphe { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.bouton-graphe svg { width: 20px; height: 20px; }
+.graphe { padding: 8px; border-radius: 16px; background: var(--clair); }
+.graphe svg { width: 100%; height: auto; display: block; }
+.graphe .grille-l { stroke: var(--trait); stroke-width: 1; }
+.graphe .axe { font-size: 10px; fill: var(--second); }
+.graphe .courbe { fill: none; stroke: var(--bleu); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.graphe .aire { fill: hsl(var(--h) calc(80% * var(--sk)) 55% / .15); stroke: none; }
+.graphe .point { fill: var(--bleu); stroke: #fff; stroke-width: 2; }
+.graphe .legende { font-size: 13px; text-align: center; margin-top: 4px; }

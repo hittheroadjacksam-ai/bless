@@ -106,7 +106,17 @@
   function rollTasks(tasks, today) {
     return tasks.filter(function (t) { return !t.done || t.done >= today; });
   }
-  var api = { SLOTS: SLOTS, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
+  /* Comprimés qui restent dans la boîte, et pour combien de jours. */
+  function stock(state, med, now) {
+    if (!med.stock) return null;
+    var pris = state.entries.reduce(function (n, e) {
+      return n + (e.medId === med.id && e.at >= med.stock.at ? doseAt(med, e.day, e.slot) : 0);
+    }, 0);
+    var reste = Math.max(0, med.stock.n - pris), jour = dayKey(now);
+    var parJour = SLOTS.reduce(function (n, s) { return n + doseAt(med, jour, s); }, 0);
+    return { reste: reste, jours: parJour ? Math.floor(reste / parJour) : null };
+  }
+  var api = { SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
