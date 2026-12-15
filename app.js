@@ -10,7 +10,7 @@
 
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
-      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, seen: { ayah: [], mot: [], avis: [] },
+      show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, seen: { ayah: [], mot: [], avis: [] },
       morning: null, evening: null, photo: { day: null, index: 0, used: [] } };
   }
   function load() {
@@ -39,6 +39,7 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { avertissement = 'Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'; }
+    if (state.notif && state.notif.on) setTimeout(function () { synchroniser(false); }, 0);
   }
 
   var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
@@ -138,7 +139,7 @@
     });
   }
   function salat() {
-    Priere.charger(lieu(), new Date()).then(function (r) { if (r === 'neuf') redessiner(); });
+    Priere.charger(lieu(), new Date()).then(function (r) { if (r === 'neuf') { redessiner(); synchroniser(false); } });
   }
   /* Les 5 prières du jour, la prochaine en évidence. Après Isha : le Fajr de demain. */
   function bandeSalat() {
@@ -155,6 +156,111 @@
     return '<div class="salat"><div class="cinq">' + Priere.NOMS.map(function (n, i) {
       return '<div class="priere' + (i === suivante ? ' suivante' : '') + '"><span>' + n + '</span><b>' + hhmm(h[i]) + '</b></div>';
     }).join('') + '</div><small>' + esc(j.ville) + ' · ' + note + '</small></div>';
+  }
+
+  /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
+  var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
+  var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)']];
+  function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+  function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function deb64u(t) {
+    var b = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4));
+    return Uint8Array.from(b, function (c) { return c.charCodeAt(0); });
+  }
+  /* Ce que le facteur devra envoyer dans les 7 prochains jours. */
+  function aEnvoyer(now) {
+    var n = state.notif, c = n.choix, items = [], l = lieu(), j0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+    for (var k = 0; k < 7; k++) {
+      var d = new Date(j0.getFullYear(), j0.getMonth(), j0.getDate() + k, 12);
+      if (c.salat) {
+        var j = Priere.jour(l, d);
+        if (j) j.h.forEach(function (h, i) {
+          var nom = Priere.NOMS[i], ou = hhmm(h) + ' à ' + j.ville;
+          items.push({ t: h.getTime() - 5 * 60000, titre: nom + ' dans 5 minutes', texte: ou, tag: 'salat' });
+          items.push({ t: h.getTime(), titre: 'C’est l’heure de ' + nom, texte: ou, tag: 'salat' });
+        });
+      }
+      if (c.ayah) {
+        var a = D.ayahs[(n.graine + k + d.getDate() * 7) % D.ayahs.length];
+        items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8).getTime(), titre: 'Ayah du jour · ' + a.ref,
+          texte: (a.ar.replace(/ࣰ/g, 'ً').replace(/ࣱ/g, 'ٌ').replace(/ࣲ/g, 'ٍ') + '\n' + a.sens).slice(0, 590), tag: 'ayah' });
+      }
+    }
+    if (c.medoc && state.entries.length) {
+      var der = Math.max.apply(null, state.entries.map(function (e) { return e.at; }));
+      var r = new Date(der + 9 * 3600000);
+      if (r.getHours() < 6) r = new Date(r.getFullYear(), r.getMonth(), r.getDate(), 6);
+      items.push({ t: r.getTime(), titre: 'Rappel BLESS', texte: '9 h depuis ta dernière prise (' + hhmm(new Date(der)) + '). Pense à noter la suivante.', tag: 'medoc' });
+    }
+    return items.filter(function (i) { return i.t > now.getTime(); });
+  }
+  var envoiEnCours = false;
+  /* Donne la liste au facteur s'il y a du nouveau, ou toutes les 12 heures. */
+  function synchroniser(force, sub, essai) {
+    var n = state.notif;
+    if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
+    var items = aEnvoyer(new Date()), empreinte = JSON.stringify(items.map(function (i) { return [i.t, i.titre]; }));
+    if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
+    envoiEnCours = true;
+    return (sub ? Promise.resolve(sub) : navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })).then(function (s) {
+      if (!s) throw new Error('abonnement');
+      return fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, essai: !!essai }) });
+    }).then(function (r) { return r.json(); }).then(function (r) {
+      if (r.ok) { n.empreinte = empreinte; n.at = Date.now(); n.erreur = null; }
+      else n.erreur = 'Le facteur a refusé (' + (r.erreur || r.code) + ').';
+      return r;
+    }).catch(function (e) {
+      n.erreur = e.message === 'abonnement' ? 'Les notifications ne sont plus autorisées sur cet iPhone.' : 'Facteur injoignable pour le moment.';
+      return null;
+    }).then(function (r) {
+      envoiEnCours = false;
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* plein */ }
+      return r;
+    });
+  }
+  window.BLESS_ESSAI = { aEnvoyer: function (now) { var n = state.notif; state.notif = n || { choix: { salat: true, medoc: true, ayah: true }, graine: 1 }; var r = aEnvoyer(now); state.notif = n; return r; } };
+  function activerNotif() {
+    if (!installee()) { ui.msg = { text: 'Ouvre BLESS depuis son icône sur l’écran d’accueil, puis réessaie.' }; return render(); }
+    if (!('PushManager' in window) || !window.Notification) { ui.msg = { text: 'Cet iPhone ne permet pas les notifications (iOS 16.4 ou plus récent requis).' }; return render(); }
+    if (!FACTEUR) { ui.msg = { text: 'Le facteur n’est pas encore installé.' }; return render(); }
+    ui.msg = { text: 'Un instant…' }; render();
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') throw new Error('refus');
+      return navigator.serviceWorker.ready;
+    }).then(function (r) {
+      return r.pushManager.getSubscription().then(function (s) { return s || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deb64u(PUBLIQUE) }); });
+    }).then(function (sub) {
+      var n = state.notif || {};
+      state.notif = { on: true, id: n.id || auHasard(), cle: n.cle || auHasard(), graine: n.graine || Math.floor(Math.random() * 1000),
+        choix: n.choix || { salat: true, medoc: true, ayah: true }, empreinte: null, at: 0 };
+      return synchroniser(true, sub, true);
+    }).then(function (r) {
+      ui.msg = { text: r && r.ok ? 'C’est prêt : une notification d’essai arrive.' : (state.notif.erreur || 'Le facteur ne répond pas.') };
+      render();
+    }).catch(function (e) {
+      ui.msg = { text: e.message === 'refus' ? 'Notifications refusées. Autorise-les dans Réglages > Notifications > BLESS.' : 'Impossible d’activer les notifications.' };
+      render();
+    });
+  }
+  function couperNotif() {
+    var n = state.notif;
+    if (!n) return;
+    n.on = false; save();
+    if (FACTEUR) fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id, cle: n.cle, sub: null, items: [] }) }).catch(function () {});
+    ui.msg = { text: 'Notifications coupées.' }; render();
+  }
+  function blocNotif() {
+    var n = state.notif, on = !!(n && n.on);
+    return '<h2>Notifications</h2>' +
+      (on ? CHOIX.map(function (x) {
+        return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + !!n.choix[x[0]] + '"><span>' + x[1] + '</span><b>' + (n.choix[x[0]] ? 'Oui' : 'Non') + '</b></button>';
+      }).join('') + '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
+        (n.erreur ? '<div class="note alerte">' + esc(n.erreur) + '</div>' : '')
+        : '<button class="bleu" data-act="activernotif">Activer les notifications</button>') +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<small>Le facteur (Cloudflare) reçoit seulement les heures et les textes à envoyer.</small>';
   }
 
   /* ---------- écran principal ---------- */
@@ -225,7 +331,7 @@
       var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
       return '<div class="panneau gauche">' + l.map(function (x) {
         return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
-      }).join('') + '</div>';
+      }).join('') + blocNotif() + '</div>';
     }
     if (ui.panel === 'meteo') {
       var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -587,6 +693,9 @@
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
+    activernotif: activerNotif,
+    coupernotif: couperNotif,
+    choixnotif: function (k) { state.notif.choix[k] = !state.notif.choix[k]; save(); render(); },
     maposition: function () {
       state.geo = true; state.geoRefus = false; save();
       ui.msg = { text: 'Je cherche ta position…' }; render();
@@ -715,6 +824,7 @@
     actualiserPosition();
     meteo();
     salat();
+    synchroniser(false);
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
     if (ui.view === 'main') render();
