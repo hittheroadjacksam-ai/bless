@@ -28,7 +28,7 @@ window.DATA = {
   {
    "ar": "وَأَنفِقُواْ فِي سَبِيلِ ٱللَّهِ وَلَا تُلۡقُواْ بِأَيۡدِيكُمۡ إِلَى ٱلتَّهۡلُكَةِ وَأَحۡسِنُوٓاْۚ إِنَّ ٱللَّهَ يُحِبُّ ٱلۡمُحۡسِنِينَ",
    "sens": "Dépensez dans le chemin d'Allah, ne vous exposez pas vous-mêmes à votre perte et faites le bien : Allah aime ceux qui font le bien.",
-   "theme": "Santé",
+   "theme": "Faire le bien",
    "ref": "Al-Baqara, 2:195"
   },
   {
@@ -99,7 +99,7 @@ window.DATA = {
   },
   {
    "ar": "يَـٰٓأَيُّهَا ٱلنَّاسُ إِنَّا خَلَقۡنَٰكُم مِّن ذَكَرࣲ وَأُنثَىٰ وَجَعَلۡنَٰكُمۡ شُعُوبࣰا وَقَبَآئِلَ لِتَعَارَفُوٓاْۚ إِنَّ أَكۡرَمَكُمۡ عِندَ ٱللَّهِ أَتۡقَىٰكُمۡۚ إِنَّ ٱللَّهَ عَلِيمٌ خَبِيرࣱ",
-   "sens": "Ô les gens, Nous vous avons créés d'un homme et d'une femme, et faits peuples et tribus pour que vous vous connaissiez. Le plus noble auprès d'Allah est le plus pieux.",
+   "sens": "Ô les gens, Nous vous avons créés d'un homme et d'une femme, et faits peuples et tribus pour que vous vous connaissiez. Le plus noble auprès d'Allah est le plus pieux. Allah sait tout et connaît tout.",
    "theme": "Le sens de la vie",
    "ref": "Al-Hujurât, 49:13"
   },
@@ -111,7 +111,7 @@ window.DATA = {
   },
   {
    "ar": "مَّثَلُ ٱلَّذِينَ يُنفِقُونَ أَمۡوَٰلَهُمۡ فِي سَبِيلِ ٱللَّهِ كَمَثَلِ حَبَّةٍ أَنۢبَتَتۡ سَبۡعَ سَنَابِلَ فِي كُلِّ سُنۢبُلَةࣲ مِّاْئَةُ حَبَّةࣲۗ وَٱللَّهُ يُضَٰعِفُ لِمَن يَشَآءُۚ وَٱللَّهُ وَٰسِعٌ عَلِيمٌ",
-   "sens": "Ceux qui donnent de leurs biens dans le chemin d'Allah sont comme un grain qui produit sept épis de cent grains chacun. Allah multiplie pour qui Il veut.",
+   "sens": "Ceux qui donnent de leurs biens dans le chemin d'Allah sont comme un grain qui produit sept épis de cent grains chacun. Allah multiplie pour qui Il veut. Allah est vaste et sait tout.",
    "theme": "Faire le bien",
    "ref": "Al-Baqara, 2:261"
   },
@@ -233,7 +233,7 @@ window.DATA = {
   },
   {
    "fr": "Gratitude",
-   "frEx": "Je garde de la gratitude pour mon équipe.",
+   "frEx": "J'éprouve de la gratitude envers mon équipe.",
    "en": "Gratitude",
    "enEx": "Gratitude changes the day.",
    "ar": "الامتنان",
@@ -307,9 +307,9 @@ window.DATA = {
    "fr": "Sobriété",
    "frEx": "Une présentation d'une belle sobriété.",
    "en": "Restraint",
-   "enEx": "He spends with restraint.",
-   "ar": "القناعة",
-   "arEx": "القناعة كنز لا يفنى.",
+   "enEx": "The design shows restraint.",
+   "ar": "الرصانة",
+   "arEx": "تميّز العرض بالرصانة.",
    "sens": "Se contenter de ce qu'il faut, sans excès."
   },
   {
@@ -317,8 +317,8 @@ window.DATA = {
    "frEx": "Il a pardonné avec magnanimité.",
    "en": "Magnanimity",
    "enEx": "She showed magnanimity in victory.",
-   "ar": "الشهامة",
-   "arEx": "عُرف بالشهامة والكرم.",
+   "ar": "السماحة",
+   "arEx": "عُرف بالسماحة والكرم.",
    "sens": "La grandeur de cœur."
   },
   {
@@ -461,9 +461,639 @@ window.DATA = {
    "frEx": "Ce travail participe à son épanouissement.",
    "en": "Fulfilment",
    "enEx": "Helping others brings fulfilment.",
-   "ar": "الارتقاء",
-   "arEx": "العلم سبيل الارتقاء.",
+   "ar": "تحقيق الذات",
+   "arEx": "يجد في عمله تحقيقاً لذاته.",
    "sens": "Grandir et se sentir à sa place."
+  },
+  {
+   "fr": "Patience",
+   "frEx": "La patience apaise bien des conflits.",
+   "en": "Patience",
+   "enEx": "Patience is a form of wisdom.",
+   "ar": "الصبر",
+   "arEx": "الصبر مفتاح الفرج.",
+   "sens": "Attendre sans se plaindre ni s'agiter."
+  },
+  {
+   "fr": "Confiance",
+   "frEx": "La confiance se gagne chaque jour.",
+   "en": "Trust",
+   "enEx": "Trust takes years to build.",
+   "ar": "الثقة",
+   "arEx": "الثقة تُبنى بالأفعال.",
+   "sens": "Compter sur quelqu'un ou sur ce qui vient."
+  },
+  {
+   "fr": "Loyauté",
+   "frEx": "Sa loyauté envers l'équipe est totale.",
+   "en": "Loyalty",
+   "enEx": "Loyalty is earned, not demanded.",
+   "ar": "الوفاء",
+   "arEx": "الوفاء من شيم الكرام.",
+   "sens": "Rester fidèle à sa parole et aux siens."
+  },
+  {
+   "fr": "Pudeur",
+   "frEx": "Il parle de ses soucis avec pudeur.",
+   "en": "Modesty",
+   "enEx": "She spoke about her success with modesty.",
+   "ar": "الحياء",
+   "arEx": "الحياء من الإيمان.",
+   "sens": "Une retenue délicate dans ce qu'on montre et ce qu'on dit."
+  },
+  {
+   "fr": "Générosité",
+   "frEx": "Sa générosité ne fait pas de bruit.",
+   "en": "Generosity",
+   "enEx": "Generosity makes us richer.",
+   "ar": "الكرم",
+   "arEx": "الكرم من أجمل الخصال.",
+   "sens": "Donner volontiers, sans compter."
+  },
+  {
+   "fr": "Douceur",
+   "frEx": "Elle a répondu avec douceur.",
+   "en": "Gentleness",
+   "enEx": "Gentleness is not weakness.",
+   "ar": "اللين",
+   "arEx": "باللين تُفتح القلوب.",
+   "sens": "Agir sans brusquer personne."
+  },
+  {
+   "fr": "Pardon",
+   "frEx": "Le pardon libère celui qui l'accorde.",
+   "en": "Forgiveness",
+   "enEx": "Forgiveness brings peace.",
+   "ar": "العفو",
+   "arEx": "العفو عند المقدرة من شيم الكرام.",
+   "sens": "Renoncer à en vouloir à quelqu'un."
+  },
+  {
+   "fr": "Sincérité",
+   "frEx": "On sent la sincérité dans ses paroles.",
+   "en": "Sincerity",
+   "enEx": "Sincerity builds trust.",
+   "ar": "الصدق",
+   "arEx": "الصدق ينجي صاحبه.",
+   "sens": "Dire et faire ce que l'on pense vraiment."
+  },
+  {
+   "fr": "Équité",
+   "frEx": "La commission a jugé avec équité.",
+   "en": "Fairness",
+   "enEx": "Fairness matters in every decision.",
+   "ar": "الإنصاف",
+   "arEx": "الإنصاف أساس الحكم الرشيد.",
+   "sens": "Donner à chacun ce qui lui revient."
+  },
+  {
+   "fr": "Courage",
+   "frEx": "Il a eu le courage de dire non.",
+   "en": "Courage",
+   "enEx": "It takes courage to admit a mistake.",
+   "ar": "الشجاعة",
+   "arEx": "قول الحق يحتاج إلى شجاعة.",
+   "sens": "Agir malgré la peur."
+  },
+  {
+   "fr": "Sagesse",
+   "frEx": "La sagesse vient avec l'expérience.",
+   "en": "Wisdom",
+   "enEx": "Wisdom begins with listening.",
+   "ar": "الحكمة",
+   "arEx": "الحكمة تأتي مع التجربة.",
+   "sens": "Savoir bien juger et bien agir."
+  },
+  {
+   "fr": "Prudence",
+   "frEx": "La prudence s'impose sur la route de nuit.",
+   "en": "Caution",
+   "enEx": "Drive with caution at night.",
+   "ar": "الحذر",
+   "arEx": "الحذر واجب في الطريق.",
+   "sens": "Penser aux risques avant d'agir."
+  },
+  {
+   "fr": "Responsabilité",
+   "frEx": "Il assume la responsabilité de ses choix.",
+   "en": "Responsibility",
+   "enEx": "Take responsibility for your actions.",
+   "ar": "المسؤولية",
+   "arEx": "كل واحد يتحمل مسؤوليته.",
+   "sens": "Répondre de ses actes et de ses engagements."
+  },
+  {
+   "fr": "Ponctualité",
+   "frEx": "La ponctualité est une forme de respect.",
+   "en": "Punctuality",
+   "enEx": "Punctuality shows respect.",
+   "ar": "احترام المواعيد",
+   "arEx": "احترام المواعيد من حسن الخلق.",
+   "sens": "Arriver à l'heure prévue."
+  },
+  {
+   "fr": "Fiabilité",
+   "frEx": "On peut compter sur sa fiabilité.",
+   "en": "Reliability",
+   "enEx": "Reliability matters more than speed.",
+   "ar": "الموثوقية",
+   "arEx": "نختار المورّد حسب موثوقيته.",
+   "sens": "Être quelqu'un sur qui l'on peut compter."
+  },
+  {
+   "fr": "Méthode",
+   "frEx": "Avec de la méthode, tout devient plus simple.",
+   "en": "Method",
+   "enEx": "A clear method saves time.",
+   "ar": "المنهجية",
+   "arEx": "العمل بمنهجية يوفر الوقت.",
+   "sens": "Avancer par étapes, dans un ordre réfléchi."
+  },
+  {
+   "fr": "Clarté",
+   "frEx": "La note gagne en clarté.",
+   "en": "Clarity",
+   "enEx": "Clarity is a form of kindness.",
+   "ar": "الوضوح",
+   "arEx": "الوضوح يمنع سوء الفهم.",
+   "sens": "Être facile à comprendre."
+  },
+  {
+   "fr": "Célérité",
+   "frEx": "Le dossier a été traité avec célérité.",
+   "en": "Promptness",
+   "enEx": "Thank you for your promptness.",
+   "ar": "سرعة الإنجاز",
+   "arEx": "نقدّر سرعة الإنجاز في هذا الملف.",
+   "sens": "Agir vite, sans bâcler."
+  },
+  {
+   "fr": "Coopération",
+   "frEx": "La coopération entre services a payé.",
+   "en": "Cooperation",
+   "enEx": "Cooperation makes the job easier.",
+   "ar": "التعاون",
+   "arEx": "التعاون بين المصالح يسهّل العمل.",
+   "sens": "Travailler ensemble vers le même but."
+  },
+  {
+   "fr": "Solidarité",
+   "frEx": "La solidarité s'est vue pendant l'hiver.",
+   "en": "Solidarity",
+   "enEx": "Solidarity helps families in need.",
+   "ar": "التضامن",
+   "arEx": "التضامن قيمة مغربية أصيلة.",
+   "sens": "S'entraider quand quelqu'un est en difficulté."
+  },
+  {
+   "fr": "Dignité",
+   "frEx": "Chacun mérite d'être traité avec dignité.",
+   "en": "Dignity",
+   "enEx": "Every person deserves dignity.",
+   "ar": "الكرامة",
+   "arEx": "الكرامة حق لكل إنسان.",
+   "sens": "Le respect dû à chaque personne."
+  },
+  {
+   "fr": "Respect",
+   "frEx": "Le respect commence par l'écoute.",
+   "en": "Respect",
+   "enEx": "Respect works both ways.",
+   "ar": "الاحترام",
+   "arEx": "الاحترام المتبادل أساس العلاقات.",
+   "sens": "Tenir compte de l'autre et de ses limites."
+  },
+  {
+   "fr": "Écoute",
+   "frEx": "Une bonne écoute évite bien des erreurs.",
+   "en": "Listening",
+   "enEx": "Good listening is rare.",
+   "ar": "الإصغاء",
+   "arEx": "الإصغاء الجيد فن.",
+   "sens": "Prêter attention à ce que l'autre dit vraiment."
+  },
+  {
+   "fr": "Courtoisie",
+   "frEx": "Il répond toujours avec courtoisie.",
+   "en": "Courtesy",
+   "enEx": "Courtesy costs nothing.",
+   "ar": "اللباقة",
+   "arEx": "اللباقة في الحديث تكسب القلوب.",
+   "sens": "La politesse aimable de chaque jour."
+  },
+  {
+   "fr": "Tact",
+   "frEx": "Elle a annoncé la nouvelle avec tact.",
+   "en": "Tact",
+   "enEx": "Tact helps in hard conversations.",
+   "ar": "الكياسة",
+   "arEx": "تعامل مع الموقف بكياسة.",
+   "sens": "Savoir quoi dire, et comment, sans blesser."
+  },
+  {
+   "fr": "Enthousiasme",
+   "frEx": "Elle a lancé le projet avec enthousiasme.",
+   "en": "Enthusiasm",
+   "enEx": "His enthusiasm motivates the team.",
+   "ar": "الحماس",
+   "arEx": "بدأ العمل بحماس.",
+   "sens": "Une énergie joyeuse pour ce qu'on fait."
+  },
+  {
+   "fr": "Espoir",
+   "frEx": "L'espoir aide à tenir.",
+   "en": "Hope",
+   "enEx": "Hope keeps us going.",
+   "ar": "الأمل",
+   "arEx": "الأمل يمنحنا القوة.",
+   "sens": "Attendre un bien avec confiance."
+  },
+  {
+   "fr": "Recueillement",
+   "frEx": "Un moment de recueillement avant la prière.",
+   "en": "Contemplation",
+   "enEx": "A quiet moment of contemplation.",
+   "ar": "الخشوع",
+   "arEx": "صلى بخشوع.",
+   "sens": "Se tourner vers l'intérieur, en silence."
+  },
+  {
+   "fr": "Introspection",
+   "frEx": "Le soir est propice à l'introspection.",
+   "en": "Self-reflection",
+   "enEx": "Self-reflection helps us grow.",
+   "ar": "محاسبة النفس",
+   "arEx": "محاسبة النفس كل مساء عادة طيبة.",
+   "sens": "Regarder honnêtement ses propres actes."
+  },
+  {
+   "fr": "Équilibre",
+   "frEx": "Il cherche l'équilibre entre travail et famille.",
+   "en": "Balance",
+   "enEx": "Balance is the key to health.",
+   "ar": "التوازن",
+   "arEx": "التوازن بين العمل والأسرة ضروري.",
+   "sens": "Donner à chaque chose sa juste place."
+  },
+  {
+   "fr": "Vigilance",
+   "frEx": "La vigilance reste de mise avec les médicaments.",
+   "en": "Vigilance",
+   "enEx": "Vigilance prevents accidents.",
+   "ar": "اليقظة",
+   "arEx": "اليقظة تحمي من الأخطاء.",
+   "sens": "Rester attentif pour éviter un danger."
+  },
+  {
+   "fr": "Repos",
+   "frEx": "Le repos fait partie du traitement.",
+   "en": "Rest",
+   "enEx": "Rest is part of recovery.",
+   "ar": "الراحة",
+   "arEx": "الراحة جزء من العلاج.",
+   "sens": "Laisser au corps le temps de se refaire."
+  },
+  {
+   "fr": "Guérison",
+   "frEx": "Je te souhaite une prompte guérison.",
+   "en": "Recovery",
+   "enEx": "Wishing you a quick recovery.",
+   "ar": "الشفاء",
+   "arEx": "أتمنى لك الشفاء العاجل.",
+   "sens": "Le retour à la santé."
+  },
+  {
+   "fr": "Vitalité",
+   "frEx": "La marche du matin lui donne de la vitalité.",
+   "en": "Vitality",
+   "enEx": "Fresh air brings vitality.",
+   "ar": "الحيوية",
+   "arEx": "المشي يمنح الجسم حيوية.",
+   "sens": "L'énergie d'un corps en forme."
+  },
+  {
+   "fr": "Régularité",
+   "frEx": "La régularité des prises compte beaucoup.",
+   "en": "Consistency",
+   "enEx": "Consistency beats intensity.",
+   "ar": "الانتظام",
+   "arEx": "الانتظام في أخذ الدواء مهم.",
+   "sens": "Faire la même chose au même moment, chaque jour."
+  },
+  {
+   "fr": "Dévouement",
+   "frEx": "Le dévouement des soignants est admirable.",
+   "en": "Dedication",
+   "enEx": "Thank you for your dedication.",
+   "ar": "التفاني",
+   "arEx": "يعمل بتفانٍ وإخلاص.",
+   "sens": "Se donner pleinement à une cause ou à quelqu'un."
+  },
+  {
+   "fr": "Engagement",
+   "frEx": "Il tient toujours ses engagements.",
+   "en": "Commitment",
+   "enEx": "Commitment turns plans into results.",
+   "ar": "الالتزام",
+   "arEx": "الالتزام بالوعد من الأخلاق.",
+   "sens": "Une promesse qu'on tient."
+  },
+  {
+   "fr": "Initiative",
+   "frEx": "Elle a pris l'initiative d'appeler le fournisseur.",
+   "en": "Initiative",
+   "enEx": "She showed initiative at work.",
+   "ar": "المبادرة",
+   "arEx": "أخذ المبادرة لحل المشكلة.",
+   "sens": "Agir de soi-même, sans attendre qu'on le demande."
+  },
+  {
+   "fr": "Créativité",
+   "frEx": "La créativité aide à trouver des solutions.",
+   "en": "Creativity",
+   "enEx": "Creativity solves old problems.",
+   "ar": "الإبداع",
+   "arEx": "الإبداع يفتح آفاقاً جديدة.",
+   "sens": "Imaginer des idées nouvelles."
+  },
+  {
+   "fr": "Curiosité",
+   "frEx": "La curiosité fait apprendre toute la vie.",
+   "en": "Curiosity",
+   "enEx": "Curiosity keeps the mind young.",
+   "ar": "حب الاطلاع",
+   "arEx": "حب الاطلاع يدفع إلى التعلم.",
+   "sens": "L'envie de comprendre et de découvrir."
+  },
+  {
+   "fr": "Adaptabilité",
+   "frEx": "L'adaptabilité est précieuse quand tout change.",
+   "en": "Adaptability",
+   "enEx": "Adaptability is a key skill.",
+   "ar": "التكيّف",
+   "arEx": "التكيّف مع التغيير مهارة.",
+   "sens": "Savoir s'ajuster à une situation nouvelle."
+  },
+  {
+   "fr": "Organisation",
+   "frEx": "Une bonne organisation libère du temps.",
+   "en": "Organisation",
+   "enEx": "Good organisation reduces stress.",
+   "ar": "التنظيم",
+   "arEx": "التنظيم الجيد يوفر الوقت.",
+   "sens": "Mettre chaque chose à sa place et à son heure."
+  },
+  {
+   "fr": "Échéance",
+   "frEx": "L'échéance du dossier est vendredi.",
+   "en": "Deadline",
+   "enEx": "The deadline is Friday.",
+   "ar": "الأجل",
+   "arEx": "آخر أجل لإيداع العروض هو يوم الجمعة.",
+   "sens": "La date limite pour finir quelque chose."
+  },
+  {
+   "fr": "Conformité",
+   "frEx": "Le service vérifie la conformité des offres.",
+   "en": "Compliance",
+   "enEx": "Compliance with the rules is required.",
+   "ar": "المطابقة",
+   "arEx": "تتحقق اللجنة من مطابقة العروض.",
+   "sens": "Le fait de respecter une règle ou un modèle."
+  },
+  {
+   "fr": "Impartialité",
+   "frEx": "La commission doit rester impartiale.",
+   "en": "Impartiality",
+   "enEx": "Impartiality protects the process.",
+   "ar": "الحياد",
+   "arEx": "الحياد شرط في عمل اللجنة.",
+   "sens": "Ne favoriser personne."
+  },
+  {
+   "fr": "Redevabilité",
+   "frEx": "La redevabilité accompagne toute responsabilité publique.",
+   "en": "Accountability",
+   "enEx": "Accountability builds public trust.",
+   "ar": "المحاسبة",
+   "arEx": "ربط المسؤولية بالمحاسبة.",
+   "sens": "Rendre compte de ce qu'on a fait."
+  },
+  {
+   "fr": "Bienfaisance",
+   "frEx": "Elle donne chaque mois à une association de bienfaisance.",
+   "en": "Charity",
+   "enEx": "She gives to charity every month.",
+   "ar": "الإحسان",
+   "arEx": "الإحسان إلى الناس عبادة.",
+   "sens": "Faire du bien aux autres."
+  },
+  {
+   "fr": "Hospitalité",
+   "frEx": "L'hospitalité marocaine n'est plus à prouver.",
+   "en": "Hospitality",
+   "enEx": "Their hospitality was warm.",
+   "ar": "الضيافة",
+   "arEx": "كرم الضيافة من عاداتنا.",
+   "sens": "Bien accueillir celui qui arrive."
+  },
+  {
+   "fr": "Fraternité",
+   "frEx": "Le Ramadan renforce la fraternité.",
+   "en": "Brotherhood",
+   "enEx": "Brotherhood unites us.",
+   "ar": "الأخوة",
+   "arEx": "الأخوة رابطة قوية.",
+   "sens": "Le lien de cœur entre les gens."
+  },
+  {
+   "fr": "Réconciliation",
+   "frEx": "Il a aidé les deux frères à se réconcilier.",
+   "en": "Reconciliation",
+   "enEx": "Reconciliation takes courage.",
+   "ar": "الصلح",
+   "arEx": "الصلح خير.",
+   "sens": "Faire la paix après une dispute."
+  },
+  {
+   "fr": "Piété filiale",
+   "frEx": "Sa piété filiale touche tout le monde.",
+   "en": "Filial piety",
+   "enEx": "Filial piety is a lasting value.",
+   "ar": "بر الوالدين",
+   "arEx": "بر الوالدين من أعظم الأعمال.",
+   "sens": "Honorer et servir ses parents."
+  },
+  {
+   "fr": "Simplicité",
+   "frEx": "Il vit avec simplicité.",
+   "en": "Simplicity",
+   "enEx": "Simplicity is a kind of elegance.",
+   "ar": "البساطة",
+   "arEx": "البساطة سر الجمال.",
+   "sens": "Vivre sans chercher à paraître."
+  },
+  {
+   "fr": "Authenticité",
+   "frEx": "On apprécie son authenticité.",
+   "en": "Authenticity",
+   "enEx": "Authenticity attracts people.",
+   "ar": "الأصالة",
+   "arEx": "يجمع بين الأصالة والمعاصرة.",
+   "sens": "Être vrai, fidèle à soi-même."
+  },
+  {
+   "fr": "Maîtrise de soi",
+   "frEx": "La maîtrise de soi évite bien des regrets.",
+   "en": "Self-control",
+   "enEx": "Self-control is a strength.",
+   "ar": "ضبط النفس",
+   "arEx": "ضبط النفس عند الغضب قوة.",
+   "sens": "Garder le contrôle de ses émotions."
+  },
+  {
+   "fr": "Bon sens",
+   "frEx": "Le bon sens suffit souvent.",
+   "en": "Common sense",
+   "enEx": "Common sense is often enough.",
+   "ar": "الحس السليم",
+   "arEx": "الحس السليم يكفي أحياناً.",
+   "sens": "Juger simplement et raisonnablement."
+  },
+  {
+   "fr": "Cohérence",
+   "frEx": "Il y a une vraie cohérence entre ses mots et ses actes.",
+   "en": "Coherence",
+   "enEx": "The plan lacks coherence.",
+   "ar": "الانسجام",
+   "arEx": "الانسجام بين القول والفعل.",
+   "sens": "Accorder ses actes à ses paroles."
+  },
+  {
+   "fr": "Confidentialité",
+   "frEx": "Les documents médicaux restent confidentiels.",
+   "en": "Confidentiality",
+   "enEx": "Patient confidentiality is essential.",
+   "ar": "السرية",
+   "arEx": "نحترم سرية المعطيات.",
+   "sens": "Garder pour soi ce qui est confié."
+  },
+  {
+   "fr": "Ouverture d'esprit",
+   "frEx": "Son ouverture d'esprit facilite le dialogue.",
+   "en": "Open-mindedness",
+   "enEx": "Open-mindedness helps teams.",
+   "ar": "الانفتاح",
+   "arEx": "الانفتاح على الآخر يغني الفكر.",
+   "sens": "Accueillir les idées différentes."
+  },
+  {
+   "fr": "Dialogue",
+   "frEx": "Le dialogue règle bien des problèmes.",
+   "en": "Dialogue",
+   "enEx": "Dialogue builds bridges.",
+   "ar": "الحوار",
+   "arEx": "الحوار أفضل طريق للتفاهم.",
+   "sens": "Échanger pour se comprendre."
+  },
+  {
+   "fr": "Compromis",
+   "frEx": "Ils ont fini par trouver un compromis.",
+   "en": "Compromise",
+   "enEx": "A fair compromise was reached.",
+   "ar": "التوافق",
+   "arEx": "تم الوصول إلى توافق.",
+   "sens": "Un accord où chacun fait un pas."
+  },
+  {
+   "fr": "Bénévolat",
+   "frEx": "Il consacre ses samedis au bénévolat.",
+   "en": "Volunteering",
+   "enEx": "Volunteering gives back.",
+   "ar": "التطوع",
+   "arEx": "التطوع عمل نبيل.",
+   "sens": "Aider sans être payé."
+  },
+  {
+   "fr": "Partage",
+   "frEx": "Le repas est un moment de partage.",
+   "en": "Sharing",
+   "enEx": "Sharing makes joy bigger.",
+   "ar": "المشاركة",
+   "arEx": "المشاركة تضاعف الفرح.",
+   "sens": "Donner une part de ce qu'on a."
+  },
+  {
+   "fr": "Émerveillement",
+   "frEx": "Les enfants regardent la neige avec émerveillement.",
+   "en": "Wonder",
+   "enEx": "The night sky fills us with wonder.",
+   "ar": "الدهشة",
+   "arEx": "نظر إلى السماء بدهشة.",
+   "sens": "Être touché par la beauté des choses."
+  },
+  {
+   "fr": "Silence",
+   "frEx": "Le silence est parfois la meilleure réponse.",
+   "en": "Silence",
+   "enEx": "Silence can be wise.",
+   "ar": "الصمت",
+   "arEx": "الصمت أحياناً أبلغ من الكلام.",
+   "sens": "Se taire au bon moment."
+  },
+  {
+   "fr": "Spontanéité",
+   "frEx": "Sa spontanéité met les gens à l'aise.",
+   "en": "Spontaneity",
+   "enEx": "Children have a natural spontaneity.",
+   "ar": "العفوية",
+   "arEx": "يتكلم بعفوية.",
+   "sens": "Agir naturellement, sans calcul."
+  },
+  {
+   "fr": "Gaieté",
+   "frEx": "Sa gaieté illumine la maison.",
+   "en": "Cheerfulness",
+   "enEx": "Cheerfulness is contagious.",
+   "ar": "البشاشة",
+   "arEx": "البشاشة تقرّب الناس.",
+   "sens": "Une bonne humeur qui fait du bien autour de soi."
+  },
+  {
+   "fr": "Maturité",
+   "frEx": "Il a réagi avec maturité.",
+   "en": "Maturity",
+   "enEx": "She handled it with maturity.",
+   "ar": "النضج",
+   "arEx": "تصرف بنضج.",
+   "sens": "Réagir de façon posée et réfléchie."
+  },
+  {
+   "fr": "Ambition",
+   "frEx": "Il a de l'ambition pour sa ville.",
+   "en": "Ambition",
+   "enEx": "Ambition needs hard work.",
+   "ar": "الطموح",
+   "arEx": "الطموح يدفع إلى العمل.",
+   "sens": "Vouloir aller plus loin."
+  },
+  {
+   "fr": "Excellence",
+   "frEx": "Viser l'excellence dans chaque dossier.",
+   "en": "Excellence",
+   "enEx": "Excellence is a habit.",
+   "ar": "الإتقان",
+   "arEx": "الإتقان في العمل واجب.",
+   "sens": "Faire les choses au mieux, jusqu'au bout."
+  },
+  {
+   "fr": "Transmission",
+   "frEx": "Il prépare la transmission de son savoir aux jeunes.",
+   "en": "Knowledge transfer",
+   "enEx": "Knowledge transfer protects the team.",
+   "ar": "نقل المعرفة",
+   "arEx": "نقل المعرفة إلى الشباب مسؤولية.",
+   "sens": "Passer à d'autres ce qu'on a appris."
   }
  ],
  "photos": [
