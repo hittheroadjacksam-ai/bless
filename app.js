@@ -216,7 +216,7 @@
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
   var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'],
-    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)']];
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -264,7 +264,7 @@
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), choix = { masi: choisi('masi'), semaine: choisi('semaine'), fao: choisi('fao') };
+    var items = aEnvoyer(new Date()), choix = { masi: choisi('masi'), semaine: choisi('semaine'), fao: choisi('fao'), marches: choisi('marches') };
     var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; })]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
     envoiEnCours = true;
@@ -412,11 +412,37 @@
     return '<button class="meteo" data-act="panneau" data-arg="meteo" aria-expanded="' + (ui.panel === 'meteo') + '" aria-label="Météo à ' + esc(l.nom) + '">' + svg('soleil') +
       '<span><b>' + (m ? m.t + '°' : '—°') + '</b><small>' + (m ? m.min + '° / ' + m.max + '°' : 'indisponible') + '</small></span></button>';
   }
-  function avisOuverts() { var now = Date.now(); return D.releves.avis.liste.filter(function (a) { return new Date(a.fin).getTime() > now; }); }
+  /* Avis ouverts : les BC relevés à la main + les marchés trouvés par le facteur. */
+  var MOISC = { Jan: 0, 'Fév': 1, Fev: 1, Mar: 2, Avr: 3, Mai: 4, Juin: 5, Juil: 6, 'Aoû': 7, Aou: 7, Sep: 8, Oct: 9, Nov: 10, 'Déc': 11, Dec: 11 };
+  function finMarche(d) {
+    var m = /(\d{1,2}) (\S+) (\d{4}) (\d{1,2}):(\d{2})/.exec(d || '');
+    return m && MOISC[m[2]] != null ? new Date(+m[3], MOISC[m[2]], +m[1], +m[4], +m[5]).getTime() : Infinity;
+  }
+  function lireCache(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function avisOuverts() {
+    var now = Date.now(), r = lireCache('bless-avis');
+    var bc = D.releves.avis.liste.filter(function (a) { return new Date(a.fin).getTime() > now; });
+    var ma = (r && r.liste || []).filter(function (a) { return finMarche(a.date) > now; }).map(function (a) { return { id: a.id, type: 'Marché', nom: a.nom, date: 'Plis : ' + a.date }; });
+    return bc.concat(ma);
+  }
+  var avisAt = 0;
+  function chargerAvis() {
+    if (!FACTEUR || Date.now() - avisAt < 30 * 60000) return;
+    avisAt = Date.now();
+    Promise.all([fetch(FACTEUR + 'avis').then(function (r) { return r.json(); }), fetch(FACTEUR + 'fao').then(function (r) { return r.json(); })]).then(function (x) {
+      try { localStorage.setItem('bless-avis', JSON.stringify(x[0])); if (x[1] && x[1].mois) localStorage.setItem('bless-fao', JSON.stringify(x[1])); } catch (e) { /* plein */ }
+      redessiner();
+    }).catch(function () { avisAt = 0; });
+  }
   function entete(p) {
     var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
     var neufs = avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length;
-    var f = D.releves.fao;
+    var f = D.releves.fao, fx = lireCache('bless-fao');
+    if (fx && fx.mois) {
+      var MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+      f = { titre: 'FAO aliments · ' + MC[Number(fx.mois.slice(5)) - 1], valeur: fx.v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        variation: (fx.varm < 0 ? '▼ −' : '▲ +') + Math.abs(fx.varm).toLocaleString('fr-FR', { minimumFractionDigits: 1 }) + ' %' };
+    }
     return '<header>' +
       '<div class="col">' +
         '<div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div></div>' +
@@ -434,7 +460,7 @@
           '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Avis Sefrou INDH : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + neufs + '</span>' : '') + '</button>' +
         '</div>' +
         caseCours() +
-        (state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="bas">' + f.variation + '</span></b></div>' : '') +
+        (state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
       '</div>' +
     '</header>';
   }
@@ -467,7 +493,12 @@
       var o = avisOuverts();
       return '<div class="panneau droit" role="dialog" aria-label="Avis Sefrou INDH"><h2>Sefrou · INDH</h2>' +
         (o.length ? o.map(function (a) { return '<div class="avis"><small><b>' + a.type + '</b> · ' + esc(a.id) + '</small><div>' + esc(a.nom) + '</div><strong>' + a.date + '</strong></div>'; }).join('') : '<p>Aucun BC ouvert dans ce relevé.</p>') +
-        '<p>Marchés : aucun ouvert au ' + D.releves.date + '.</p><small>Liste relevée le ' + D.releves.avis.vu + '. La vérification automatique n’est pas encore branchée.</small>' +
+        (function () {
+          var r = lireCache('bless-avis');
+          return r && r.at ? '<small>Marchés vérifiés automatiquement 4 fois par jour · dernière fois ' + dateCourte(L.dayKey(new Date(r.at))) + ' à ' + hhmm(r.at) + '.' + (o.some(function (a) { return a.type === 'Marché'; }) ? '' : ' Aucun marché INDH de Sefrou ouvert.') + '</small>'
+            : '<small>Marchés : la première vérification automatique arrive bientôt.</small>';
+        })() +
+        '<small>Les bons de commande ne peuvent pas être suivis automatiquement : le portail les refuse aux robots. BC relevés le ' + D.releves.avis.vu + '.</small>' +
         '<a class="secondaire" href="' + esc(lienBC()) + '" target="_blank" rel="noopener">Chercher les BC sur le portail</a>' +
         '<a class="secondaire" href="https://www.marchespublics.gov.ma/index.php?page=entreprise.EntrepriseAdvancedSearch&amp;searchAnnCons" target="_blank" rel="noopener">Chercher les marchés</a>' +
         '<small>Le portail est fermé de minuit à 7 h 30.</small></div>';
@@ -1148,6 +1179,7 @@
     salat();
     synchroniser(false);
     recupererPrises();
+    chargerAvis();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
     if (ui.view === 'main') render();
