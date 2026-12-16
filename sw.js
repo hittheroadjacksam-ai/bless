@@ -1,5 +1,5 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-13';
+const VERSION = 'mc-16';
 const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2'];
 
@@ -34,13 +34,19 @@ function morceau(req, plage) {
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch (err) { m = { titre: 'BLESS', texte: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: m.tag || undefined, icon: 'img/icone-192.png', badge: 'img/icone-192.png' }));
+  const montrer = self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: m.tag || undefined, icon: 'img/icone-192.png', badge: 'img/icone-192.png' });
+  /* 3 tapotements : si BLESS est ouverte, elle va chercher la prise tout de suite. */
+  const prevenir = (m.tag || '').indexOf('prise:') === 0
+    ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((c) => c.postMessage({ prise: 'oui' })))
+    : Promise.resolve();
+  e.waitUntil(Promise.all([montrer, prevenir]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const t = e.notification.tag || '', adhan = t.indexOf('adhan:') === 0 ? t.slice(6) : null;
+  const prise = /^prise:\d+$/.test(t) ? t.slice(6) : null;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
-    if (l.length) { if (adhan) l[0].postMessage({ adhan }); return l[0].focus(); }
-    return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : './');
+    if (l.length) { if (adhan) l[0].postMessage({ adhan }); if (prise) l[0].postMessage({ prise }); return l[0].focus(); }
+    return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : prise ? './?prise=' + prise : './');
   }));
 });

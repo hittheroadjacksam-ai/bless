@@ -494,3 +494,5 @@ small.centre { text-align: center; }
   .bio-imp-g { break-inside: avoid-page; }
   .bio-imp .graphe svg { max-width: 15cm; margin: 0 auto; }
 }
+.pf { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; }
+.pf b, .pf .pf-l { white-space: nowrap; } .pf .pf-l { font-size: 12px; }

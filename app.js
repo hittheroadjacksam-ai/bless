@@ -227,14 +227,14 @@
     if ((ui.view === 'main' || ui.view === 'matin' || ui.view === 'marches') && !champ) render();
   }
   var geoEnCours = false, geoEssai = 0;
-  /* Redemande la position si elle a plus d'une heure (on voyage), ou tout de suite si on le demande.
+  /* Redemande la position si elle a plus de 5 minutes (on voyage), ou tout de suite si on le demande.
      La nuit, une fois la position connue, on ne la redemande pas : aucune question de l'iPhone devant le gros bouton. */
   function actualiserPosition(force) {
     if (!state.geo || geoEnCours) return;
     if (!force) {
       var h = new Date().getHours();
-      if (state.pos && (h >= 22 || h < 6 || Date.now() - state.pos.at < 3600000)) return;
-      if (Date.now() - geoEssai < 5 * 60000) return;
+      if (state.pos && (h >= 22 || h < 6 || Date.now() - state.pos.at < 4 * 60000)) return;
+      if (Date.now() - geoEssai < 4 * 60000) return;
     }
     geoEnCours = true; geoEssai = Date.now();
     Live.position.lire().then(function (c) {
@@ -322,19 +322,34 @@
     });
     return items.filter(function (i) { return i.t > now.getTime(); });
   }
+  /* Pour les 3 tapotements : le facteur doit savoir quels créneaux sont déjà notés (hier et aujourd'hui),
+     pour répondre « déjà noté » sans attendre l'ouverture de BLESS. Aucun nom de médicament n'est envoyé. */
+  function etatCreneaux(now) {
+    var ids = actifs().map(function (m) { return m.id; }), j = L.dayKey(now), out = {};
+    [L.addDays(j, -1), j].forEach(function (day) {
+      out[day] = {};
+      L.SLOTS.forEach(function (s) {
+        var prevus = L.expected(state.meds, day, s).filter(function (m) { return ids.indexOf(m.id) >= 0; });
+        out[day][s] = !prevus.length ? 'rien' : prevus.every(function (m) { return L.entryFor(state.entries, m.id, day, s); }) ? 'complet' : 'ouvert';
+      });
+    });
+    return out;
+  }
+  function fuseau() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
   var envoiEnCours = false;
   /* Donne la liste au facteur s'il y a du nouveau, ou toutes les 12 heures. */
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
     var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches') };
-    var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; })]);
+    var creneaux = etatCreneaux(new Date()), tz = fuseau();
+    var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; }), creneaux, tz]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
     envoiEnCours = true;
     return (sub ? Promise.resolve(sub) : navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })).then(function (s) {
       if (!s) throw new Error('abonnement');
       return fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, choix: choix, essai: !!essai }) });
+        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, choix: choix, creneaux: creneaux, tz: tz, essai: !!essai }) });
     }).then(function (r) { return r.json(); }).then(function (r) {
       if (r.ok) { n.empreinte = empreinte; n.at = Date.now(); n.erreur = null; }
       else n.erreur = 'Le facteur a refusé (' + (r.erreur || r.code) + ').';
@@ -466,6 +481,51 @@
     }
     return '<button class="' + cls + '" data-act="cible" data-arg="' + day + ':' + slot + '" aria-pressed="' + !!courant + '"><div>' + (titre || NOM[slot]) + '</div><div class="signe">' + signe + '</div><div class="quand">' + ligne + '</div><div class="petit">' + (bas || '&nbsp;') + '</div></button>';
   }
+  /* ---------- portefeuille (PF) : demandé au facteur avec le lien personnel ; rien de privé dans le code ---------- */
+  var PKEY = 'bless-pf', pfAt = 0;
+  function pfLire() { try { return JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { return null; } }
+  function chargerPF(force) {
+    var n = state.notif;
+    if (!FACTEUR || !marchesOn() || !n || !n.id || !n.cle) return;
+    if (!force && Date.now() - pfAt < 5 * 60000) return;
+    pfAt = Date.now();
+    fetch(FACTEUR + 'pf?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !(r.v > 0)) return;
+      r.recu = Date.now();
+      try { localStorage.setItem(PKEY, JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'main' || ui.view === 'pf') redessiner2();
+    }).catch(function () {});
+  }
+  function redessiner2() { if (ui.view === 'pf') render(); else redessiner(); }
+  function dh(x) { return Math.abs(x).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' DH'; }
+  function fleche(x) { return x > 0 ? '▲ ' : x < 0 ? '▼ ' : '= '; }
+  function pc(x) { return fleche(x) + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %'; }
+  function casePF() {
+    var p = pfLire();
+    if (!marchesOn() || !p) return '';
+    return '<button class="boite fao pf" data-act="voir" data-arg="pf" aria-label="Portefeuille"><small>Portefeuille</small>' +
+      '<small class="pf-l">jour <span class="' + (p.pct >= 0 ? 'haut' : 'bas') + '">' + pc(p.pct) + '</span></small>' +
+      '<small class="pf-l">achat <span class="' + (p.pctTotal >= 0 ? 'haut' : 'bas') + '">' + pc(p.pctTotal) + '</span></small></button>';
+  }
+  function vPF() {
+    chargerPF(Date.now() - pfAt > 30000);
+    var p = pfLire();
+    if (!p) return page('Portefeuille', 'Pas encore reçu. Il faut internet et les notifications activées.', retour());
+    var gold = p.vl && p.vl['ATTIJARI GOLD'];
+    var ligne = function (a, b, cls) { return '<div class="rang" style="justify-content:space-between"><span>' + a + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + b + '</b></div>'; };
+    return page('Portefeuille', 'Mis à jour à ' + hhmm(p.recu || Date.now()) + (p.at ? ' · cours de ' + hhmm(p.at) : '') + '.',
+      '<div class="boite large">' +
+        ligne('Valeur aujourd’hui', dh(p.v)) +
+        ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
+        ligne('Prix d’achat (PRMP)', dh(p.achat)) +
+        ligne('Depuis l’achat', (p.latent < 0 ? '−' : '+') + dh(p.latent) + ' · ' + pc(p.pctTotal), p.pctTotal >= 0 ? 'haut' : 'bas') +
+      '</div>' +
+      '<small>Cours des actions : page d’accueil de la Bourse de Casablanca, relus toutes les 5 minutes pendant la séance. ' +
+      (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
+      'Quantités et prix d’achat : relevé Wafa Bourse du ' + dateCourte(p.releve) + '. Après un achat ou une vente, il faut un nouveau relevé.' +
+      (p.manque && p.manque.length ? ' Cours introuvable aujourd’hui pour : ' + esc(p.manque.join(', ')) + ' (cours du relevé utilisé).' : '') + '</small>' + retour());
+  }
+
   /* Interrupteur « Marchés » (Plus) : bourse, cours, FAO, cloche des marchés publics, graphe et notifications. */
   function marchesOn() { return state.marches !== false; }
   function coursVisibles() { return marchesOn() ? ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }) : []; }
@@ -542,6 +602,7 @@
         '</div>' +
         caseCours() +
         (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
+        casePF() +
       '</div>' +
     '</header>';
   }
@@ -724,7 +785,7 @@
   function vApres() {
     var a = ui.apres;
     return '<div class="ecran apres">' + fond('grand') +
-      '<div class="ok">✓</div><h1>C’est noté !</h1><div class="gros-pris voilee">Pris à ' + hhmm(a.at) + '</div><div class="voilee">' + plural(a.n, 'médicament') + ', ' + (a.hier ? 'hier soir' : LE[a.slot]) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' + bandeMaj() + bandeCopie() +
+      '<div class="ok">✓</div><h1>C’est noté !</h1>' + (a.tape ? '<div class="voilee">avec 3 tapotements au dos</div>' : '') + '<div class="gros-pris voilee">Pris à ' + hhmm(a.at) + '</div><div class="voilee">' + plural(a.n, 'médicament') + ', ' + (a.hier ? 'hier soir' : LE[a.slot]) + '</div><div class="voilee"><em>Un pas de plus.</em></div>' + bandeMaj() + bandeCopie() +
       '<div class="pied"><button class="principalb" data-act="voir" data-arg="main">OK</button><button class="secondaire" data-act="annuler">Annuler (je me suis trompé)</button></div></div>';
   }
 
@@ -952,12 +1013,12 @@
       '<li>Copie ton lien personnel :<div class="lienperso">' + esc(lienPrise()) + '</div><button class="principalb" data-act="copier">Copier le lien</button></li>' +
       '<li>Ouvre l’app <b>Raccourcis</b> → <b>+</b> → <b>Ajouter une action</b> → cherche <b>« Obtenir le contenu de l’URL »</b>.</li>' +
       '<li>Touche <b>URL</b> et colle le lien.</li>' +
-      '<li>Ajoute l’action <b>« Afficher la notification »</b> et laisse le texte proposé (« Contenu de l’URL ») : il dira « C’est noté ✓ ».</li>' +
+      '<li>Pour sentir que c’est enregistré : ajoute <b>« Si »</b> → <b>Contenu de l’URL</b> <b>contient</b> <b>noté</b>. Dedans : <b>« Répéter »</b> 3 fois, avec <b>« Faire vibrer l’appareil »</b> puis <b>« Attendre »</b> 1 seconde. 3 vibrations = enregistré. Aucune vibration = rien n’est noté.</li>' +
       '<li>Nomme le raccourci <b>J’ai pris</b>, puis touche <b>OK</b>.</li>' +
       '<li>Ouvre <b>Réglages</b> → <b>Accessibilité</b> → <b>Toucher</b> → <b>Toucher le dos</b> → <b>Toucher 3 fois</b> → choisis <b>J’ai pris</b>.</li>' +
       '</ol>' +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      '<small>La prise est notée à l’heure des tapotements, pour tous tes médicaments prévus à ce moment. Elle apparaît dans BLESS à la prochaine ouverture. Ce lien est à toi seul : ne le partage pas.</small>' + retour());
+      '<small>La prise est notée à l’heure des tapotements, pour tous tes médicaments prévus à ce moment. BLESS t’envoie aussitôt une notification « Prise notée ». Touche-la pour voir la prise et l’annuler si c’était une erreur. Ce lien est à toi seul : ne le partage pas.</small>' + retour());
   }
 
   /* ---------- Qibla ---------- */
@@ -1511,7 +1572,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   function placerCours() {
     Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
   }
@@ -1889,27 +1950,54 @@
     if (h === 22) return 'soir';
     return null;
   }
-  /* Les prises notées avec 3 tapotements attendent chez le facteur : on les ajoute ici. */
-  var prisesEnCours = false;
-  function recupererPrises() {
+  /* Les prises notées avec 3 tapotements attendent chez le facteur : on les ajoute ici.
+     voir : l'heure (ms) de la prise touchée dans la notification, pour l'afficher avec « Annuler ». */
+  var prisesEnCours = false, priseAVoir = null;
+  function recupererPrises(voir) {
     var n = state.notif;
-    if (!FACTEUR || !n || !n.on || prisesEnCours) return;
+    if (voir) priseAVoir = Number(voir);
+    if (!FACTEUR || !n || !n.on) return;
+    if (prisesEnCours) return;
     prisesEnCours = true;
+    var joint = true;
     fetch(FACTEUR + 'prises', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id, cle: n.cle }) })
       .then(function (r) { return r.json(); }).then(function (r) {
-        var notees = [];
+        var notees = [], ajoutees = [];
         (r.prises || []).forEach(function (t) {
           var when = new Date(t), ids = actifs().map(function (m) { return m.id; });
           var res = L.record(state, when, ids);
-          if (res.added.length) { Array.prototype.push.apply(state.entries, res.added); notees.push(hhmm(when)); }
+          state.tapes = (state.tapes || []).concat({ t: t, n: res.added.length, slot: res.slot, day: res.day, doublon: res.duplicates.length > 0 }).slice(-20);
+          if (res.added.length) { Array.prototype.push.apply(state.entries, res.added); Array.prototype.push.apply(ajoutees, res.added); notees.push(hhmm(when)); }
         });
-        if (notees.length) {
-          state.lastPress = [];
-          save();
-          ui.msg = { text: 'Noté avec 3 tapotements : ' + notees.join(', ') + '.' };
-          if (ui.view === 'main') render();
+        if (r.prises && r.prises.length) {
+          if (ajoutees.length) { state.lastPress = ajoutees.map(function (e) { return e.id; }); state.lastPressAt = Date.now(); }
+          if (!save()) { ui.msg = { text: '⚠ Prise reçue mais PAS enregistrée : la mémoire de l’iPhone refuse d’écrire.' }; render(); return; }
+          if (notees.length) ui.msg = { text: 'Noté avec 3 tapotements : ' + notees.join(', ') + '.' };
         }
-      }).catch(function () {}).then(function () { prisesEnCours = false; });
+      }).catch(function () { joint = false; }).then(function () {
+        prisesEnCours = false;
+        if (priseAVoir) { var t = priseAVoir; priseAVoir = null; montrerPrise(t, joint); }
+        else if (ui.view === 'main') render();
+      });
+  }
+  /* Écran « C'est noté » pour une prise des 3 tapotements, avec Annuler. */
+  function montrerPrise(t, joint) {
+    var faites = state.entries.filter(function (e) { return e.at === t; });
+    var info = (state.tapes || []).filter(function (x) { return x.t === t; })[0];
+    if (faites.length) {
+      state.lastPress = faites.map(function (e) { return e.id; });
+      state.lastPressAt = Date.now();
+      save();
+      ui.apres = { n: faites.length, slot: faites[0].slot, at: t, hier: faites[0].day < L.dayKey(new Date(t)), tape: true };
+      ui.view = 'apres'; ui.msg = null;
+    } else {
+      ui.view = 'main';
+      if (info && info.doublon) ui.msg = { text: 'Tapotements de ' + hhmm(new Date(t)) + ' : déjà noté avant, rien n’a été ajouté.' };
+      else if (info) ui.msg = { text: 'Tapotements de ' + hhmm(new Date(t)) + ' : rien n’a été ajouté (déjà annulé, ou rien de prévu).' };
+      else if (!joint) ui.msg = { text: 'Pas de connexion : la prise de ' + hhmm(new Date(t)) + ' attend chez le facteur. Rouvre BLESS avec internet.' };
+      else ui.msg = { text: 'La prise de ' + hhmm(new Date(t)) + ' n’est plus là : elle a sans doute déjà été annulée.' };
+    }
+    render();
   }
   function lienPrise() { var n = state.notif || {}; return FACTEUR + 'prise?id=' + n.id + '&cle=' + n.cle; }
   /* Mise à jour : l'app cherche une nouvelle version toutes les 15 minutes, et propose de l'installer d'un toucher. */
@@ -1936,6 +2024,7 @@
     synchroniser(false);
     recupererPrises();
     chargerAvis();
+    chargerPF();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
@@ -2099,6 +2188,9 @@
     else placerCours();
   }, 1000);
   setInterval(Live.cours.tourner, 3000);
+  /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
+  setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
+  setInterval(function () { if (!document.hidden) chargerPF(); }, 5 * 60000 + 2000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
   window.addEventListener('storage', function (ev) {
@@ -2111,7 +2203,11 @@
   }
   var q = new URLSearchParams(location.search);
   if (q.get('adhan')) { var nomAdhan = q.get('adhan'); history.replaceState(null, '', location.pathname); setTimeout(function () { proposerAdhan(nomAdhan); }, 0); }
-  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) { if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan); });
+  if (q.get('prise')) { var tPrise = q.get('prise'); history.replaceState(null, '', location.pathname); priseAVoir = Number(tPrise) || null; }
+  if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan);
+    if (ev.data && ev.data.prise) recupererPrises(ev.data.prise === 'oui' ? null : ev.data.prise);
+  });
   lireVersion();
   Live.son().then(function (u) { monAdhan = u; }).catch(function () {});
   Live.photos.toutes().then(function (p) { mesPhotos = p; }).catch(function () { /* pas de photos ajoutées */ }).then(function () {
