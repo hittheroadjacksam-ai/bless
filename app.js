@@ -487,7 +487,7 @@
   function chargerPF(force) {
     var n = state.notif;
     if (!FACTEUR || !marchesOn() || !n || !n.id || !n.cle) return;
-    if (!force && Date.now() - pfAt < 5 * 60000) return;
+    if (!force && Date.now() - pfAt < 55000) return;
     pfAt = Date.now();
     fetch(FACTEUR + 'pf?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r || !(r.v > 0)) return;
@@ -2190,7 +2190,7 @@
   setInterval(Live.cours.tourner, 3000);
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
-  setInterval(function () { if (!document.hidden) chargerPF(); }, 5 * 60000 + 2000);
+  setInterval(function () { if (!document.hidden) chargerPF(); }, 60000 + 2000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
   window.addEventListener('storage', function (ev) {
