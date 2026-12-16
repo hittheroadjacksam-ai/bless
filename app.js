@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [] };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide() };
   }
   function load() {
     var raw = null;
@@ -29,6 +29,7 @@
       if (!s || !Array.isArray(s.meds) || !Array.isArray(s.entries)) throw new Error('format');
       var etat = Object.assign(blank(), s);
       if (s.marches === undefined) etat.marches = true;   /* une app déjà installée garde ses marchés */
+      etat.bio = L.bioNormaliser(s.bio);   /* mc-12 : analyses de la thyroïde, vides au départ */
       return etat;
     } catch (e) {
       try { localStorage.setItem(KEY + '-abime', raw); } catch (e2) { /* plein */ }
@@ -36,6 +37,8 @@
       return blank();
     }
   }
+  /* Une copie ou une sauvegarde redevient l'état de l'app (une ancienne, sans analyses, en reçoit une liste vide). */
+  function depuis(x) { var e = Object.assign(blank(), x); e.bio = L.bioNormaliser(x.bio); return e; }
   var state = load();
   var mesPhotos = [];
   /* Copies de sécurité : une par jour, gardées dans l'app (les 14 dernières). */
@@ -89,7 +92,8 @@
   var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
     edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null, editTache: null, cap: null, capOk: false,
     pile: [], maj: false, anim: false, version: null, stockage: null, restaurerCopie: null,
-    docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {} };
+    docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {},
+    bioForm: null, bioParam: 'tsh', bioA: null, bioB: null };
   var TOP = { main: 1, recap: 1, historique: 1, marches: 1, plus: 1 };
 
   /* ---------- petites aides ---------- */
@@ -136,6 +140,7 @@
     coeur: '<path d="M12 20s-7.5-4.6-9.3-9.5A5 5 0 0 1 12 6.4a5 5 0 0 1 9.3 4.1C19.5 15.4 12 20 12 20z"/>',
     page: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
     dossier: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
+    goutte: '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>',
     reglages: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
   };
   function svg(n) { return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>'; }
@@ -1229,6 +1234,7 @@
       '<div class="groupe">' +
         ligneMenu('voir', 'dose', 'pilule', 'Mes médicaments', n ? String(n) : '') +
         ligneMenu('voir', 'docs', 'dossier', 'Documents médicaux', state.docs.length ? String(state.docs.length) : '') +
+        ligneMenu('voir', 'bio', 'goutte', 'Analyses thyroïde', state.bio.analyses.length ? String(state.bio.analyses.length) : '') +
         ligneMenu('voir', 'taches', 'liste', 'Mes tâches', restant ? restant + ' à faire' : '') +
         ligneMenu('voir', 'photos', 'photo', 'Mes photos', '') +
         ligneMenu('voir', 'qibla', 'boussole', 'Direction de la Qibla', '') +
@@ -1267,7 +1273,7 @@
       : etat('Notifications', n.erreur ? 'Problème' : 'Actives · facteur à jour ' + ilYa(n.at), !n.erreur && Date.now() - n.at < 24 * 3600000);
     return page('Santé de l’app', 'Ce qui sert à ne rien perdre.',
       etat('Version', ui.version ? 'Version ' + ui.version + (ui.maj ? ' · une plus récente est prête' : ' · à jour') : '…', !ui.maj) +
-      etat('Données', plural(state.entries.length, 'prise') + ' · ' + plural(actifs().length, 'médicament'), true) +
+      etat('Données', plural(state.entries.length, 'prise') + ' · ' + plural(actifs().length, 'médicament') + (state.bio.analyses.length ? ' · ' + plural(state.bio.analyses.length, 'analyse') : ''), true) +
       etat('Stockage protégé', ui.stockage === true ? 'Oui' : ui.stockage === false ? 'Non garanti' : '…', ui.stockage === false ? false : (ui.stockage === true ? true : null)) +
       etat('Copies dans l’app', copies.length ? plural(copies.length, 'copie') + ' · dernière : ' + dateCourte(der.day) : 'pas encore', copies.length > 0) +
       etat('Copie dans Fichiers', state.sauve && state.sauve.at ? ilYa(state.sauve.at) : 'jamais', rappel === null) +
@@ -1283,7 +1289,7 @@
       (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
       '<h2>Copies gardées dans l’app</h2>' +
       (copies.length ? copies.slice().reverse().slice(0, 7).map(function (c) {
-        return '<button class="ligne" data-act="copiechoix" data-arg="' + c.day + '" aria-pressed="' + (ui.restaurerCopie === c.day) + '"><span>' + dateLongue(fromKey(c.day)) + '<small>' + plural(c.prises, 'prise') + ' · ' + plural(c.meds, 'médicament') + '</small></span><b>' + (ui.restaurerCopie === c.day ? '✓' : 'Restaurer') + '</b></button>';
+        return '<button class="ligne" data-act="copiechoix" data-arg="' + c.day + '" aria-pressed="' + (ui.restaurerCopie === c.day) + '"><span>' + dateLongue(fromKey(c.day)) + '<small>' + plural(c.prises, 'prise') + ' · ' + plural(c.meds, 'médicament') + (c.analyses ? ' · ' + plural(c.analyses, 'analyse') : '') + '</small></span><b>' + (ui.restaurerCopie === c.day ? '✓' : 'Restaurer') + '</b></button>';
       }).join('') : '<div class="boite large">La première copie se fait toute seule dès que tu notes une prise.</div>') +
       (ui.restaurerCopie ? '<div class="note">Remplacer tout ce qui est noté par la copie du ' + dateCourte(ui.restaurerCopie) + ' ?</div><button class="puce danger" data-act="remplacercopie">Oui, remplacer</button>' : '') +
       '<small>Une copie par jour, les 14 dernières. Elles protègent d’une erreur ou d’un fichier abîmé.</small>' +
@@ -1297,8 +1303,215 @@
       '<div class="pied"><button class="principalb" data-act="rechargement">Recharger BLESS</button><button class="secondaire" data-act="voir" data-arg="main">Revenir à l’accueil</button></div></div>';
   }
 
+  /* ---------- analyses de la thyroïde (Plus > Analyses thyroïde) ----------
+     Rangées avec « Mes médicaments » et « Documents médicaux » : c'est là que vit déjà tout ce qui touche à la santé.
+     Seules les valeurs saisies sont gardées et dessinées ; BLESS n'interprète rien. */
+  function nombre(v) { return Number(v).toLocaleString('fr-FR', { maximumFractionDigits: 3 }); }
+  function valeurTexte(x) { return (x.signe ? x.signe + ' ' : '') + nombre(x.v); }
+  function refTexte(x) {
+    var a = x.min !== null && x.min !== undefined, b = x.max !== null && x.max !== undefined;
+    if (a && b) return nombre(x.min) + ' – ' + nombre(x.max);
+    if (a) return '≥ ' + nombre(x.min);
+    if (b) return '≤ ' + nombre(x.max);
+    return '';
+  }
+  function versTexte(v) { return v === null || v === undefined ? '' : String(v).replace('.', ','); }
+  function cp(n) { return n === null || n === undefined ? '?' : (n * 2 === Math.round(n * 2) ? demi(n) : nombre(n)) + ' cp/j'; }
+  function bioMedId() { var m = state.bio.medId; return m === 'aucun' ? null : (m && med(m) ? m : L.bioMedDefaut(state.meds)); }
+  function bioChangements() { return L.bioDoses(state.meds, bioMedId(), state.bio.traitement); }
+  function bioMedNom() { var m = med(bioMedId()); return m ? m.name : 'Dimazole'; }
+  function dateCourteAn(k) { return fromKey(k).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }); }
+  function ecartTexte(e) { return e === null || e === undefined ? '' : (e > 0 ? '+' : e < 0 ? '−' : '') + nombre(Math.abs(e)); }
+
+  /* Le graphe d'un paramètre : les valeurs saisies (même unité), la zone de référence du labo si elle est connue,
+     et dessous la dose du traitement (pointillés = changement de dose). */
+  function grapheBio(id) {
+    var c = L.bioCourbe(state.bio.analyses, id), p = L.bioParam(id), pts = c.points;
+    if (!pts.length) return '<div class="boite large">Pas encore de ' + esc(p.nom) + ' notée.</div>';
+    var ch = bioChangements(), avecDose = ch.length > 0;
+    var W = 340, g = 40, dr = 10, haut = 14, bas = 150, H = avecDose ? 244 : 178;
+    var jour = 86400000, t0 = fromKey(pts[0].date).getTime(), t1 = fromKey(pts[pts.length - 1].date).getTime();
+    if (t1 - t0 < 20 * jour) { var m = (20 * jour - (t1 - t0)) / 2; t0 -= m; t1 += m; }
+    var auj = fromKey(today()).getTime(); if (t1 > auj && fromKey(pts[pts.length - 1].date).getTime() <= auj) { t0 -= t1 - auj; t1 = auj; }   /* pas de futur sur le graphe */
+    function X(t) { return g + (t - t0) * (W - g - dr) / (t1 - t0); }
+    var vs = pts.map(function (x) { return x.v; });
+    if (c.ref) { if (c.ref.min !== null) vs.push(c.ref.min); if (c.ref.max !== null) vs.push(c.ref.max); }
+    var mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+    if (mx === mn) { mx += Math.abs(mx) * 0.2 || 1; mn = Math.max(0, mn - (Math.abs(mn) * 0.2 || 1)); }
+    var marge = (mx - mn) * 0.1; mx += marge; mn = Math.max(0, mn - marge);
+    function Y(v) { return haut + (mx - v) * (bas - haut) / (mx - mn); }
+    var s = '';
+    if (c.ref) {
+      var ya = Y(c.ref.max !== null ? Math.min(c.ref.max, mx) : mx), yb = Y(c.ref.min !== null ? Math.max(c.ref.min, mn) : mn);
+      if (yb > ya) s += '<rect x="' + g + '" y="' + ya.toFixed(1) + '" width="' + (W - g - dr) + '" height="' + (yb - ya).toFixed(1) + '" class="zone-ref"/>';
+    }
+    [mx, (mx + mn) / 2, mn].forEach(function (v) {
+      s += '<line x1="' + g + '" x2="' + (W - dr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" class="axe" text-anchor="end">' + nombre(Math.round(v * 100) / 100) + '</text>';
+    });
+    var basTrait = avecDose ? 230 : bas;
+    ch.forEach(function (x) {
+      var t = fromKey(x.date).getTime();
+      if (t > t0 && t <= t1) s += '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + haut + '" y2="' + basTrait + '" class="chg"/>';
+    });
+    var ligne = pts.map(function (x) { return X(fromKey(x.date).getTime()).toFixed(1) + ',' + Y(x.v).toFixed(1); }).join(' ');
+    if (pts.length > 1) s += '<polyline points="' + ligne + '" class="courbe"/>';
+    pts.forEach(function (x, i) {
+      var cx = X(fromKey(x.date).getTime()), cy = Y(x.v);
+      s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4" class="point"/>';
+      if (pts.length <= 8 || i === pts.length - 1) s += '<text x="' + cx.toFixed(1) + '" y="' + (cy - 8).toFixed(1) + '" class="etiq" text-anchor="' + (cx > W - 30 ? 'end' : cx < g + 20 ? 'start' : 'middle') + '">' + esc(valeurTexte(x)) + '</text>';
+    });
+    s += '<text x="' + g + '" y="' + (bas + 14) + '" class="axe">' + dateCourteAn(L.dayKey(new Date(t0))) + '</text><text x="' + (W - dr) + '" y="' + (bas + 14) + '" class="axe" text-anchor="end">' + dateCourteAn(L.dayKey(new Date(t1))) + '</text>';
+    if (avecDose) {
+      /* bande du traitement : une marche par changement de dose */
+      var dh = 196, db = 230, k0 = L.dayKey(new Date(t0)), seg = [{ t: t0, d: L.doseLe(ch, k0) }];
+      ch.forEach(function (x) { var t = fromKey(x.date).getTime(); if (t > t0 && t <= t1) seg.push({ t: t, d: x.parJour }); });
+      var dmax = Math.max.apply(null, seg.map(function (x) { return x.d || 0; }).concat([1]));
+      function YD(d) { return db - d * (db - dh) / dmax; }
+      var derX = -99;
+      s += '<line x1="' + g + '" x2="' + (W - dr) + '" y1="' + db + '" y2="' + db + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (db + 3) + '" class="axe" text-anchor="end">0</text>' +
+        '<text x="' + (g - 4) + '" y="' + (dh + 3) + '" class="axe" text-anchor="end">' + esc(demi(dmax)) + '</text>';
+      seg.forEach(function (x, i) {
+        var fin = i + 1 < seg.length ? seg[i + 1].t : t1;
+        if (x.d === null) return;
+        s += '<polyline points="' + X(x.t).toFixed(1) + ',' + YD(x.d).toFixed(1) + ' ' + X(fin).toFixed(1) + ',' + YD(x.d).toFixed(1) + (i + 1 < seg.length && seg[i + 1].d !== null ? ' ' + X(fin).toFixed(1) + ',' + YD(seg[i + 1].d).toFixed(1) : '') + '" class="dose"/>';
+        if (X(x.t) - derX >= 44) { s += '<text x="' + (X(x.t) + 2).toFixed(1) + '" y="' + (YD(x.d) - 4).toFixed(1) + '" class="etiq dose-t">' + esc(cp(x.d).replace(' cp/j', '')) + '</text>'; derX = X(x.t); }
+      });
+      s += '<text x="' + (W - dr) + '" y="' + (bas + 28) + '" class="axe" text-anchor="end">' + esc(bioMedNom()) + ' (comprimés par jour)</text>';
+    }
+    var der = pts[pts.length - 1];
+    return '<div class="graphe vie"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(p.nom) + ' : ' + pts.length + ' valeur' + (pts.length > 1 ? 's' : '') + ' saisie' + (pts.length > 1 ? 's' : '') + ', en ' + esc(c.unite || 'unité non précisée') + '">' + s + '</svg>' +
+      '<div class="legende"><b>' + esc(valeurTexte(der)) + '</b> ' + esc(c.unite) + ' le ' + dateComplete(der.date) +
+      (c.ref ? ' · <span class="zone-txt">zone verte</span> : valeurs de référence du labo (' + esc(refTexte(c.ref)) + ', analyse du ' + dateCourte(c.ref.date) + ')' : ' · pas de valeurs de référence saisies') +
+      (avecDose ? ' · pointillés : changement de dose' : '') + '</div>' +
+      (pts.length === 1 ? '<small>Une seule valeur pour l’instant : la courbe se dessine dès la deuxième analyse.</small>' : '') +
+      (c.autres.length ? '<small>' + plural(c.autres.length, 'valeur') + ' dans une autre unité ne ' + (c.autres.length > 1 ? 'sont' : 'est') + ' pas sur le graphe (voir le tableau).</small>' : '') + '</div>';
+  }
+  var AVIS_BIO = '<small class="centre">BLESS affiche seulement ce que tu as saisi : il n’interprète pas les résultats. Pour toute question sur tes valeurs ou ta dose, parles-en à ton médecin.</small>';
+  function vBio() {
+    var b = state.bio, l = L.bioTriees(b.analyses), recent = l.slice().reverse();
+    var corps = '<button class="principalb" data-act="bionouveau">+ Nouvelle analyse</button>' + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '');
+    if (!l.length) corps += '<div class="encadre centre">Aucune analyse pour l’instant. Ajoute ton dernier bilan : tu peux ne mettre que la TSH, ou seulement la T3 et la T4, ou seulement les neutrophiles. Ce qui n’a pas été mesuré reste vide.</div>';
+    corps += '<h2>Dernières valeurs</h2><div class="groupe">' + L.BIO.map(function (p) {
+      var c = L.bioCourbe(b.analyses, p.id), d = c.points[c.points.length - 1];
+      return ligneMenu('bioparam', p.id, 'graphe', esc(p.nom), d ? '<span class="' + (L.bioHors(d) ? 'hors' : '') + '">' + esc(valeurTexte(d)) + ' ' + L.bioHors(d) + '</span> ' + esc(c.unite) + ' · ' + dateCourteAn(d.date) : '—');
+    }).join('') + '</div><small>Touche un paramètre pour voir son graphe et tout son historique.</small>';
+    if (l.length >= 2) {
+      if (!b.analyses.some(function (a) { return a.id === ui.bioB; })) ui.bioB = recent[0].id;
+      if (!b.analyses.some(function (a) { return a.id === ui.bioA; }) || ui.bioA === ui.bioB) ui.bioA = (recent[1] && recent[1].id !== ui.bioB ? recent[1] : recent[0]).id;
+      var A = b.analyses.filter(function (a) { return a.id === ui.bioA; })[0], B = b.analyses.filter(function (a) { return a.id === ui.bioB; })[0];
+      var opts = function (sel) { return recent.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + dateCourteAn(a.date) + (a.labo ? ' · ' + esc(a.labo) : '') + '</option>'; }).join(''); };
+      corps += '<h2>Comparer deux dates</h2><div class="deux"><select id="bio-a" aria-label="Première date">' + opts(ui.bioA) + '</select><select id="bio-b" aria-label="Deuxième date">' + opts(ui.bioB) + '</select></div>' +
+        '<table class="tbio"><tr><th></th><th class="n">' + dateCourteAn(A.date) + '</th><th class="n">' + dateCourteAn(B.date) + '</th><th class="n">Écart</th></tr>' +
+        L.bioComparer(A, B).map(function (r) {
+          var cell = function (x) { return x ? '<td class="n"><b class="' + (L.bioHors(x) ? 'hors' : '') + '">' + esc(valeurTexte(x)) + L.bioHors(x) + '</b><br><small>' + esc(x.u) + '</small></td>' : '<td class="n vide">—</td>'; };
+          return '<tr><th>' + esc(r.nom) + '</th>' + cell(r.a) + cell(r.b) + '<td class="n">' + (r.ecart !== null ? ecartTexte(r.ecart) : '<small>—</small>') + '</td></tr>';
+        }).join('') + '</table><small>— = pas mesuré ce jour-là. L’écart n’est calculé que dans la même unité.</small>';
+    }
+    if (l.length) {
+      corps += '<h2>Toutes les analyses</h2><div class="groupe">' + recent.map(function (a) {
+        var noms = L.BIO.filter(function (p) { return a.valeurs[p.id]; }).map(function (p) { return p.nom; }).join(', ');
+        return '<button class="ligne menu" data-act="biomodifier" data-arg="' + esc(a.id) + '"><span class="mi">' + svg('goutte') + '</span><span class="mt">' + dateComplete(a.date) + (a.labo ? ' · ' + esc(a.labo) : '') + '<small class="sous-ligne">' + esc(noms) + '</small></span><b>Modifier ›</b></button>';
+      }).join('') + '</div>';
+    }
+    /* traitement */
+    var ch = bioChangements(), mid = bioMedId();
+    corps += '<h2>Traitement</h2><div class="boite large bio-trait">' +
+      '<label class="bio-lab" for="bio-med">Médicament de BLESS suivi sur les graphes</label><select id="bio-med">' +
+        state.meds.map(function (m) { return '<option value="' + esc(m.id) + '"' + (m.id === mid ? ' selected' : '') + '>' + esc(m.name) + (m.removed ? ' (retiré)' : '') + '</option>'; }).join('') +
+        '<option value="aucun"' + (!mid ? ' selected' : '') + '>Aucun</option></select>' +
+      (!mid ? '<small>Ajoute Dimazole dans « Mes médicaments » pour que chaque changement de dose s’inscrive ici tout seul, ou note les doses ci-dessous.</small>' : '<small>Chaque changement de dose fait dans « Mes médicaments » s’inscrit ici tout seul, à sa date.</small>') +
+      (ch.length ? '<div class="bio-doses">' + ch.slice().reverse().map(function (x) {
+        return '<div class="ligne etat"><span>' + dateComplete(x.date) + '<small>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi à la main') + (x.note ? ' · ' + esc(x.note) : '') + '</small></span><b>' + esc(cp(x.parJour)) +
+          (x.source === 'manuel' ? ' <button class="lien bio-x" data-act="biodosesup" data-arg="' + esc(x.id) + '">' + (ui.sure === 'd' + x.id ? 'Oui, retirer' : 'Retirer') + '</button>' : '') + '</b></div>';
+      }).join('') + '</div>' : '') +
+      (ui.doseMsg ? '<div class="note">' + esc(ui.doseMsg) + '</div>' : '') +
+      '<h3>Ajouter une dose passée</h3><small>Pour les changements d’avant BLESS : date, et nombre de comprimés par jour (0 = arrêt).</small>' +
+      '<form class="bio-dose" data-act="biodose"><input id="bio-dd" type="date" max="' + today() + '" aria-label="Date du changement"><input id="bio-dn" inputmode="decimal" placeholder="cp/jour" aria-label="Comprimés par jour" autocomplete="off">' +
+        '<input id="bio-dnote" placeholder="Note (ex : Dimazole 20 mg)" maxlength="60" autocomplete="off" aria-label="Note"><button class="bleu" type="submit">Ajouter</button></form></div>';
+    corps += '<button class="secondaire" data-act="voir" data-arg="bioimprimer">' + svg('page') + ' PDF pour l’endocrinologue</button>';
+    if (state.docs.some(function (d) { return L.normNom(d.nature) === 'analyse'; })) corps += '<button class="lien" data-act="docfiltre" data-arg="nature|analyse">Voir mes comptes rendus (Documents médicaux) ›</button>';
+    corps += AVIS_BIO;
+    return page('Analyses thyroïde', l.length ? plural(l.length, 'analyse') + ' · gardées sur cet iPhone.' : 'TSH, T3, T4, TRAb, NFS · gardées sur cet iPhone.', corps + retour());
+  }
+  function vBioParam() {
+    var p = L.bioParam(ui.bioParam) || L.BIO[0], c = L.bioCourbe(state.bio.analyses, p.id), ch = bioChangements();
+    var tous = c.points.concat(c.autres).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+    var table = tous.length ? '<h2>Historique complet</h2><table class="tbio"><tr><th>Date</th><th class="n">Résultat</th><th class="n">Réf. labo</th><th class="n">Écart</th>' + (ch.length ? '<th class="n">Dose</th>' : '') + '</tr>' +
+      tous.map(function (x) {
+        var h = L.bioHors(x), dose = ch.length ? L.doseLe(ch, x.date) : null;
+        return '<tr><th>' + dateCourteAn(x.date) + '</th><td class="n"><b class="' + (h ? 'hors' : '') + '">' + esc(valeurTexte(x)) + h + '</b><br><small>' + esc(x.u || '—') + '</small></td><td class="n"><small>' + (esc(refTexte(x)) || '—') + '</small></td><td class="n">' + (x.ecart !== null && x.ecart !== undefined ? ecartTexte(x.ecart) : '<small>—</small>') + '</td>' +
+          (ch.length ? '<td class="n"><small>' + (dose === null ? '—' : esc(cp(dose))) + '</small></td>' : '') + '</tr>';
+      }).join('') + '</table><small>↑ ↓ : au-dessus ou en dessous des valeurs de référence saisies pour cette analyse. Écart : par rapport à la valeur d’avant, dans la même unité.</small>' : '';
+    return page(esc(p.long), c.unite ? 'En ' + esc(c.unite) + ' · seules les valeurs saisies sont dessinées.' : 'Aucune valeur saisie.', grapheBio(p.id) + table + AVIS_BIO + retour());
+  }
+  /* Le formulaire : chaque paramètre est facultatif ; ce qui reste vide n'est pas enregistré. */
+  function formBioVide() {
+    var champs = {};
+    L.BIO.forEach(function (p) { champs[p.id] = { val: '', signe: '', u: state.bio.unites[p.id] || '', min: '', max: '' }; });
+    return { id: null, date: today(), labo: '', note: '', champs: champs };
+  }
+  function capterBio() {
+    var f = ui.bioForm; if (!f) return;
+    ['date', 'labo', 'note'].forEach(function (k) { var e = document.getElementById('bio-' + k); if (e) f[k] = e.value; });
+    L.BIO.forEach(function (p) {
+      ['val', 'signe', 'u', 'min', 'max'].forEach(function (k) { var e = document.getElementById('bio-' + p.id + '-' + k); if (e) f.champs[p.id][k] = e.value; });
+    });
+  }
+  function vBioForm() {
+    var f = ui.bioForm;
+    if (!f) return vBio();
+    var labos = [];
+    state.bio.analyses.forEach(function (a) { if (a.labo && labos.indexOf(a.labo) < 0) labos.push(a.labo); });
+    var blocs = L.BIO.map(function (p, i) {
+      var c = f.champs[p.id];
+      return (p.id === 'gb' ? '<h2>NFS</h2>' : i === 0 ? '<h2>Résultats <small>(remplis seulement ce qui est sur le compte rendu)</small></h2>' : '') +
+        '<div class="boite large bio-champ"><label class="bio-lab" for="bio-' + p.id + '-val">' + esc(p.long) + '</label>' +
+        '<div class="bio-ligne"><select id="bio-' + p.id + '-signe" aria-label="' + esc(p.nom) + ' : signe"><option value="">=</option><option value="<"' + (c.signe === '<' ? ' selected' : '') + '>&lt;</option><option value=">"' + (c.signe === '>' ? ' selected' : '') + '>&gt;</option></select>' +
+          '<input id="bio-' + p.id + '-val" inputmode="decimal" placeholder="Résultat" autocomplete="off" value="' + esc(c.val) + '">' +
+          '<input id="bio-' + p.id + '-u" list="bio-u-' + p.id + '" placeholder="Unité" maxlength="20" autocomplete="off" aria-label="' + esc(p.nom) + ' : unité" value="' + esc(c.u) + '">' +
+          '<datalist id="bio-u-' + p.id + '">' + p.unites.map(function (u) { return '<option value="' + esc(u) + '">'; }).join('') + '</datalist></div>' +
+        '<div class="bio-ref"><span>Réf. labo</span><input id="bio-' + p.id + '-min" inputmode="decimal" placeholder="min" autocomplete="off" aria-label="' + esc(p.nom) + ' : référence minimum" value="' + esc(c.min) + '"><span>à</span>' +
+          '<input id="bio-' + p.id + '-max" inputmode="decimal" placeholder="max" autocomplete="off" aria-label="' + esc(p.nom) + ' : référence maximum" value="' + esc(c.max) + '"></div></div>';
+    }).join('');
+    return page(f.id ? 'Modifier l’analyse' : 'Nouvelle analyse', 'Une case vide n’est jamais comptée comme zéro.',
+      '<h2>Date de la prise de sang</h2><input id="bio-date" type="date" max="' + today() + '" value="' + esc(f.date) + '" aria-label="Date de l’analyse">' +
+      '<input id="bio-labo" list="bio-labos" placeholder="Laboratoire (facultatif)" maxlength="60" autocomplete="off" aria-label="Laboratoire" value="' + esc(f.labo) + '">' +
+      '<datalist id="bio-labos">' + labos.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>' +
+      blocs +
+      (state.bio.analyses.length ? '<button class="lien" data-act="bioreprendre">Reprendre les unités et valeurs de référence de la dernière analyse (cases vides seulement)</button>' : '') +
+      '<small>« &lt; » ou « &gt; » : pour un résultat écrit comme « &lt; 0,01 ». Unités et valeurs de référence : recopie celles du compte rendu, elles changent d’un laboratoire à l’autre.</small>' +
+      '<input id="bio-note" placeholder="Note (facultatif)" maxlength="120" autocomplete="off" aria-label="Note" value="' + esc(f.note) + '">' +
+      (ui.msg ? '<div class="note alerte">' + esc(ui.msg.text) + '</div>' : '') +
+      '<button class="principalb" data-act="bioenregistrer">Enregistrer</button>' +
+      (f.id ? (ui.sure === 'bio' ? '<button class="puce danger" data-act="biosupprimer">Oui, supprimer cette analyse pour toujours</button>' : '<button class="puce danger" data-act="biosupprimer">Supprimer cette analyse</button>') : '') +
+      '<div class="pied"><button class="secondaire" data-act="retour">Annuler</button></div>');
+  }
+  /* Le document pour l'endocrinologue : à imprimer ou enregistrer en PDF (comme le récap pour le médecin). */
+  function vBioImprimer() {
+    var b = state.bio, l = L.bioTriees(b.analyses), ch = bioChangements(), maintenant = new Date();
+    var cols = L.BIO.filter(function (p) { return l.some(function (a) { return a.valeurs[p.id]; }); });
+    var tableau = l.length ? '<table class="imp bio-imp-t"><tr><th>Date</th>' + cols.map(function (p) { return '<th>' + esc(p.nom) + '</th>'; }).join('') + (ch.length ? '<th>' + esc(bioMedNom()) + '</th>' : '') + '</tr>' +
+      l.map(function (a) {
+        return '<tr><th>' + dateMoyenne(a.date) + (a.labo ? '<br><small>' + esc(a.labo) + '</small>' : '') + '</th>' + cols.map(function (p) {
+          var x = a.valeurs[p.id];
+          if (!x) return '<td class="vide"></td>';
+          var r = refTexte(x);
+          return '<td><b>' + esc(valeurTexte(x)) + '</b>' + L.bioHors(x) + '<br><small>' + esc(x.u) + (r ? '<br>réf. ' + esc(r) : '') + '</small></td>';
+        }).join('') + (ch.length ? '<td><small>' + (L.doseLe(ch, a.date) === null ? '' : esc(cp(L.doseLe(ch, a.date)))) + '</small></td>' : '') + '</tr>';
+      }).join('') + '</table>' : '<div class="boite large">Aucune analyse enregistrée.</div>';
+    var graphes = cols.map(function (p) { return '<section class="bio-imp-g"><h2>' + esc(p.long) + '</h2>' + grapheBio(p.id) + '</section>'; }).join('');
+    var trait = ch.length ? '<section><h2>Traitement : ' + esc(bioMedNom()) + '</h2><table class="imp"><tr><th>À partir du</th><th>Dose par jour</th><th>Source</th></tr>' +
+      ch.map(function (x) { return '<tr><td>' + dateMoyenne(x.date) + '</td><td>' + esc(cp(x.parJour).replace('cp/j', 'comprimé(s)')) + '</td><td>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi par le patient') + (x.note ? ' · ' + esc(x.note) : '') + '</td></tr>'; }).join('') + '</table></section>' : '';
+    return '<div class="ecran page medecin bio-imp"><h1>Suivi biologique thyroïdien</h1>' +
+      '<p class="sous">' + (b.nom ? 'Patient : <b>' + esc(b.nom) + '</b> · ' : '') + plural(l.length, 'analyse') + (l.length ? ' du ' + dateMoyenne(l[0].date) + ' au ' + dateMoyenne(l[l.length - 1].date) : '') + ' · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
+      '<div class="ecran-seul"><input id="bio-nom" placeholder="Nom du patient (facultatif, pour le document)" maxlength="60" autocomplete="name" value="' + esc(b.nom) + '"></div>' +
+      '<section><h2>Résultats par date</h2>' + tableau + '</section>' + graphes + trait +
+      '<p class="sous">Valeurs recopiées par le patient depuis ses comptes rendus de laboratoire : elles ne remplacent pas les originaux. Case vide = non mesuré. ↑ ↓ = en dehors des valeurs de référence saisies pour cette analyse. Aucune interprétation n’est faite par l’application.</p>' +
+      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="retour">Retour</button></div></div>';
+  }
+
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   function placerCours() {
     Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
   }
@@ -1354,7 +1567,7 @@
     if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; }
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
-    ui.view = v; ui.panel = null; ui.msg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
+    ui.view = v; ui.panel = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -1373,7 +1586,7 @@
     restaurerauto: function () {
       var c = L.aRestaurer(lireCopies(), state);
       if (!c) return;
-      state = Object.assign(blank(), JSON.parse(JSON.stringify(c.data)));
+      state = depuis(JSON.parse(JSON.stringify(c.data)));
       save(); ui.msg = { text: 'Copie du ' + dateCourte(c.day) + ' restaurée.' }; render();
     },
     pluscopie: function () { state.sauve = Object.assign({}, state.sauve, { plus: Date.now() + 2 * 86400000 }); save(); render(); },
@@ -1381,7 +1594,7 @@
     remplacercopie: function () {
       var c = lireCopies().filter(function (x) { return x.day === ui.restaurerCopie; })[0];
       if (!c) return;
-      state = Object.assign(blank(), JSON.parse(JSON.stringify(c.data)));
+      state = depuis(JSON.parse(JSON.stringify(c.data)));
       ui.restaurerCopie = null; save(); ui.msg = { text: 'Copie du ' + dateCourte(c.day) + ' restaurée.' }; render();
     },
     essainotif: function () {
@@ -1463,7 +1676,7 @@
     sauvegarder: sauvegarder,
     remplacer: function () {
       if (!ui.restaurer) return;
-      state = Object.assign(blank(), ui.restaurer);
+      state = depuis(ui.restaurer);
       ui.restaurer = null; save(); ui.msg = { text: 'Sauvegarde restaurée.' }; render();
     },
     cocher: function (id) { ui.off[id] = !ui.off[id]; ui.msg = null; render(); },
@@ -1599,6 +1812,60 @@
     },
     docpartager: function (id) { partagerDocs(state.docs.filter(function (x) { return x.id === id; })); },
     docpartagertout: function () { ui.msg = { text: 'Je prépare les fichiers…' }; render(); partagerDocs(L.docsTries(state.docs)).then(function () { if (ui.msg && /prépare/.test(ui.msg.text)) { ui.msg = null; render(); } }); },
+    bionouveau: function () { ui.bioForm = formBioVide(); ouvrir('bioform'); },
+    biomodifier: function (id) {
+      var a = state.bio.analyses.filter(function (x) { return x.id === id; })[0]; if (!a) return;
+      var f = formBioVide(); f.id = a.id; f.date = a.date; f.labo = a.labo || ''; f.note = a.note || '';
+      L.BIO.forEach(function (p) {
+        var x = a.valeurs[p.id];
+        f.champs[p.id] = x ? { val: versTexte(x.v), signe: x.signe || '', u: x.u || '', min: versTexte(x.min), max: versTexte(x.max) } : { val: '', signe: '', u: state.bio.unites[p.id] || '', min: '', max: '' };
+      });
+      ui.bioForm = f; ouvrir('bioform');
+    },
+    bioreprendre: function () {
+      capterBio();
+      var l = L.bioTriees(state.bio.analyses), f = ui.bioForm;
+      L.BIO.forEach(function (p) {
+        var s = L.bioSerie(l.filter(function (a) { return a.id !== f.id; }), p.id), d = s[s.length - 1], c = f.champs[p.id];
+        if (!d) return;
+        if (!c.u) c.u = d.u;
+        if (!c.min && d.min !== null) c.min = versTexte(d.min);
+        if (!c.max && d.max !== null) c.max = versTexte(d.max);
+      });
+      ui.msg = { text: 'Repris de la dernière analyse : vérifie-les sur ton compte rendu.' }; render();
+    },
+    bioenregistrer: function () {
+      capterBio();
+      var r = L.bioPreparer(ui.bioForm, today());
+      if (r.erreur) { ui.msg = { text: r.erreur }; render(); window.scrollTo(0, document.body.scrollHeight); return; }
+      var a = r.analyse;
+      state.bio.analyses = L.bioEnregistrer(state.bio.analyses, a, 'an' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), Date.now());
+      Object.keys(a.valeurs).forEach(function (k) { if (a.valeurs[k].u) state.bio.unites[k] = a.valeurs[k].u; });
+      var ok = save(), noms = L.BIO.filter(function (p) { return a.valeurs[p.id]; }).map(function (p) { return p.nom; }).join(', ');
+      ui.bioForm = null; ui.bioA = null; ui.bioB = null;   /* la comparaison repart des deux plus récentes */
+      ACT.retour();
+      ui.msg = { text: ok ? 'Analyse du ' + dateComplete(a.date) + ' enregistrée : ' + noms + '.' : 'PAS enregistré : la mémoire de l’iPhone refuse d’écrire.' };
+      render();
+    },
+    biosupprimer: function () {
+      if (ui.sure !== 'bio') { capterBio(); ui.sure = 'bio'; return render(); }
+      var id = ui.bioForm && ui.bioForm.id;
+      state.bio.analyses = state.bio.analyses.filter(function (x) { return x.id !== id; });
+      ui.bioForm = null; save(); ACT.retour(); ui.msg = { text: 'Analyse supprimée.' }; render();
+    },
+    bioparam: function (id) { ui.bioParam = id; ouvrir('bioparam'); },
+    biodose: function () {
+      var d = document.getElementById('bio-dd').value, n = L.lireNombre(document.getElementById('bio-dn').value), note = document.getElementById('bio-dnote').value.trim().slice(0, 60);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today()) ui.doseMsg = 'Choisis la date du changement de dose (passée).';
+      else if (n === null || n === false || n > 20) ui.doseMsg = 'Écris le nombre de comprimés par jour (0 pour un arrêt).';
+      else { state.bio.traitement.push({ id: 't' + Date.now().toString(36), date: d, parJour: n, note: note }); save(); ui.doseMsg = 'Dose du ' + dateComplete(d) + ' ajoutée.'; }
+      render();
+    },
+    biodosesup: function (id) {
+      if (ui.sure !== 'd' + id) { ui.sure = 'd' + id; return render(); }
+      state.bio.traitement = state.bio.traitement.filter(function (x) { return x.id !== id; });
+      ui.sure = null; save(); render();
+    },
     photos2h: function () {
       var ph = state.photo;
       ph.aleatoire = !ph.aleatoire;
@@ -1709,6 +1976,10 @@
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if (ev.target.id === 'bio-a') { ui.bioA = ev.target.value; render(); }
+    if (ev.target.id === 'bio-b') { ui.bioB = ev.target.value; render(); }
+    if (ev.target.id === 'bio-med') { state.bio.medId = ev.target.value; save(); render(); }
+    if (ev.target.id === 'bio-nom') { state.bio.nom = ev.target.value.trim().slice(0, 60); save(); render(); }
     if (ev.target.id === 'mon-adhan' && ev.target.files[0]) {
       Live.son(ev.target.files[0]).then(function (url) { monAdhan = url; state.adhan.voix = 'moi'; save(); sonPret = false; render(); })
         .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé.' }; render(); });

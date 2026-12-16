@@ -442,3 +442,55 @@ small.centre { text-align: center; }
 .principal-docs h2 { margin-top: 6px; }
 .trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .trois .bascule { min-height: 44px; font-size: 15px; }
+
+/* mc-12 · Analyses thyroïde (Plus) : mêmes boîtes, couleurs et graphe que le reste */
+.sous-ligne { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--second); overflow-wrap: anywhere; }
+.tbio { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--boite); border: 1px solid var(--bord); border-radius: 14px; overflow: hidden; }
+.tbio th, .tbio td { padding: 7px 6px; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: middle; }
+.tbio tr:last-child th, .tbio tr:last-child td { border-bottom: 0; }
+.tbio tr:first-child th { font-size: 12.5px; color: var(--second); font-weight: 600; }
+.tbio .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbio small, .tbio .vide { color: var(--second); font-weight: 400; }
+.hors { color: var(--rouge); }
+.bio-champ { display: flex; flex-direction: column; gap: 8px; }
+.bio-lab { font-weight: 700; font-size: 15px; }
+.bio-ligne { display: grid; grid-template-columns: 56px minmax(0, 1.2fr) minmax(0, 1fr); gap: 6px; }
+.bio-ligne select { padding: 0 6px; }
+.bio-ligne input, .bio-ref input { min-width: 0; width: 100%; }
+.bio-ref { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; font-size: 13px; color: var(--second); }
+.bio-trait { display: flex; flex-direction: column; gap: 8px; }
+.bio-trait h3 { margin: 6px 0 0; font-size: 15px; }
+.bio-trait .ligne.etat small { display: block; font-size: 12px; font-weight: 400; color: var(--second); }
+.bio-doses { display: flex; flex-direction: column; gap: 4px; }
+.bio-dose { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; }
+.bio-dose input { min-width: 0; width: 100%; }
+.bio-dose #bio-dnote { grid-column: 1 / -1; }
+.bio-dose button { grid-column: 1 / -1; }
+.bio-x { min-height: 0; padding: 0 0 0 6px; font-size: 13px; }
+.graphe .zone-ref { fill: hsl(140 55% 45% / .16); }
+.graphe .chg { stroke: var(--second); stroke-width: 1; stroke-dasharray: 3 3; }
+.graphe .dose { fill: none; stroke: var(--vert); stroke-width: 2.5; stroke-linejoin: round; }
+.graphe .etiq { font-size: 10px; font-weight: 700; fill: var(--texte); }
+.graphe .dose-t { fill: var(--vert); }
+.graphe small { display: block; text-align: center; margin-top: 4px; font-size: 12.5px; color: var(--second); }
+.zone-txt { color: var(--vert); font-weight: 700; }
+.bio-imp-t th small, .bio-imp-t td small { font-size: 10px; color: #444; }
+.bio-imp-t td.vide { background: transparent; }
+@media print {
+  body:has(.bio-imp) #racine { max-width: none; }
+  .bio-imp .graphe { box-shadow: none !important; }
+  .bio-imp, .bio-imp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bio-imp table.imp { font-size: 11px; }
+  .bio-imp .graphe { background: #fff !important; border: 1px solid #ccc; }
+  .bio-imp .graphe .axe, .bio-imp .graphe .etiq, .bio-imp .legende, .bio-imp .graphe small { fill: #000 !important; color: #000 !important; }
+  .bio-imp .graphe .courbe { stroke: #1D5FD1 !important; }
+  .bio-imp .graphe .point { fill: #1D5FD1 !important; }
+  .bio-imp .graphe .grille-l { stroke: #ddd !important; }
+  .bio-imp .graphe .zone-ref { fill: #DDF3E5 !important; }
+  .bio-imp .graphe .dose, .bio-imp .graphe .dose-t { stroke: #0E6B3A !important; }
+  .bio-imp .graphe .dose-t { fill: #0E6B3A !important; stroke: none !important; }
+  .bio-imp .graphe .chg { stroke: #666 !important; }
+  .bio-imp .zone-txt { color: #0E6B3A !important; }
+  .bio-imp-g { break-inside: avoid-page; }
+  .bio-imp .graphe svg { max-width: 15cm; margin: 0 auto; }
+}
