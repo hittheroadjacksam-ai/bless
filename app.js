@@ -538,7 +538,7 @@
         '<div class="titre-d"><b class="' + cls + '">' + pc(x.pct) + '</b><small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + '</small><small>' + dh(x.val) + '</small></div></button>';
     }).join('') + '</div>';
   }
-  /* News d'un titre : le facteur cherche dans Google News (français, arabe, anglais) et Bing News, et garde le résultat 30 minutes. */
+  /* News d'un titre : le facteur cherche dans Google News et Bing News (français, arabe, anglais), Hespress et la presse marocaine, sur 12 mois, et garde le résultat 30 minutes. */
   var NEWS = {}, newsAt = {};
   function chargerNews(nom, force) {
     var n = state.notif;
@@ -568,12 +568,13 @@
     var l = r.liste.filter(function (x) { return f === 'tout' || x.langue === f; });
     var n = function (k) { return r.liste.filter(function (x) { return k === 'tout' || x.langue === k; }).length; };
     var bouton = function (k, t) { return '<button class="choix' + (f === k ? ' actif' : '') + '" data-act="newslangue" data-arg="' + k + '">' + t + ' ' + n(k) + '</button>'; };
-    return page(esc(nom), 'News des 3 derniers mois · cherchées à ' + hhmm(r.at) + '.',
+    var mois = r.mois || 3, periode = 'des ' + mois + ' derniers mois';
+    return page(esc(nom), 'News ' + periode + ' · ' + r.liste.length + ' trouvées · cherchées à ' + hhmm(r.at) + '.',
       '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
       '<div class="boite large news">' + (l.length ? l.map(function (x) {
         var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
         return '<a class="nouv" href="' + esc(x.lien) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + ' (' + ilya(x.d) + ')' : ' · date inconnue') + '</small></a>';
-      }).join('') : '<small>Aucune news trouvée ces 3 derniers mois' + (f !== 'tout' ? ' dans cette langue' : '') + '.</small>') + '</div>' +
+      }).join('') : '<small>Aucune news trouvée ' + periode.replace(/^des /, 'ces ') + (f !== 'tout' ? ' dans cette langue' : '') + '.</small>') + '</div>' +
       '<small>Sources consultées à ' + hhmm(r.at) + ' : ' + esc(Object.keys(r.sources || {}).map(function (k) { var v = r.sources[k]; return k + (typeof v === 'number' ? '' : ' (indisponible)'); }).join(', ')) + '. ' +
       'Médias24, L’Économiste, Le Matin, Boursenews, MAP Business, CasaStocks, Borsalia, AlphaBourse et FNH bloquent les robots ou n’ont pas de flux : leurs articles arrivent par Google News. ' +
       '« Officiel » = communiqué ou source AMMC / Bourse. « À confirmer » = le titre parle de sources ou de rumeur. Le reste est de la presse : à vérifier avant d’agir. Pas d’actualité ici ne veut pas dire qu’il n’y en a pas. Ce ne sont pas des conseils.</small>' + retour());
@@ -582,7 +583,7 @@
     chargerPF(Date.now() - pfAt > 30000);
     var p = pfLire(), tous = pfTous();
     if (!p) return page('Portefeuille', 'Pas encore reçu. Il faut internet et les notifications activées.', retour());
-    var choixPF = tous.length > 1 ? '<div class="langues">' + tous.map(function (q) { return '<button class="choix' + (q.p === p.p ? ' actif' : '') + '" data-act="pfchoix" data-arg="' + q.p + '">' + esc(q.nom) + '</button>'; }).join('') + '</div>' : '';
+    var choixPF = tous.length > 1 ? '<div class="langues">' + tous.map(function (q) { return '<button class="choix' + (q.p === p.p ? ' actif' : '') + '" data-act="pfchoix" data-arg="' + q.p + '">' + esc(q.nom) + '</button>'; }).join('') + '<small class="astuce">ou glisser le doigt ← →</small></div>' : '';
     var gold = p.vl && p.vl['ATTIJARI GOLD'];
     var ligne = function (a, b, cls) { return '<div class="rang" style="justify-content:space-between"><span>' + a + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + b + '</b></div>'; };
     return page(tous.length > 1 ? esc(p.nom) : 'Portefeuille', 'Mis à jour à ' + hhmm(p.recu || Date.now()) + (p.at ? ' · cours de ' + hhmm(p.at) : '') + '.',
@@ -761,9 +762,12 @@
     var n = state.notif;
     return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
   }
-  function onglets() {
+  function ongletsListe() {
     var T = [['main', 'Aujourd’hui', 'pilule'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['plus', 'Plus', 'points']];
-    if (!marchesOn()) T = T.filter(function (t) { return t[0] !== 'marches'; });
+    return marchesOn() ? T : T.filter(function (t) { return t[0] !== 'marches'; });
+  }
+  function onglets() {
+    var T = ongletsListe();
     return '<nav class="onglets" style="grid-template-columns:repeat(' + T.length + ',minmax(0,1fr))" aria-label="Navigation">' + T.map(function (t) {
       return '<button class="onglet' + (ui.view === t[0] ? ' on' : '') + '" data-act="voir" data-arg="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' +
         '<span class="ico">' + svg(t[2]) + (t[0] === 'plus' && alerteSante() ? '<span class="point-rouge" aria-label="À regarder"></span>' : '') + '</span><span>' + t[1] + '</span></button>';
@@ -2149,7 +2153,7 @@
         .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé.' }; render(); });
     }
   });
-  /* ---------- glisser : vers la droite = retour, vers la gauche (écran principal) = historique ---------- */
+  /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ Historique ↔ Marchés ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
   var tx = null;
   document.addEventListener('touchstart', function (ev) {
     var t = ev.touches[0], c = ev.target;
@@ -2160,8 +2164,14 @@
     var t = ev.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y;
     tx = null;
     if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    var tabs = ongletsListe().map(function (t) { return t[0]; }), it = tabs.indexOf(ui.view);
+    if (it >= 0) { var j = it + (dx < 0 ? 1 : -1); if (j >= 0 && j < tabs.length) { ouvrir(tabs[j]); window.scrollTo(0, 0); } return; }
+    if (ui.view === 'pf') {
+      var l = pfTous(), ip = l.map(function (q) { return q.p; }).indexOf((pfLire() || {}).p), k = ip + (dx < 0 ? 1 : -1);
+      if (l.length > 1 && k >= 0 && k < l.length) { ui.pfP = l[k].p; render(); return; }
+      if (dx < 0) return;
+    }
     if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else if (TOP[ui.view] || ui.view === 'apres') ouvrir('main'); else ACT.retour(); }
-    else if (dx < 0 && ui.view === 'main') ouvrir('historique');
   }, { passive: true });
 
   /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ----------

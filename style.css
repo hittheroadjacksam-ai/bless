@@ -525,3 +525,4 @@ small.centre { text-align: center; }
 .pf-multi .pf-g i { font-style: normal; font-size: 9px; opacity: .7; }
 .pf-multi .pf-g b { font-weight: 600; white-space: nowrap; }
 .pf-multi .pf-g span { white-space: nowrap; text-align: right; }
+.langues .astuce { align-self: center; opacity: .6; font-size: 12px; }
