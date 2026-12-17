@@ -517,11 +517,52 @@
     }).sort(function (a, b) { return b.val - a.val; });
     return '<div class="boite large titres">' + l.map(function (x) {
       var t = x.t, cls = x.pct >= 0 ? 'haut' : 'bas';
-      return '<div class="titre"><div class="titre-g"><b>' + esc(t.n) + '</b>' +
+      return '<button class="titre" data-act="news" data-arg="' + esc(t.n) + '" aria-label="News de ' + esc(t.n) + '"><div class="titre-g"><b>' + esc(t.n) + ' <span class="fl">›</span></b>' +
         '<small>' + nb(t.c) + ' DH' + (t.fonds ? ' (VL)' : (t.v ? ' · ' + pc(t.v) + ' jour' : '')) + '</small>' +
-        '<small>acheté ' + nb(t.prmp) + ' DH × ' + t.q.toLocaleString('fr-FR') + '</small></div>' +
-        '<div class="titre-d"><b class="' + cls + '">' + pc(x.pct) + '</b><small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + '</small><small>' + dh(x.val) + '</small></div></div>';
+        '<small>acheté ' + nb(t.prmp) + ' DH × ' + t.q.toLocaleString('fr-FR') + '</small>' +
+        (t.pe || t.pb ? '<small>P/E ' + (t.pe ? t.pe.toLocaleString('fr-FR') : '—') + ' · P/B ' + (t.pb ? t.pb.toLocaleString('fr-FR') : '—') + '</small>' : '') + '</div>' +
+        '<div class="titre-d"><b class="' + cls + '">' + pc(x.pct) + '</b><small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + '</small><small>' + dh(x.val) + '</small></div></button>';
     }).join('') + '</div>';
+  }
+  /* News d'un titre : le facteur cherche dans Google News (français, arabe, anglais) et Bing News, et garde le résultat 30 minutes. */
+  var NEWS = {}, newsAt = {};
+  function chargerNews(nom, force) {
+    var n = state.notif;
+    if (!FACTEUR || !n || !n.id || !n.cle || !nom) return;
+    if (!force && Date.now() - (newsAt[nom] || 0) < 10 * 60000) return;
+    newsAt[nom] = Date.now();
+    fetch(FACTEUR + 'news?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle) + '&t=' + encodeURIComponent(nom)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.liste) return;
+      r.recu = Date.now(); NEWS[nom] = r;
+      try { localStorage.setItem('bless-news', JSON.stringify(NEWS)); } catch (e) { /* plein */ }
+      if (ui.view === 'news' && ui.newsNom === nom) render();
+    }).catch(function () {});
+  }
+  function ilya(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    if (m < 60) return 'il y a ' + Math.max(m, 1) + ' min';
+    if (m < 1440) return 'il y a ' + Math.round(m / 60) + ' h';
+    var j = Math.round(m / 1440);
+    return j === 1 ? 'hier' : j < 31 ? 'il y a ' + j + ' jours' : new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  }
+  function vNews() {
+    var nom = ui.newsNom || '';
+    if (!Object.keys(NEWS).length) { try { NEWS = JSON.parse(localStorage.getItem('bless-news') || '{}') || {}; } catch (e) { NEWS = {}; } }
+    chargerNews(nom);
+    var r = NEWS[nom], f = ui.newsLangue || 'tout';
+    if (!r) return page(esc(nom), 'Recherche des news…', '<div class="boite large"><small>Il faut internet. La recherche prend quelques secondes.</small></div>' + retour());
+    var l = r.liste.filter(function (x) { return f === 'tout' || x.langue === f; });
+    var n = function (k) { return r.liste.filter(function (x) { return k === 'tout' || x.langue === k; }).length; };
+    var bouton = function (k, t) { return '<button class="choix' + (f === k ? ' actif' : '') + '" data-act="newslangue" data-arg="' + k + '">' + t + ' ' + n(k) + '</button>'; };
+    return page(esc(nom), 'News des 3 derniers mois · cherchées à ' + hhmm(r.at) + '.',
+      '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
+      '<div class="boite large news">' + (l.length ? l.map(function (x) {
+        var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
+        return '<a class="nouv" href="' + esc(x.lien) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + ' (' + ilya(x.d) + ')' : ' · date inconnue') + '</small></a>';
+      }).join('') : '<small>Aucune news trouvée ces 3 derniers mois' + (f !== 'tout' ? ' dans cette langue' : '') + '.</small>') + '</div>' +
+      '<small>Sources consultées à ' + hhmm(r.at) + ' : ' + esc(Object.keys(r.sources || {}).map(function (k) { var v = r.sources[k]; return k + (typeof v === 'number' ? '' : ' (indisponible)'); }).join(', ')) + '. ' +
+      'Médias24, L’Économiste, Le Matin, Boursenews, MAP Business, CasaStocks, Borsalia, AlphaBourse et FNH bloquent les robots ou n’ont pas de flux : leurs articles arrivent par Google News. ' +
+      '« Officiel » = communiqué ou source AMMC / Bourse. « À confirmer » = le titre parle de sources ou de rumeur. Le reste est de la presse : à vérifier avant d’agir. Pas d’actualité ici ne veut pas dire qu’il n’y en a pas. Ce ne sont pas des conseils.</small>' + retour());
   }
   function vPF() {
     chargerPF(Date.now() - pfAt > 30000);
@@ -1588,7 +1629,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   function placerCours() {
     Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
   }
@@ -1650,6 +1691,8 @@
   }
   var ACT = {
     voir: function (v) { ouvrir(v); },
+    news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
+    newslangue: function (v) { ui.newsLangue = v; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     majapp: function () { location.reload(); },
     majcheck: function () {
@@ -2207,6 +2250,7 @@
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden) chargerPF(); }, 60000 + 2000);
+  setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
   window.addEventListener('storage', function (ev) {
