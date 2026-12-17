@@ -520,3 +520,8 @@ small.centre { text-align: center; }
 .nouv .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 6px; margin-right: 6px; opacity: 1; }
 .nouv .tag.off { background: var(--vert); color: var(--voilec); }
 .nouv .tag.dou { background: #C98A00; color: #fff; }
+/* mc-20 : plusieurs portefeuilles dans la case d'accueil (en % seulement) */
+.pf-multi .pf-g { display: grid; grid-template-columns: auto auto auto; column-gap: 3px; row-gap: 1px; font-size: 10.5px; font-variant-numeric: tabular-nums; margin-top: 2px; align-items: baseline; }
+.pf-multi .pf-g i { font-style: normal; font-size: 9px; opacity: .7; }
+.pf-multi .pf-g b { font-weight: 600; white-space: nowrap; }
+.pf-multi .pf-g span { white-space: nowrap; text-align: right; }

@@ -483,14 +483,24 @@
   }
   /* ---------- portefeuille (PF) : demandé au facteur avec le lien personnel ; rien de privé dans le code ---------- */
   var PKEY = 'bless-pf', pfAt = 0;
-  function pfLire() { try { return JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { return null; } }
+  /* Plusieurs portefeuilles : le facteur renvoie { pfs: [ {p, nom, ...}, ... ] } avec ?p=tous. Ancien format (un seul) accepté. */
+  function pfTous() {
+    var x; try { x = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) { x = null; }
+    if (!x) return [];
+    var l = x.pfs ? x.pfs : [Object.assign({ p: 1, nom: 'PF' }, x)];
+    return l.filter(function (q) { return q && q.v > 0; }).map(function (q) { q.recu = x.recu; return q; });
+  }
+  function pfLire() {
+    var l = pfTous();
+    return l.filter(function (q) { return q.p === (ui.pfP || 1); })[0] || l[0] || null;
+  }
   function chargerPF(force) {
     var n = state.notif;
     if (!FACTEUR || !marchesOn() || !n || !n.id || !n.cle) return;
     if (!force && Date.now() - pfAt < 55000) return;
     pfAt = Date.now();
-    fetch(FACTEUR + 'pf?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
-      if (!r || !(r.v > 0)) return;
+    fetch(FACTEUR + 'pf?p=tous&id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !((r.pfs && r.pfs.some(function (q) { return q && q.v > 0; })) || r.v > 0)) return;
       r.recu = Date.now();
       try { localStorage.setItem(PKEY, JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'main' || ui.view === 'pf') redessiner2();
@@ -501,11 +511,15 @@
   function fleche(x) { return x > 0 ? '▲ ' : x < 0 ? '▼ ' : '= '; }
   function pc(x) { return fleche(x) + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %'; }
   function casePF() {
-    var p = pfLire();
+    var l = pfTous(), p = l[0];
     if (!marchesOn() || !p) return '';
-    return '<button class="boite fao pf" data-act="voir" data-arg="pf" aria-label="Portefeuille"><small>Portefeuille</small>' +
+    if (l.length === 1) return '<button class="boite fao pf" data-act="voir" data-arg="pf" aria-label="Portefeuille"><small>Portefeuille</small>' +
       '<small class="pf-l">jour <span class="' + (p.pct >= 0 ? 'haut' : 'bas') + '">' + pc(p.pct) + '</span></small>' +
       '<small class="pf-l">achat <span class="' + (p.pctTotal >= 0 ? 'haut' : 'bas') + '">' + pc(p.pctTotal) + '</span></small></button>';
+    var court = function (x, d) { return '<span class="' + (x >= 0 ? 'haut' : 'bas') + '">' + (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '</span>'; };
+    return '<button class="boite fao pf pf-multi" data-act="voir" data-arg="pf" aria-label="Portefeuilles"><small>Portefeuilles en %</small><span class="pf-g"><i></i><i>jour</i><i>achat</i>' + l.map(function (q) {
+      return '<b>' + esc(q.nom) + '</b>' + court(q.pct, 1) + court(q.pctTotal, 1);
+    }).join('') + '</span></button>';
   }
   /* Une ligne par titre : cours maintenant, prix d'achat, variation depuis l'achat (en % et en DH). */
   function titresPF(p) {
@@ -566,12 +580,13 @@
   }
   function vPF() {
     chargerPF(Date.now() - pfAt > 30000);
-    var p = pfLire();
+    var p = pfLire(), tous = pfTous();
     if (!p) return page('Portefeuille', 'Pas encore reçu. Il faut internet et les notifications activées.', retour());
+    var choixPF = tous.length > 1 ? '<div class="langues">' + tous.map(function (q) { return '<button class="choix' + (q.p === p.p ? ' actif' : '') + '" data-act="pfchoix" data-arg="' + q.p + '">' + esc(q.nom) + '</button>'; }).join('') + '</div>' : '';
     var gold = p.vl && p.vl['ATTIJARI GOLD'];
     var ligne = function (a, b, cls) { return '<div class="rang" style="justify-content:space-between"><span>' + a + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + b + '</b></div>'; };
-    return page('Portefeuille', 'Mis à jour à ' + hhmm(p.recu || Date.now()) + (p.at ? ' · cours de ' + hhmm(p.at) : '') + '.',
-      '<div class="boite large">' +
+    return page(tous.length > 1 ? esc(p.nom) : 'Portefeuille', 'Mis à jour à ' + hhmm(p.recu || Date.now()) + (p.at ? ' · cours de ' + hhmm(p.at) : '') + '.',
+      choixPF + '<div class="boite large">' +
         ligne('Valeur aujourd’hui', dh(p.v)) +
         ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
         ligne('Prix d’achat (PRMP)', dh(p.achat)) +
@@ -579,7 +594,7 @@
       '</div>' + titresPF(p) +
       '<small>Cours des actions : Bourse de Casablanca (TradingView en secours), relus chaque minute pendant la séance. ' +
       (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
-      'Quantités et prix d’achat (PRMP, frais compris) : relevé Wafa Bourse du ' + dateCourte(p.releve) + ', puis tes achats et ventes envoyés à Claude.' +
+      'Quantités et prix d’achat (PRMP, frais compris) : relevé ' + (p.p > 1 ? '' : 'Wafa Bourse ') + 'du ' + dateCourte(p.releve) + ', puis tes achats et ventes envoyés à Claude.' +
       (p.manque && p.manque.length ? ' Cours introuvable aujourd’hui pour : ' + esc(p.manque.join(', ')) + ' (cours du relevé utilisé).' : '') + '</small>' + retour());
   }
 
@@ -1693,6 +1708,7 @@
     voir: function (v) { ouvrir(v); },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
+    pfchoix: function (v) { ui.pfP = +v || 1; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     majapp: function () { location.reload(); },
     majcheck: function () {
