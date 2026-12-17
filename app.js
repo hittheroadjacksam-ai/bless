@@ -507,6 +507,22 @@
       '<small class="pf-l">jour <span class="' + (p.pct >= 0 ? 'haut' : 'bas') + '">' + pc(p.pct) + '</span></small>' +
       '<small class="pf-l">achat <span class="' + (p.pctTotal >= 0 ? 'haut' : 'bas') + '">' + pc(p.pctTotal) + '</span></small></button>';
   }
+  /* Une ligne par titre : cours maintenant, prix d'achat, variation depuis l'achat (en % et en DH). */
+  function titresPF(p) {
+    if (!p.titres || !p.titres.length) return '';
+    var nb = function (x) { return x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var l = p.titres.map(function (t) {
+      var val = t.q * t.c, ach = t.q * t.prmp, lat = val - ach, pct = ach ? lat / ach * 100 : 0;
+      return { t: t, val: val, lat: lat, pct: pct };
+    }).sort(function (a, b) { return b.val - a.val; });
+    return '<div class="boite large titres">' + l.map(function (x) {
+      var t = x.t, cls = x.pct >= 0 ? 'haut' : 'bas';
+      return '<div class="titre"><div class="titre-g"><b>' + esc(t.n) + '</b>' +
+        '<small>' + nb(t.c) + ' DH' + (t.fonds ? ' (VL)' : (t.v ? ' · ' + pc(t.v) + ' jour' : '')) + '</small>' +
+        '<small>acheté ' + nb(t.prmp) + ' DH × ' + t.q.toLocaleString('fr-FR') + '</small></div>' +
+        '<div class="titre-d"><b class="' + cls + '">' + pc(x.pct) + '</b><small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + '</small><small>' + dh(x.val) + '</small></div></div>';
+    }).join('') + '</div>';
+  }
   function vPF() {
     chargerPF(Date.now() - pfAt > 30000);
     var p = pfLire();
@@ -519,10 +535,10 @@
         ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
         ligne('Prix d’achat (PRMP)', dh(p.achat)) +
         ligne('Depuis l’achat', (p.latent < 0 ? '−' : '+') + dh(p.latent) + ' · ' + pc(p.pctTotal), p.pctTotal >= 0 ? 'haut' : 'bas') +
-      '</div>' +
-      '<small>Cours des actions : page d’accueil de la Bourse de Casablanca, relus toutes les 5 minutes pendant la séance. ' +
+      '</div>' + titresPF(p) +
+      '<small>Cours des actions : Bourse de Casablanca (TradingView en secours), relus chaque minute pendant la séance. ' +
       (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
-      'Quantités et prix d’achat : relevé Wafa Bourse du ' + dateCourte(p.releve) + '. Après un achat ou une vente, il faut un nouveau relevé.' +
+      'Quantités et prix d’achat (PRMP, frais compris) : relevé Wafa Bourse du ' + dateCourte(p.releve) + ', puis tes achats et ventes envoyés à Claude.' +
       (p.manque && p.manque.length ? ' Cours introuvable aujourd’hui pour : ' + esc(p.manque.join(', ')) + ' (cours du relevé utilisé).' : '') + '</small>' + retour());
   }
 

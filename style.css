@@ -496,3 +496,13 @@ small.centre { text-align: center; }
 }
 .pf { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; }
 .pf b, .pf .pf-l { white-space: nowrap; } .pf .pf-l { font-size: 12px; }
+
+/* mc-18 : détail par titre du portefeuille */
+.titres { padding-top: 4px; padding-bottom: 4px; }
+.titre { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(127,127,127,.18); }
+.titre:last-child { border-bottom: 0; }
+.titre-g, .titre-d { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.titre-d { align-items: flex-end; text-align: right; white-space: nowrap; }
+.titre-g b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titre small { font-size: 12px; opacity: .8; }
+.titre .haut { color: var(--vert); opacity: 1; } .titre .bas { color: var(--rouge); opacity: 1; } .titre-d b { font-size: 15px; }
