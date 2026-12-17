@@ -526,3 +526,93 @@ small.centre { text-align: center; }
 .pf-multi .pf-g b { font-weight: 600; white-space: nowrap; }
 .pf-multi .pf-g span { white-space: nowrap; text-align: right; }
 .langues .astuce { align-self: center; opacity: .6; font-size: 12px; }
+
+/* ===== mc-23 : haut de l'accueil (carte date en verre poli, férié dans la carte, cours en touches 3D) ===== */
+.principal header { display: grid; grid-template-columns: minmax(0, 1fr) 158px; gap: 10px; align-items: start; }
+.principal header .col { min-width: 0; }
+.principal header .col.droite { align-items: stretch; gap: 7px; }
+.principal header .col.droite .rang { justify-content: flex-end; }
+.principal header .col.droite .meteo { flex: 1; min-width: 0; }
+.principal .col.droite .fao, .principal .col.droite .pf { width: auto; }
+.ligne-date { display: block; width: 100%; }
+.ligne-date .titre.voilee {
+  position: relative; display: block; width: 100%; max-width: 100%; padding: 10px 12px; border-radius: 18px; overflow: hidden;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 55%, rgba(255, 255, 255, .14));
+  border: 1px solid rgba(255, 255, 255, .55);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 -8px 16px rgba(0, 0, 0, .12);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
+}
+.ligne-date .titre.voilee::before { content: ''; position: absolute; left: -20%; top: -60%; width: 140%; height: 95%; background: radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, .38), transparent 70%); pointer-events: none; }
+.ligne-date .titre.voilee > * { position: relative; }
+.ligne-date h1.date { font-size: 23px; font-weight: 800; line-height: 1.12; }
+.ligne-date .hijri { margin-top: 3px; font-size: 13px; white-space: normal; }
+@media (prefers-color-scheme: light) {
+  .ligne-date .titre.voilee { background: linear-gradient(160deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .7) 55%, rgba(255, 255, 255, .8)); box-shadow: 0 10px 22px rgba(0, 0, 0, .22), inset 0 1px 0 #fff, inset 0 -8px 16px rgba(0, 0, 0, .06); }
+}
+@media (prefers-color-scheme: dark) {
+  .ligne-date .titre.voilee { background: linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(20, 32, 6, .45) 55%, rgba(20, 32, 6, .55)); color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+  .ligne-date .hijri { color: rgba(255, 255, 255, .86); }
+}
+/* le férié : un petit calendrier dans la carte, il suit la date et ne touche plus rien */
+.ligne-date .ferie { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; width: auto; max-width: 100%; margin-top: 7px; padding: 3px 8px 3px 3px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, .2); overflow: visible; font-size: 12px; font-weight: 600; color: inherit; -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-color-scheme: light) { .ligne-date .ferie { background: rgba(0, 0, 0, .07); } }
+.ferie .cal { flex: none; display: flex; flex-direction: column; align-items: center; width: 28px; border-radius: 7px; overflow: hidden; background: #fff; color: #2b3a12; line-height: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.ferie .cal i { align-self: stretch; padding: 2px 0; background: #c0392b; color: #fff; font-style: normal; font-size: 7px; font-weight: 800; text-transform: uppercase; }
+.ferie .cal b { margin: 0; padding: 1px 0 2px; font-size: 13px; }
+.ferie .fx { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ferie .plus { flex: none; padding: 0 5px; border-radius: 999px; background: #c0392b; color: #fff; font-size: 10px; }
+/* cours : une touche bombée par cours, % en gros */
+.cours3d { display: flex; flex-direction: column; gap: 5px; }
+.cours3d .touche { display: grid; grid-template-columns: 30px auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px 7px; border-radius: 12px; color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(25, 40, 6, .72) 50%); border: 1px solid rgba(255, 255, 255, .4);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 8px 12px rgba(0, 0, 0, .3);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); }
+.cours3d .logo { width: 30px; height: 30px; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .45)); }
+.cours3d .n { font-size: 11px; font-weight: 700; line-height: 1.1; }
+.cours3d .n small { font-size: 10px; font-weight: 400; color: rgba(255, 255, 255, .85); white-space: nowrap; }
+.cours3d .p { text-align: right; white-space: nowrap; font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cours3d .p.haut { color: #7dff8a; } .cours3d .p.bas { color: #ff7b6b; font-size: 17px; }
+#cours { display: none; }
+
+.principal header .col:not(.droite) .rang { flex-wrap: nowrap; gap: 6px; }
+.principal header .col:not(.droite) .pilule { padding: 0 12px; }
+/* petits iPhone (mini, SE) : tout se resserre */
+@media (max-width: 385px) {
+  .principal header { grid-template-columns: minmax(0, 1fr) 140px; gap: 8px; }
+  .ligne-date h1.date { font-size: 20px; }
+  .ligne-date .titre.voilee { padding: 8px 10px; }
+  .cours3d .touche { grid-template-columns: 24px auto minmax(0, 1fr); gap: 4px; padding: 4px 6px; }
+  .cours3d .logo { width: 24px; height: 24px; }
+  .cours3d .p, .cours3d .p.bas { font-size: 15px; }
+  .principal header .col:not(.droite) .rang { gap: 4px; }
+  .principal header .col:not(.droite) .pilule { padding: 0 9px; font-size: 14px; }
+}
+@media (max-width: 340px) {
+  .principal header { grid-template-columns: minmax(0, 1fr) 128px; }
+  .ligne-date h1.date { font-size: 17px; }
+  header h1.date span { white-space: normal; }
+  .principal header .col:not(.droite) .rang { flex-wrap: wrap; }
+  .cours3d .n small { display: none; }
+  .ferie .fx { display: none; }
+}
+
+/* mc-24 : onglet Pluie et orages (carte Windy) */
+.onglets.six .onglet { font-size: 10px; }
+.onglets.six .onglet .ico { width: 44px; }
+.pluie-choix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pluie-choix .choix { padding: 9px 2px; font-size: 13px; line-height: 1.15; }
+.pluie-aide { display: block; margin: 8px 2px; }
+.pluie-carte { position: relative; width: 100%; height: min(62vh, 520px); min-height: 320px; border-radius: 18px; overflow: hidden; background: #e9eef6; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.pluie-carte iframe { display: block; width: 100%; height: 100%; border: 0; }
+.pluie-lien { display: block; text-align: center; text-decoration: none; margin: 10px 0; }
+@media (max-width: 350px) { .onglets.six .onglet { font-size: 9px; letter-spacing: -.25px; } .onglets.six .onglet .ico { width: 40px; } }
+
+.pluie7 { border-radius: 18px; overflow: hidden; background: var(--boite, rgba(255,255,255,.85)); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.pluie7 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.pluie7 th, .pluie7 td { padding: 6px 2px; text-align: center; font-size: 13px; border-bottom: 1px solid var(--trait); }
+.pluie7 thead th { font-size: 13px; font-weight: 800; }
+.pluie7 tbody th { width: 21%; text-align: left; padding-left: 10px; font-weight: 700; white-space: nowrap; }
+.pluie7 tr:last-child th, .pluie7 tr:last-child td { border-bottom: 0; }
+.p7 b { display: block; font-size: 14px; } .p7 small { display: block; font-size: 11px; opacity: .8; }
+.p7i { font-size: 17px; line-height: 1.1; }
+.p7.n1 { background: rgba(70,140,255,.14); } .p7.n2 { background: rgba(70,140,255,.30); } .p7.n3 { background: rgba(70,140,255,.48); }

@@ -94,7 +94,7 @@
     pile: [], maj: false, anim: false, version: null, stockage: null, restaurerCopie: null,
     docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {},
     bioForm: null, bioParam: 'tsh', bioA: null, bioB: null };
-  var TOP = { main: 1, recap: 1, historique: 1, marches: 1, plus: 1 };
+  var TOP = { main: 1, recap: 1, historique: 1, marches: 1, pluie: 1, plus: 1 };
 
   /* ---------- petites aides ---------- */
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -135,6 +135,7 @@
     barres: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     histo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     marches: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    pluie: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5"/><path d="M8 18l-1 2.5M16 18l-1 2.5M12.5 13l-2 3.5h3l-2 3.5"/>',
     points: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     boussole: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
     coeur: '<path d="M12 20s-7.5-4.6-9.3-9.5A5 5 0 0 1 12 6.4a5 5 0 0 1 9.3 4.1C19.5 15.4 12 20 12 20z"/>',
@@ -279,7 +280,7 @@
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
   var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'],
-    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou']];
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -341,7 +342,7 @@
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches') };
+    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), pluie: choisi('pluie') };
     var creneaux = etatCreneaux(new Date()), tz = fuseau();
     var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; }), creneaux, tz]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
@@ -602,8 +603,36 @@
   /* Interrupteur « Marchés » (Plus) : bourse, cours, FAO, cloche des marchés publics, graphe et notifications. */
   function marchesOn() { return state.marches !== false; }
   function coursVisibles() { return marchesOn() ? ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }) : []; }
+  /* Cours MASI, or, Brent : lus chez le facteur (/cours) chaque minute app ouverte, dessinés par l'app en touches avec un logo en relief. */
+  var LOGOS = {
+    masi: '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lg-r" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".45" stop-color="#d0281b"/><stop offset="1" stop-color="#6e0d06"/></radialGradient></defs><circle cx="20" cy="20" r="16" fill="url(#lg-r)"/><path d="M20 10.5 22.6 18.3H30.8L24.2 23.1 26.7 31 20 26.1 13.3 31 15.8 23.1 9.2 18.3H17.4Z" fill="none" stroke="#1f9b3b" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="14" cy="12" rx="6" ry="3.2" fill="#fff" opacity=".45" transform="rotate(-30 14 12)"/></svg>',
+    or: '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg-oh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset="1" stop-color="#f2c94c"/></linearGradient><linearGradient id="lg-of" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b533"/><stop offset="1" stop-color="#9c6a08"/></linearGradient></defs><path d="M4 33 9 25H19L22 33Z" fill="url(#lg-of)"/><path d="M9 25H19L18 23H10Z" fill="url(#lg-oh)"/><path d="M18 33 23 25H33L36 33Z" fill="url(#lg-of)"/><path d="M23 25H33L32 23H24Z" fill="url(#lg-oh)"/><path d="M11 24 16 15H26L29 24Z" fill="url(#lg-of)"/><path d="M16 15H26L25 12.5H17Z" fill="url(#lg-oh)"/><path d="M14 18 16.5 15.5M7 31 9.5 27" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".7"/></svg>',
+    brent: '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lg-n" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#6b6b6b"/><stop offset=".35" stop-color="#1c1c1c"/><stop offset="1" stop-color="#000"/></radialGradient></defs><path d="M20 4C20 4 8 18 8 25a12 12 0 0 0 24 0C32 18 20 4 20 4Z" fill="url(#lg-n)"/><ellipse cx="15" cy="23" rx="2.6" ry="5" fill="#fff" opacity=".55" transform="rotate(20 15 23)"/><circle cx="25" cy="30" r="1.4" fill="#fff" opacity=".3"/></svg>'
+  };
+  var NOMC = { masi: 'MASI', or: 'Or', brent: 'Brent' };
+  function valeurCours(id, v) {
+    var n = v.toLocaleString('fr-FR', { maximumFractionDigits: id === 'brent' ? 2 : 0 });
+    return id === 'masi' ? n : n + ' $';
+  }
   function caseCours() {
-    return coursVisibles().length ? '<div class="boite slot-cours"><small>Cours TradingView</small><small>internet nécessaire</small></div>' : '';
+    var ids = coursVisibles();
+    if (!ids.length) return '';
+    var c = lireCache('bless-cours') || {};
+    return '<div class="cours3d" aria-label="Cours du jour">' + ids.map(function (id) {
+      var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null;
+      return '<div class="touche">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
+        '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') + '</span></div>';
+    }).join('') + '</div>';
+  }
+  var coursAt = 0;
+  function chargerCours() {
+    if (!FACTEUR || !coursVisibles().length || Date.now() - coursAt < 55000) return;
+    coursAt = Date.now();
+    fetch(FACTEUR + 'cours').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r) return;
+      try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'main') redessiner();
+    }).catch(function () { coursAt = 0; });
   }
   function boutonMeteo() {
     var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -651,8 +680,8 @@
     var d = fromKey(l[0].day);
     return '<button class="ferie" data-act="panneau" data-arg="ferie" aria-expanded="' + (ui.panel === 'ferie') + '" aria-label="' +
       (l.length > 1 ? l.length + ' jours fériés à venir' : 'Jour férié') + ' : ' + esc(l[0].nom) + ', ' + dansJours(l[0].dans) + '">' +
-      '<span class="bande">' + (l.length > 1 ? l.length + ' fériés' : 'Férié') + '</span><b>' + d.getDate() + '</b>' +
-      '<span class="mois">' + d.toLocaleDateString('fr-FR', { month: 'short' }) + '</span><small>' + dansJours(l[0].dans) + '</small></button>';
+      '<span class="cal"><i>' + d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</i><b>' + d.getDate() + '</b></span>' +
+      '<span class="fx">Férié ' + dansJours(l[0].dans) + '</span>' + (l.length > 1 ? '<span class="plus">+' + (l.length - 1) + '</span>' : '') + '</button>';
   }
   function entete(p) {
     var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
@@ -661,7 +690,7 @@
     return '<header>' +
       '<div class="col">' +
         '<div class="ligne-date"><div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' +
-          fromKey(L.dayKey(ui.chosen || new Date())).getFullYear() + ' · ' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div></div>' + pastilleFerie() + '</div>' +
+          fromKey(L.dayKey(ui.chosen || new Date())).getFullYear() + ' · ' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div>' + pastilleFerie() + '</div></div>' +
         '<div class="rang">' +
           '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
           '<button class="rond" data-act="voir" data-arg="taches" aria-label="Mes tâches : ' + restant + ' à faire">' + svg('liste') + (restant ? '<span class="pastille bleue">' + restant + '</span>' : '') + '</button>' +
@@ -763,12 +792,12 @@
     return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
   }
   function ongletsListe() {
-    var T = [['main', 'Aujourd’hui', 'pilule'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['plus', 'Plus', 'points']];
+    var T = [['main', 'Aujourd’hui', 'pilule'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
     return marchesOn() ? T : T.filter(function (t) { return t[0] !== 'marches'; });
   }
   function onglets() {
     var T = ongletsListe();
-    return '<nav class="onglets" style="grid-template-columns:repeat(' + T.length + ',minmax(0,1fr))" aria-label="Navigation">' + T.map(function (t) {
+    return '<nav class="onglets' + (T.length > 5 ? ' six' : '') + '" style="grid-template-columns:repeat(' + T.length + ',minmax(0,1fr))" aria-label="Navigation">' + T.map(function (t) {
       return '<button class="onglet' + (ui.view === t[0] ? ' on' : '') + '" data-act="voir" data-arg="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' +
         '<span class="ico">' + svg(t[2]) + (t[0] === 'plus' && alerteSante() ? '<span class="point-rouge" aria-label="À regarder"></span>' : '') + '</span><span>' + t[1] + '</span></button>';
     }).join('') + '</nav>';
@@ -1354,6 +1383,104 @@
   }
 
   /* ---------- Marchés, Plus, Réglages, Santé ---------- */
+  /* ---------- Pluie et orages : la carte Windy (widget gratuit embed.windy.com), centrée sur le Maroc ---------- */
+  var WINDY_COUCHES = [
+    ['rain', 'Pluie et orages', 'Pluie prévue (mm par heure), les orages sont marqués d’un éclair.'],
+    ['thunder', 'Foudre', 'Risque d’orages et densité d’éclairs prévus.'],
+    ['radar', 'Radar', 'La pluie qui tombe en ce moment, vue par les radars (là où il y en a).'],
+    ['rainAccu', 'Cumul', 'Quantité de pluie totale prévue sur les prochains jours.']];
+  var WINDY_LAT = 32.517, WINDY_LON = -6.888, WINDY_ZOOM = 6;
+  var carteWindy = null;
+  function coucheWindy() {
+    var c = ui.pluieCouche || 'rain';
+    return WINDY_COUCHES.filter(function (x) { return x[0] === c; })[0] || WINDY_COUCHES[0];
+  }
+  function srcWindy(c) {
+    return 'https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh' +
+      '&zoom=' + WINDY_ZOOM + '&overlay=' + c + '&product=ecmwf&level=surface&lat=' + WINDY_LAT + '&lon=' + WINDY_LON + '&message=true';
+  }
+  /* Prévision jour par jour (Open-Meteo, gratuit) : mêmes points que l'alerte du facteur. */
+  var PLUIE_ZONES = [
+    { id: 'fes', nom: 'Fès', pts: [[34.062, -4.979], [34.033, -5.000], [33.990, -5.030], [34.040, -4.930], [34.010, -5.060]] },
+    { id: 'hajeb', nom: 'El Hajeb', pts: [[33.686, -5.371], [33.934, -5.212], [33.637, -5.585], [33.900, -5.370], [33.780, -5.250], [33.560, -5.300]] },
+    { id: 'sefrou', nom: 'Sefrou', pts: [[33.831, -4.828], [33.939, -4.828], [33.723, -4.828], [33.831, -4.698], [33.831, -4.958], [33.907, -4.736], [33.907, -4.920], [33.755, -4.736], [33.755, -4.920]] }];
+  var CLE_PLUIE7 = 'bless-pluie7', pluie7EnCours = false;
+  function lirePluie7() { try { return JSON.parse(localStorage.getItem(CLE_PLUIE7)); } catch (e) { return null; } }
+  function chargerPluie7() {
+    var g = lirePluie7();
+    if (pluie7EnCours || (g && Date.now() - g.at < 30 * 60000)) return;
+    pluie7EnCours = true;
+    var pts = []; PLUIE_ZONES.forEach(function (z) { pts = pts.concat(z.pts); });
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=' + pts.map(function (p) { return p[0]; }).join(',') + '&longitude=' + pts.map(function (p) { return p[1]; }).join(',') +
+      '&daily=precipitation_sum,precipitation_probability_max,weather_code&forecast_days=7&timezone=Africa%2FCasablanca').then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status); return r.json();
+    }).then(function (j) {
+      var liste = Array.isArray(j) ? j : [j], k = 0;
+      var zones = PLUIE_ZONES.map(function (z) {
+        var jours = {};
+        z.pts.forEach(function () {
+          var d = liste[k++].daily;
+          d.time.forEach(function (t, i) {
+            var x = jours[t] || (jours[t] = { date: t, mm: 0, proba: 0, orage: false });
+            x.mm = Math.max(x.mm, d.precipitation_sum[i] || 0); x.proba = Math.max(x.proba, d.precipitation_probability_max[i] || 0);
+            if (d.weather_code[i] >= 95) x.orage = true;
+          });
+        });
+        return { id: z.id, nom: z.nom, jours: Object.keys(jours).sort().map(function (t) { return jours[t]; }) };
+      });
+      try { localStorage.setItem(CLE_PLUIE7, JSON.stringify({ at: Date.now(), zones: zones })); } catch (e) {}
+      ui.pluie7Erreur = false;
+    }).catch(function () { ui.pluie7Erreur = true; }).then(function () { pluie7EnCours = false; var place = ui.view === 'pluie' && document.getElementById('pluie7-place'); if (place) place.innerHTML = grillePluie7(); });
+  }
+  function grillePluie7() {
+    var g = lirePluie7();
+    if (!g || !g.zones || !g.zones.length) return '<div class="boite large"><small>' + (ui.pluie7Erreur ? 'Prévision indisponible pour le moment.' : 'Je cherche la prévision…') + '</small></div>';
+    var auj = today(), J = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+    var dates = g.zones[0].jours.map(function (j) { return j.date; }).filter(function (d) { return d >= auj; });
+    var cell = function (j) {
+      if (!j) return '<td>–</td>';
+      var pl = j.orage || (j.mm >= 1 && j.proba >= 40), niv = !pl ? 0 : j.mm >= 10 ? 3 : j.mm >= 4 ? 2 : 1;
+      return '<td class="p7 n' + niv + '"><span class="p7i">' + (j.orage ? '⛈️' : pl ? '🌧️' : j.mm >= 0.2 ? '🌦️' : '☀️') + '</span>' +
+        '<b>' + Math.round(j.proba) + ' %</b><small>' + (j.mm >= 0.1 ? String(Math.round(j.mm * 10) / 10).replace('.', ',') + ' mm' : '0 mm') + '</small></td>';
+    };
+    return '<div class="pluie7"><table><thead><tr><th></th>' + g.zones.map(function (z) { return '<th>' + esc(z.nom) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      dates.map(function (d, i) {
+        var nom = i === 0 && d === auj ? 'Auj.' : (i === 1 ? 'Dem.' : J[new Date(d + 'T12:00:00Z').getUTCDay()] + ' ' + Number(d.slice(8)));
+        return '<tr><th>' + nom + '</th>' + g.zones.map(function (z) { return cell(z.jours.filter(function (j) { return j.date === d; })[0]); }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<small class="pluie-aide">% = chance de pluie, mm = quantité sur la journée (le point le plus arrosé de la zone ; Sefrou = 15 km autour). Mis à jour ' + hhmm(new Date(g.at)) + ' · Open-Meteo.</small>';
+  }
+  function vPluie() {
+    var c = coucheWindy();
+    var horsLigne = navigator.onLine === false;
+    chargerPluie7();
+    return page('Pluie et orages', 'Fès, El Hajeb, Sefrou : les 7 jours, puis la carte Windy.',
+      '<h2>Les 7 prochains jours</h2><div id="pluie7-place">' + grillePluie7() + '</div>' +
+      '<h2>Carte Windy</h2><div class="pluie-choix">' + WINDY_COUCHES.map(function (x) {
+        return '<button class="choix' + (x[0] === c[0] ? ' on' : '') + '" data-act="pluiecouche" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === c[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<small class="pluie-aide">' + c[2] + '</small>' +
+      (horsLigne ? '<div class="note alerte">Pas de connexion : la carte Windy s’affichera dès le retour d’internet.</div>'
+        : '<div class="pluie-carte" id="windy-place"></div>') +
+      '<small class="pluie-aide">Glisse la carte avec un doigt, pince pour zoomer. Le curseur du bas change l’heure de la prévision.</small>' +
+      '<a class="secondaire pluie-lien" href="https://www.windy.com/?' + c[0] + ',' + WINDY_LAT + ',' + WINDY_LON + ',' + WINDY_ZOOM + '" target="_blank" rel="noopener">Ouvrir dans Windy</a>' +
+      '<small>Données et carte : Windy.com. Elles ne passent pas par BLESS et rien n’est gardé sur l’iPhone.</small>');
+  }
+  /* La carte ne se recharge pas à chaque redessin de l'écran : on garde le même cadre tant que la couche ne change pas. */
+  function placerWindy() {
+    var place = ui.view === 'pluie' && document.getElementById('windy-place');
+    if (!place) return;
+    var src = srcWindy(coucheWindy()[0]);
+    if (!carteWindy || carteWindy.getAttribute('src') !== src) {
+      carteWindy = document.createElement('iframe');
+      carteWindy.setAttribute('src', src);
+      carteWindy.setAttribute('title', 'Carte Windy : pluie et orages au Maroc');
+      carteWindy.setAttribute('loading', 'lazy');
+      carteWindy.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+      carteWindy.setAttribute('allowfullscreen', '');
+    }
+    place.appendChild(carteWindy);
+  }
   function vMarches() {
     var f = ficheFao();
     return page('Marchés', 'Bourse, indices et marchés publics.',
@@ -1648,9 +1775,10 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
-    Live.cours.placer(app.querySelector('.slot-cours'), coursVisibles());
+    Live.cours.placer(null, []);
   }
   /* Si un écran plante, on montre « Oups » au lieu d'un écran vide : les données ne sont pas touchées. */
   function render() {
@@ -1660,6 +1788,7 @@
     app.innerHTML = html;
     if (ui.anim) { ui.anim = false; if (app.firstElementChild) app.firstElementChild.classList.add('entre'); }
     if (ui.view === 'heure') calerRoues();
+    placerWindy();
     placerCours();
   }
   /* Quelle version est installée, et le stockage est-il protégé ? */
@@ -1712,6 +1841,7 @@
     voir: function (v) { ouvrir(v); },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
+    pluiecouche: function (v) { ui.pluieCouche = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     majapp: function () { location.reload(); },
@@ -2104,6 +2234,7 @@
     recupererPrises();
     chargerAvis();
     chargerPF();
+    chargerCours();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
@@ -2276,6 +2407,7 @@
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden) chargerPF(); }, 60000 + 2000);
+  setInterval(function () { if (!document.hidden && ui.view === 'main') chargerCours(); }, 60000 + 4000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
