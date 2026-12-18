@@ -131,6 +131,7 @@
     soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
     poubelle: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     graphe: '<path d="M4 20V4M4 20h16M7 15l4-4 3 3 5-6"/>',
+    maison: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
     pilule: '<path d="M10.5 20.5a5 5 0 0 1-7-7l9-9a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
     barres: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     histo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -504,7 +505,7 @@
       if (!r || !((r.pfs && r.pfs.some(function (q) { return q && q.v > 0; })) || r.v > 0)) return;
       r.recu = Date.now();
       try { localStorage.setItem(PKEY, JSON.stringify(r)); } catch (e) { /* plein */ }
-      if (ui.view === 'main' || ui.view === 'pf') redessiner2();
+      if (ui.view === 'main' || ui.view === 'pf' || ui.view === 'marches') redessiner2();
     }).catch(function () {});
   }
   function redessiner2() { if (ui.view === 'pf') render(); else redessiner(); }
@@ -516,11 +517,16 @@
     if (!marchesOn() || !p) return '';
     if (l.length === 1) return '<button class="boite fao pf" data-act="voir" data-arg="pf" aria-label="Portefeuille"><small>Portefeuille</small>' +
       '<small class="pf-l">jour <span class="' + (p.pct >= 0 ? 'haut' : 'bas') + '">' + pc(p.pct) + '</span></small>' +
-      '<small class="pf-l">achat <span class="' + (p.pctTotal >= 0 ? 'haut' : 'bas') + '">' + pc(p.pctTotal) + '</span></small></button>';
+      '<small class="pf-l">achat <span class="' + (p.pctTotal >= 0 ? 'haut' : 'bas') + '">' + pc(p.pctTotal) + '</span></small>' + agePF(p) + '</button>';
     var court = function (x, d) { return '<span class="' + (x >= 0 ? 'haut' : 'bas') + '">' + (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + '</span>'; };
     return '<button class="boite fao pf pf-multi" data-act="voir" data-arg="pf" aria-label="Portefeuilles"><small>Portefeuilles en %</small><span class="pf-g"><i></i><i>jour</i><i>achat</i>' + l.map(function (q) {
       return '<b>' + esc(q.nom) + '</b>' + court(q.pct, 1) + court(q.pctTotal, 1);
-    }).join('') + '</span></button>';
+    }).join('') + '</span>' + agePF(p) + '</button>';
+  }
+  /* Âge des cours du portefeuille : heure des cours de la Bourse (ou de la réception si elle manque). */
+  function agePF(p) {
+    var t = p && (p.at || p.recu);
+    return t ? '<small class="age">' + age(t) + '</small>' : '';
   }
   /* Une ligne par titre : cours maintenant, prix d'achat, variation depuis l'achat (en % et en DH). */
   function titresPF(p) {
@@ -560,17 +566,18 @@
     var j = Math.round(m / 1440);
     return j === 1 ? 'hier' : j < 31 ? 'il y a ' + j + ' jours' : new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
   }
+  var NOM_NEWS = { MASI: 'MASI', OR: 'Or', BRENT: 'Brent' };
   function vNews() {
-    var nom = ui.newsNom || '';
+    var nom = ui.newsNom || '', titreN = NOM_NEWS[nom] ? 'News · ' + NOM_NEWS[nom] : nom;
     if (!Object.keys(NEWS).length) { try { NEWS = JSON.parse(localStorage.getItem('bless-news') || '{}') || {}; } catch (e) { NEWS = {}; } }
     chargerNews(nom);
     var r = NEWS[nom], f = ui.newsLangue || 'tout';
-    if (!r) return page(esc(nom), 'Recherche des news…', '<div class="boite large"><small>Il faut internet. La recherche prend quelques secondes.</small></div>' + retour());
+    if (!r) return page(esc(titreN), 'Recherche des news…', '<div class="boite large"><small>Il faut internet. La recherche prend quelques secondes.</small></div>' + retour());
     var l = r.liste.filter(function (x) { return f === 'tout' || x.langue === f; });
     var n = function (k) { return r.liste.filter(function (x) { return k === 'tout' || x.langue === k; }).length; };
     var bouton = function (k, t) { return '<button class="choix' + (f === k ? ' actif' : '') + '" data-act="newslangue" data-arg="' + k + '">' + t + ' ' + n(k) + '</button>'; };
     var mois = r.mois || 3, periode = 'des ' + mois + ' derniers mois';
-    return page(esc(nom), 'News ' + periode + ' · ' + r.liste.length + ' trouvées · cherchées à ' + hhmm(r.at) + '.',
+    return page(esc(titreN), 'News ' + periode + ' · ' + r.liste.length + ' trouvées · cherchées à ' + hhmm(r.at) + '.',
       '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
       '<div class="boite large news">' + (l.length ? l.map(function (x) {
         var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
@@ -614,14 +621,27 @@
     var n = v.toLocaleString('fr-FR', { maximumFractionDigits: id === 'brent' ? 2 : 0 });
     return id === 'masi' ? n : n + ' $';
   }
-  function caseCours() {
+  /* Âge d'une mise à jour, en court : « à l'instant », « il y a 3 min », « il y a 2 h », « il y a 2 j ». */
+  function age(t) {
+    if (!t) return '';
+    var m = Math.floor((Date.now() - t) / 60000);
+    if (m < 1) return 'à l’instant';
+    if (m < 60) return 'il y a ' + m + ' min';
+    if (m < 1440) return 'il y a ' + Math.floor(m / 60) + ' h';
+    return 'il y a ' + Math.floor(m / 1440) + ' j';
+  }
+  /* Touche d'un cours : MASI, or, Brent. La toucher ouvre ses news. grand = version de l'onglet Marchés. */
+  var NEWSC = { masi: 'MASI', or: 'OR', brent: 'BRENT' };
+  function caseCours(grand) {
     var ids = coursVisibles();
     if (!ids.length) return '';
     var c = lireCache('bless-cours') || {};
-    return '<div class="cours3d" aria-label="Cours du jour">' + ids.map(function (id) {
+    return '<div class="cours3d' + (grand ? ' grand' : '') + '" aria-label="Cours du jour">' + ids.map(function (id) {
       var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null;
-      return '<div class="touche">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
-        '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') + '</span></div>';
+      var t = ok ? (x.t || c.at) : 0, vieux = t && Date.now() - t > 3 * 3600000;
+      return '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
+        '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
+        (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') + '</span></button>';
     }).join('') + '</div>';
   }
   var coursAt = 0;
@@ -631,7 +651,7 @@
     fetch(FACTEUR + 'cours').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r) return;
       try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
-      if (ui.view === 'main') redessiner();
+      if (ui.view === 'main' || ui.view === 'marches') redessiner();
     }).catch(function () { coursAt = 0; });
   }
   function boutonMeteo() {
@@ -792,7 +812,7 @@
     return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
   }
   function ongletsListe() {
-    var T = [['main', 'Aujourd’hui', 'pilule'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
+    var T = [['main', 'Aujourd’hui', 'maison'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
     return marchesOn() ? T : T.filter(function (t) { return t[0] !== 'marches'; });
   }
   function onglets() {
@@ -1483,11 +1503,13 @@
   }
   function vMarches() {
     var f = ficheFao();
-    return page('Marchés', 'Bourse, indices et marchés publics.',
+    var cc = caseCours(true), pf = casePF();
+    return page('Marchés', 'Cours, portefeuilles, indices et marchés publics.',
+      (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
+      (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
-      '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>' +
-      '<small>Les cours en direct (MASI, or, Brent) sont sur l’écran Aujourd’hui.</small>');
+      '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
   }
   function ligneMenu(act, arg, icone, titre, droite) {
     return '<button class="ligne menu" data-act="' + act + '" data-arg="' + arg + '"><span class="mi">' + svg(icone) + '</span><span class="mt">' + titre + '</span><b>' + (droite ? droite + ' ' : '') + '›</b></button>';
@@ -1822,7 +1844,7 @@
     if (v === 'docs' && TOP[ui.view]) ui.docFiltre = null;
     if (v === 'heure') { ui.h = localValue(ui.chosen || new Date()); ui.autreJour = false; }
     if (v === 'marches') {
-      chargerMasi(); avisAt = 0; chargerAvis();
+      chargerMasi(); avisAt = 0; chargerAvis(); coursAt = 0; chargerCours(); chargerPF();
       var vus = false;
       avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) { state.seen.avis.push(a.id); vus = true; } });
       if (vus) save();
@@ -2407,7 +2429,9 @@
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden) chargerPF(); }, 60000 + 2000);
-  setInterval(function () { if (!document.hidden && ui.view === 'main') chargerCours(); }, 60000 + 4000);
+  setInterval(function () { if (!document.hidden && (ui.view === 'main' || ui.view === 'marches')) chargerCours(); }, 60000 + 4000);
+  /* Les « il y a … » avancent chaque minute sur Marchés aussi (sur Aujourd'hui, l'écran se redessine déjà chaque minute). */
+  setInterval(function () { if (!document.hidden && ui.view === 'marches') redessiner(); }, 60000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });

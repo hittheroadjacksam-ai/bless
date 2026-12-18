@@ -616,3 +616,21 @@ small.centre { text-align: center; }
 .p7 b { display: block; font-size: 14px; } .p7 small { display: block; font-size: 11px; opacity: .8; }
 .p7i { font-size: 17px; line-height: 1.1; }
 .p7.n1 { background: rgba(70,140,255,.14); } .p7.n2 { background: rgba(70,140,255,.30); } .p7.n3 { background: rgba(70,140,255,.48); }
+
+/* mc-25 : touches de cours cliquables (news), « il y a … » sous la variation, cours et portefeuilles dans Marchés */
+.cours3d button.touche { font: inherit; width: 100%; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-appearance: none; appearance: none; }
+.cours3d button.touche:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 3px 6px rgba(0, 0, 0, .3); }
+.cours3d .p { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+.cours3d .p .age { font-size: 9px; font-weight: 500; letter-spacing: 0; color: rgba(255, 255, 255, .78); }
+.cours3d .p .age.vieux { color: #ffd27a; }
+.pf .age { display: block; margin-top: 2px; font-size: 9px; opacity: .75; }
+.cours3d.grand { gap: 10px; margin-bottom: 6px; }
+.cours3d.grand .touche { grid-template-columns: 42px auto minmax(0, 1fr); gap: 10px; padding: 10px 14px; border-radius: 16px;
+  background: linear-gradient(180deg, #56606b, #1b2026 55%); border-color: rgba(255, 255, 255, .25); }
+.cours3d.grand .logo { width: 42px; height: 42px; }
+.cours3d.grand .n { font-size: 16px; }
+.cours3d.grand .n small { display: block; font-size: 13px; margin-top: 2px; }
+.cours3d.grand .p, .cours3d.grand .p.bas { font-size: 24px; }
+.cours3d.grand .p .age { font-size: 11px; margin-top: 3px; }
+.pf-marches { margin-bottom: 6px; }
+.pf-marches .boite { width: 100%; }

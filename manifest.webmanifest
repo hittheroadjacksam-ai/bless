@@ -1,6 +1,7 @@
 {
   "name": "BLESS",
   "short_name": "BLESS",
+  "description": "Mon écosystème : santé, prière, marchés, portefeuilles, météo.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
