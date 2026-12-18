@@ -159,6 +159,17 @@ window.Live = (function () {
       });
     });
   }
+  /* Retire pour de bon une photo ajoutée (clé « b:N »). */
+  function supprimerPhoto(cle) {
+    var k = Number(String(cle).replace('b:', ''));
+    return ouvrir().then(function (db) {
+      return new Promise(function (oui, non) {
+        var t = db.transaction('photos', 'readwrite'); t.objectStore('photos').delete(k);
+        t.oncomplete = function () { oui(); };
+        t.onerror = t.onabort = function () { non(t.error); };
+      });
+    });
+  }
   /* L'adhan ajouté depuis l'iPhone : un seul fichier, gardé sur l'iPhone. */
   function son(blob) {
     return ouvrir().then(function (db) {
@@ -218,5 +229,5 @@ window.Live = (function () {
     });
   }
 
-  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire }, docs: { ajouter: docAjouter, lire: docLire, supprimer: docSupprimer, reduire: docReduire }, son: son };
+  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire, supprimer: supprimerPhoto }, docs: { ajouter: docAjouter, lire: docLire, supprimer: docSupprimer, reduire: docReduire }, son: son };
 })();

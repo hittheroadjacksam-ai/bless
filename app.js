@@ -91,7 +91,7 @@
     } catch (e) { /* pas de vibration possible */ }
   }
 
-  var ui = { view: 'main', chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
+  var ui = { view: 'main', masi: true, chosen: null, off: {}, msg: null, panel: null, k: 0, recapDays: 7, recapMed: null, doseMed: null,
     edit: null, sure: null, restaurer: null, h: '', ayah: 0, mot: 0, apres: null, lastAct: Date.now(), minute: '', cible: null, adhanProp: null, joue: null, editTache: null, cap: null, capOk: false,
     pile: [], maj: false, anim: false, version: null, stockage: null, restaurerCopie: null,
     docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {},
@@ -152,7 +152,8 @@
   /* ---------- photos ---------- */
   /* Toutes les photos, dans l'ordre choisi (les nouvelles à la fin). */
   function photos() {
-    var l = D.photos.map(function (p) { return { cle: p.src, src: p.src, pos: p.pos }; })
+    var cach = state.photo.cachees || [];
+    var l = D.photos.filter(function (p) { return cach.indexOf(p.src) < 0; }).map(function (p) { return { cle: p.src, src: p.src, pos: p.pos }; })
       .concat(mesPhotos.map(function (p) { return { cle: p.cle, src: p.src, pos: '50% 50%' }; }));
     var o = state.photo.ordre;
     if (!o) return l;
@@ -1054,7 +1055,7 @@
       return lignes ? '<section><h2>' + dateLongue(fromKey(k)) + '</h2>' + lignes + '</section>' : '';
     }).join('');
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI par année</button>' + (ui.masi ? grapheMasiAnnee() : '') : '') +
+      (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI : ce mois-ci, année par année</button>' + (ui.masi ? grapheMasiAnnee() : '') : '') +
       (corps || '<div class="boite large">Rien pour le moment.</div>') +
       '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       retour());
@@ -1114,6 +1115,27 @@
 
   /* ---------- récap pour le médecin : une page à imprimer ou garder en PDF ---------- */
   function demi(x) { return x === 0.5 ? '½' : String(x).replace('.5', '½'); }
+  /* PDF : 1) « Préparer le PDF » fabrique le fichier sur l'iPhone ; 2) « Partager le PDF » ouvre la feuille de partage
+     (Imprimer, Enregistrer dans Fichiers, Mail…). Deux touchers, car l'iPhone n'ouvre le partage que juste après un toucher. */
+  function piedPDF() {
+    var p = ui.pdf && ui.pdf.vue === ui.view ? ui.pdf : null, b;
+    if (p && p.etat === 'prep') b = '<button class="principalb" disabled>Préparation du PDF…</button><small>Quelques secondes.</small>';
+    else if (p && p.etat === 'pret') b = '<button class="principalb" data-act="pdfpartager">' + svg('page') + ' Partager le PDF</button><small>Le PDF est prêt (' + plural(p.pages || 1, 'page') + '). Dans la feuille qui s’ouvre : « Imprimer », ou « Enregistrer dans Fichiers », ou Mail, WhatsApp…</small>' +
+      '<button class="lien" data-act="imprimer">Refaire le PDF</button>';
+    else b = '<button class="principalb" data-act="imprimer">' + svg('page') + ' Préparer le PDF</button><small>' + (p && p.etat === 'erreur' ? '⚠ Le PDF n’a pas pu être fait. Réessaie ; sinon, fais une capture d’écran.' : 'Ensuite : imprimer, ou l’enregistrer dans Fichiers, ou l’envoyer.') + '</small>';
+    return '<div class="pied ecran-seul">' + b + '<button class="secondaire" data-act="retour">Retour</button></div>';
+  }
+  function preparerPDF() {
+    var el = document.querySelector('.medecin'), vue = ui.view;
+    if (!el || typeof BlessPDF === 'undefined') { ui.pdf = { vue: vue, etat: 'erreur' }; return render(); }
+    var bio = vue === 'bioimprimer', nom = (bio ? 'BLESS-suivi-thyroide-' : 'BLESS-suivi-prises-') + today() + '.pdf';
+    ui.pdf = { vue: vue, etat: 'prep' }; render();
+    el = document.querySelector('.medecin');
+    BlessPDF.depuis(el, nom, bio ? 'Suivi biologique thyroidien' : 'Suivi des prises').then(function (f) {
+      ui.pdf = { vue: vue, etat: 'pret', fichier: f, pages: f.pages };
+      if (ui.view === vue) render();
+    }).catch(function () { ui.pdf = { vue: vue, etat: 'erreur' }; if (ui.view === vue) render(); });
+  }
   function vMedecin() {
     var maintenant = new Date(), liste = actifs();
     var blocs = liste.map(function (m) {
@@ -1134,7 +1156,7 @@
     return '<div class="ecran page medecin"><h1>Suivi des prises</h1><p class="sous">30 derniers jours · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
       (blocs || '<div class="boite large">Pas encore de journée terminée.</div>') +
       '<p class="sous">✗ = rien n’a été noté (pas forcément oublié). Heures notées par le patient.</p>' +
-      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="retour">Retour</button></div></div>';
+      piedPDF() + '</div>';
   }
 
   /* ---------- noter avec 3 tapotements au dos de l'iPhone ---------- */
@@ -1166,24 +1188,118 @@
   }
   function ecouterBoussole(ev) {
     var h = ev.webkitCompassHeading != null ? ev.webkitCompassHeading : (ev.absolute && ev.alpha != null ? 360 - ev.alpha : null);
-    if (h == null) return;
-    ui.cap = h;
-    var c = document.getElementById('cadran'), l = lieu();
-    if (c && l.lat != null) {
-      var d = (capQibla(l.lat, l.lon) - h + 360) % 360;
-      c.style.transform = 'rotate(' + (-h) + 'deg)';
-      document.getElementById('qibla-ok').classList.toggle('bon', d < 5 || d > 355);
+    if (h == null || isNaN(h)) return;
+    ui.cap = h; ui.capPrec = ev.webkitCompassAccuracy != null ? ev.webkitCompassAccuracy : null; ui.capBeta = ev.beta;
+    if (!ui.capVu) { ui.capVu = true; ui.capOk = true; if (ui.view === 'qibla') render(); return; }
+    if (ui.capRaf) return;
+    ui.capRaf = requestAnimationFrame(function () { ui.capRaf = null; majBoussole(); });
+  }
+  var CARD8 = ['Nord', 'Nord-Est', 'Est', 'Sud-Est', 'Sud', 'Sud-Ouest', 'Ouest', 'Nord-Ouest'];
+  function cardinal(a) { return CARD8[Math.round(((a % 360) + 360) % 360 / 45) % 8]; }
+  /* Position du soleil (azimut depuis le nord, hauteur), formule simplifiée : précise à 1° près, assez pour s'orienter. */
+  function soleil(date, lat, lon) {
+    var r = Math.PI / 180, d = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 864e5;
+    var g = (357.529 + 0.98560028 * d) * r, q = 280.459 + 0.98564736 * d;
+    var L = (q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * r, e = (23.439 - 0.00000036 * d) * r;
+    var ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L));
+    var gmst = (18.697374558 + 24.06570982441908 * d) % 24, H = (gmst * 15 + lon) * r - ra, f = lat * r;
+    var alt = Math.asin(Math.sin(f) * Math.sin(dec) + Math.cos(f) * Math.cos(dec) * Math.cos(H));
+    var az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(dec) * Math.cos(f)) / r + 180;
+    return { az: (az + 360) % 360, alt: alt / r };
+  }
+  /* Met à jour la boussole sans tout redessiner (jusqu'à 60 fois par seconde). */
+  function majBoussole() {
+    var l = lieu(), c = document.getElementById('cadran');
+    if (!c || l.lat == null || ui.cap == null) return;
+    var q = capQibla(l.lat, l.lon), h = ui.cap;
+    /* rotation sans saut entre 359° et 0° */
+    var cible = -h, prev = ui.capRot == null ? cible : ui.capRot, dlt = ((cible - prev) % 360 + 540) % 360 - 180;
+    ui.capRot = prev + dlt;
+    c.style.transform = 'rotate(' + ui.capRot.toFixed(1) + 'deg)';
+    var d = ((q - h) % 360 + 540) % 360 - 180, ad = Math.abs(d), bon = ad <= 3, proche = ad <= 15;
+    var b = document.querySelector('.boussole2');
+    if (b) { b.classList.toggle('bon', bon); b.classList.toggle('proche', proche && !bon); }
+    var et = document.getElementById('qibla-etat');
+    if (et) et.innerHTML = bon ? '<b>✓ Tu es face à la Qibla</b><small>Garde cette direction.</small>' :
+      '<b>' + (d > 0 ? 'Tourne à droite ↻' : 'Tourne à gauche ↺') + ' ' + Math.round(ad) + '°</b><small>' + (proche ? 'Presque… encore un peu.' : 'La Kaaba 🕋 doit venir en haut, sous le repère.') + '</small>';
+    if (bon && !ui.capBon) { ui.capBon = true; if (navigator.vibrate) navigator.vibrate(60); bip(); }
+    if (!bon && ad > 6) ui.capBon = false;
+    var pr = document.getElementById('qibla-prec'), p = ui.capPrec, plat = ui.capBeta == null || Math.abs(ui.capBeta) < 35;
+    if (pr) pr.innerHTML = !plat ? '📱 Pose l’iPhone à plat, écran vers le ciel.' :
+      p == null ? 'Cap : ' + Math.round(h) + '° (' + cardinal(h) + ')' :
+      p < 0 || p > 25 ? '⚠ Boussole imprécise (±' + (p < 0 ? '?' : Math.round(p)) + '°) : fais un grand 8 avec l’iPhone, loin du métal.' :
+      'Cap : ' + Math.round(h) + '° · précision ±' + Math.round(p) + '°';
+    if (pr) pr.classList.toggle('alerte', !plat || (p != null && (p < 0 || p > 25)));
+  }
+  var bipCtx = null;
+  function bip() {
+    try {
+      if (!bipCtx) return;
+      var o = bipCtx.createOscillator(), g = bipCtx.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, bipCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.15, bipCtx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, bipCtx.currentTime + 0.25);
+      o.connect(g); g.connect(bipCtx.destination); o.start(); o.stop(bipCtx.currentTime + 0.3);
+    } catch (e) { /* pas de son */ }
+  }
+  function brancherBoussole() {
+    window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole);
+    window.addEventListener('deviceorientation', ecouterBoussole); window.addEventListener('deviceorientationabsolute', ecouterBoussole);
+  }
+  /* À l'ouverture : on écoute tout de suite. Si l'iPhone a déjà donné son accord, la boussole part seule ; sinon un bouton apparaît. */
+  function qiblaAuto() {
+    ui.capVu = false; ui.capRot = null; ui.capBon = false; ui.cap = null;
+    brancherBoussole();
+    clearTimeout(ui.capAttente);
+    ui.capAttente = setTimeout(function () { if (ui.view === 'qibla' && !ui.capVu) { ui.capDemande = true; render(); } }, 1500);
+  }
+  function prochaineSalat() {
+    var l = lieu(), now = new Date(), j = Priere.jour(l, now);
+    if (!j) return null;
+    for (var i = 0; i < 5; i++) if (j.h[i] > now) return { nom: Priere.NOMS[i], h: j.h[i] };
+    var dm = Priere.jour(l, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12));
+    return dm ? { nom: Priere.NOMS[0], h: dm.h[0] } : null;
+  }
+  function dans(t) { var m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + pad(m % 60); }
+  function cadranSVG(q) {
+    var t = '', R = 140;
+    for (var a = 0; a < 360; a += 5) {
+      var grand = a % 30 === 0, r1 = grand ? R - 16 : R - 9, x = Math.sin(a * Math.PI / 180), y = -Math.cos(a * Math.PI / 180);
+      t += '<line x1="' + (R + x * (R - 3)).toFixed(1) + '" y1="' + (R + y * (R - 3)).toFixed(1) + '" x2="' + (R + x * r1).toFixed(1) + '" y2="' + (R + y * r1).toFixed(1) + '" class="' + (grand ? 'tg' : 'tp') + '"/>';
+      if (grand && a % 90) t += '<text x="' + (R + x * (R - 30)).toFixed(1) + '" y="' + (R + y * (R - 30) + 4).toFixed(1) + '" class="deg" transform="rotate(' + a + ' ' + (R + x * (R - 30)).toFixed(1) + ' ' + (R + y * (R - 30)).toFixed(1) + ')">' + a + '</text>';
     }
+    [['N', 0], ['E', 90], ['S', 180], ['O', 270]].forEach(function (c) {
+      var x = Math.sin(c[1] * Math.PI / 180), y = -Math.cos(c[1] * Math.PI / 180);
+      t += '<text x="' + (R + x * (R - 32)).toFixed(1) + '" y="' + (R + y * (R - 32) + 7).toFixed(1) + '" class="card' + (c[0] === 'N' ? ' nord' : '') + '" transform="rotate(' + c[1] + ' ' + (R + x * (R - 32)).toFixed(1) + ' ' + (R + y * (R - 32)).toFixed(1) + ')">' + c[0] + '</text>';
+    });
+    var qx = Math.sin(q * Math.PI / 180), qy = -Math.cos(q * Math.PI / 180);
+    t += '<line x1="' + R + '" y1="' + R + '" x2="' + (R + qx * (R - 78)).toFixed(1) + '" y2="' + (R + qy * (R - 78)).toFixed(1) + '" class="rayon"/>';
+    t += '<g transform="translate(' + (R + qx * (R - 78)).toFixed(1) + ' ' + (R + qy * (R - 78)).toFixed(1) + ') rotate(' + q.toFixed(1) + ')"><circle r="19" class="kaaba-fond"/><text y="8" class="kaaba">🕋</text></g>';
+    return '<svg viewBox="0 0 ' + 2 * R + ' ' + 2 * R + '" aria-hidden="true">' + t + '</svg>';
   }
   function vQibla() {
     var l = lieu();
-    if (l.lat == null) return page('Qibla', 'Il faut ta position ou une ville.', retour());
-    var c = Math.round(capQibla(l.lat, l.lon));
-    return page('Qibla', esc(l.nom) + ' · La Mecque à ' + distance(l.lat, l.lon).toLocaleString('fr-FR') + ' km',
-      '<div class="boussole"><div id="cadran" class="cadran"><span class="n">N</span><div id="aiguille" class="aiguille" style="transform: rotate(' + c + 'deg)"><span>🕋</span></div></div></div>' +
-      '<div id="qibla-ok" class="encadre centre">Direction : <b>' + c + '°</b> depuis le nord.<br>' + (ui.capOk ? 'Tourne-toi jusqu’à ce que la Kaaba soit en haut.' : 'Touche le bouton pour suivre la boussole de l’iPhone.') + '</div>' +
-      (ui.capOk ? '' : '<button class="principalb" data-act="boussole">Activer la boussole</button>') +
-      '<small>Tiens l’iPhone à plat, loin des objets en métal.</small>' + retour());
+    if (l.lat == null) return page('Qibla', 'Il faut ta position ou une ville.', '<div class="boite large">Allume « Ma position » ou choisis une ville dans Réglages : la direction se calcule ensuite toute seule, même sans internet.</div>' + retour());
+    var q = capQibla(l.lat, l.lon), qr = Math.round(q), km = distance(l.lat, l.lon), s = soleil(new Date(), l.lat, l.lon), ps = prochaineSalat();
+    var etat = ui.capVu ? '<b>Lecture de la boussole…</b>' :
+      ui.capDemande ? '<b>Qibla : ' + qr + '° (' + cardinal(q) + ')</b><small>' + (ui.capRefus ? 'L’iPhone a refusé la boussole. Ferme BLESS (glisse-la vers le haut), rouvre-la, puis touche « Activer » et choisis « Autoriser ».' : 'Touche « Activer la boussole » : le cadran suivra l’iPhone.') + '</small>' : '<b>Recherche de la boussole…</b>';
+    var sol = '';
+    if (s.alt > 3) {
+      var ds = ((q - s.az) % 360 + 540) % 360 - 180;
+      sol = '<div class="qcase"><span>☀️ Sans boussole</span><b>' + (Math.abs(ds) < 5 ? 'Face au soleil' : Math.round(Math.abs(ds)) + '° à ' + (ds > 0 ? 'droite' : 'gauche') + ' du soleil') + '</b><small>Le soleil est au ' + cardinal(s.az).toLowerCase() + ' (' + Math.round(s.az) + '°).</small></div>';
+    }
+    return page('Qibla', esc(l.nom),
+      '<div class="boussole2' + (ui.capVu ? ' vivante' : '') + '"><div class="repere" aria-hidden="true"></div>' +
+        '<div id="cadran" class="cadran2" style="transform: rotate(' + (ui.capRot != null ? ui.capRot : 0) + 'deg)">' + cadranSVG(q) + '</div>' +
+        '<div class="centre-b" aria-hidden="true"></div></div>' +
+      '<div id="qibla-etat" class="qibla-etat" role="status" aria-live="polite">' + etat + '</div>' +
+      (!ui.capVu && ui.capDemande ? '<button class="principalb" data-act="boussole">' + svg('boussole') + ' Activer la boussole</button>' : '') +
+      '<div id="qibla-prec" class="qibla-prec">' + (ui.capVu ? '' : 'Pose l’iPhone à plat, loin du métal et des aimants.') + '</div>' +
+      '<div class="qcases">' +
+        '<div class="qcase"><span>🧭 Direction</span><b>' + qr + '° · ' + cardinal(q) + '</b><small>depuis le nord</small></div>' +
+        '<div class="qcase"><span>🕋 La Mecque</span><b>' + km.toLocaleString('fr-FR') + ' km</b><small>à vol d’oiseau</small></div>' +
+        (ps ? '<div class="qcase"><span>🕌 Prochaine prière</span><b>' + ps.nom + ' ' + hhmm(ps.h) + '</b><small>dans ' + dans(ps.h) + '</small></div>' : '') +
+        sol +
+      '</div>' + retour());
   }
 
   /* ---------- tâches ---------- */
@@ -1353,11 +1469,14 @@
     var h2 = state.photo.aleatoire, prochain = (Math.floor(new Date().getHours() / 2) * 2 + 2) % 24;
     return page('Mes photos', (h2 ? 'Une nouvelle photo toutes les 2 heures.' : 'Une nouvelle photo chaque jour.') + ' Garde le doigt sur une photo pour la déplacer.',
       '<img class="apercu" src="' + esc(cur.src) + '" alt="Photo choisie">' +
+      (photos().length > 1 ? '<div class="photo-retirer"><button class="puce danger" data-act="photoretirer">' + (ui.sure === 'photo' ? 'Oui, retirer cette photo' : '✕ Retirer cette photo') + '</button>' +
+        (ui.sure === 'photo' ? ' <button class="puce" data-act="photogarder">Non, la garder</button><small>' + (String(cur.cle).indexOf('b:') === 0 ? 'Elle sera effacée de BLESS (pas de ton iPhone : elle reste dans Photos).' : 'Photo fournie avec BLESS : elle sera seulement cachée, tu pourras la remettre.') + '</small>' : '') + '</div>' : '') +
       '<button class="ligne interr" role="switch" aria-checked="' + !!h2 + '" data-act="photos2h"><span>Nouvelle photo toutes les 2 heures<small>' +
         (h2 ? 'Au hasard, sans répéter avant d’avoir tout vu. Prochain changement vers ' + pad(prochain) + ':00.' : 'Éteint : une seule photo par jour.') +
         '</small></span><i class="inter' + (h2 ? ' on' : '') + '" aria-hidden="true"><b></b></i></button>' +
       '<div class="grille">' + photos().map(function (p, i) { return '<button class="vignette' + (i === state.photo.index ? ' on' : '') + '" data-glisse="photos" data-cle="' + esc(p.cle) + '" data-act="photo" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + '"><img src="' + esc(p.src) + '" alt="" loading="lazy" draggable="false"></button>'; }).join('') +
       '<label class="vignette ajout">+ Ajouter<input id="fichier" type="file" accept="image/*" multiple></label></div>' +
+      ((state.photo.cachees || []).length ? '<button class="lien" data-act="photoremettre">Remettre les ' + plural(state.photo.cachees.length, 'photo') + ' de BLESS que j’ai retirée' + (state.photo.cachees.length > 1 ? 's' : '') + '</button>' : '') +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + retour());
   }
   function ajouterPhotos(files) {
@@ -1573,34 +1692,55 @@
       if (ui.view === 'historique') render();
     }).catch(function () { masiAt[a] = 0; });
   }
+  var MOIS_NOMS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   function grapheMasiAnnee() {
-    var an = new Date().getFullYear(), a = ui.masiA || an, ans = [];
-    for (var i = 9; i >= 0; i--) ans.push(an - i);
-    if (!masiAnnees[a]) { try { var g = JSON.parse(localStorage.getItem('bless-masi-' + a) || 'null'); if (g && g.points) masiAnnees[a] = g; } catch (e) { /* rien */ } }
+    var auj = new Date(), an = auj.getFullYear(), mo = auj.getMonth(), a = ui.masiA || an, ans = [], parMois = ui.masiP !== 'an';
+    for (var i = 10; i >= 0; i--) ans.push(an - i); // 10 ans en arrière + l'année en cours (2016 à 2026)
+    if (!masiAnnees[a]) { try { var g0 = JSON.parse(localStorage.getItem('bless-masi-' + a) || 'null'); if (g0 && g0.points) masiAnnees[a] = g0; } catch (e) { /* rien */ } }
     chargerMasiAnnee(a);
-    var choix = '<div class="langues annees">' + ans.map(function (y) { return '<button class="choix' + (y === a ? ' actif' : '') + '" data-act="masian" data-arg="' + y + '">' + y + '</button>'; }).join('') + '</div>';
+    var nomMois = MOIS_NOMS[mo];
+    var choix = '<div class="langues periode">' +
+      '<button class="choix' + (parMois ? ' actif' : '') + '" data-act="masip" data-arg="mois">Mois de ' + nomMois + '</button>' +
+      '<button class="choix' + (!parMois ? ' actif' : '') + '" data-act="masip" data-arg="an">Année entière</button></div>' +
+      '<div class="langues annees">' + ans.map(function (y) { return '<button class="choix' + (y === a ? ' actif' : '') + '" data-act="masian" data-arg="' + y + '">' + y + '</button>'; }).join('') + '</div>';
     var r = masiAnnees[a];
     if (!r) return choix + '<div class="boite large"><small>Lecture du MASI ' + a + '… (il faut internet)</small></div>';
     if (r.erreur) return choix + '<div class="boite large"><small>MASI ' + a + ' indisponible pour le moment.</small></div>';
-    var d = r.points, W = 340, H = 180, g = 34, vs = d.map(function (x) { return x[1]; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+    var tout = r.points, d = tout, ref = null, t0, t1, etiq, W = 340, H = 180, g = 34;
+    if (parMois) {
+      var pre = a + '-' + String(mo + 1).padStart(2, '0');
+      d = tout.filter(function (x) { return x[0].slice(0, 7) === pre; });
+      var avant = tout.filter(function (x) { return x[0] < pre + '-01'; });
+      if (avant.length) ref = avant[avant.length - 1];
+      if (!d.length) return choix + '<div class="boite large"><small>' + (a === an ? 'Pas encore de séance en ' + nomMois + ' ' + a + '.' : 'Pas de données pour ' + nomMois + ' ' + a + '.') + '</small></div>';
+      t0 = new Date(a, mo, 1).getTime(); t1 = new Date(a, mo + 1, 1).getTime();
+      etiq = [1, 8, 15, 22, 29].map(function (j) { return [pre + '-' + String(j).padStart(2, '0'), j === 1 ? '1er' : String(j)]; });
+    } else {
+      t0 = new Date(a, 0, 1).getTime(); t1 = new Date(a + 1, 0, 1).getTime();
+      etiq = [[a + '-01-01', 'janv.'], [a + '-04-01', 'avr.'], [a + '-07-01', 'juil.'], [a + '-10-01', 'oct.']];
+    }
+    var dv = d.map(function (x) { return x[1]; }), vs = ref ? dv.concat([ref[1]]) : dv;
+    var mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
     if (mx === mn) { mx += 1; mn -= 1; }
-    var t0 = new Date(a, 0, 1).getTime(), t1 = new Date(a + 1, 0, 1).getTime();
     function X(k) { var t = new Date(k + 'T12:00:00').getTime(); return g + (t - t0) / (t1 - t0) * (W - g - 6); }
     function Y(v) { return 10 + (mx - v) * (H - 36) / (mx - mn); }
     var pts = d.map(function (x) { return X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1); }).join(' ');
-    var prem = d[0], der = d[d.length - 1], ev = (der[1] - prem[1]) / prem[1] * 100;
-    var iMax = vs.indexOf(Math.max.apply(null, vs)), iMin = vs.indexOf(Math.min.apply(null, vs));
-    var mois = ['janv.', 'avr.', 'juil.', 'oct.'];
-    return choix + '<div class="graphe vie"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="MASI en ' + a + '">' +
+    var prem = d[0], der = d[d.length - 1], base = ref && parMois ? ref[1] : prem[1], ev = (der[1] - base) / base * 100;
+    var iMax = dv.indexOf(Math.max.apply(null, dv)), iMin = dv.indexOf(Math.min.apply(null, dv));
+    function f0(v) { return v.toLocaleString('fr-FR', { maximumFractionDigits: 0 }); }
+    var quand = parMois ? 'en ' + nomMois + ' ' + a + (a === an ? ' (jusqu’au ' + dateCourte(der[0]) + ')' : '') : 'en ' + a + (a === an ? ' (depuis le 1er janvier)' : '');
+    var depuis = parMois && ref ? ' · depuis la clôture de fin ' + MOIS_NOMS[(mo + 11) % 12] + ' (' + f0(ref[1]) + ') jusqu’à ' + f0(der[1]) + ' pts' : ' · de ' + f0(prem[1]) + ' à ' + f0(der[1]) + ' pts';
+    var points = parMois ? d.map(function (x) { return '<circle cx="' + X(x[0]).toFixed(1) + '" cy="' + Y(x[1]).toFixed(1) + '" r="2" class="point-s"/>'; }).join('') : '';
+    return choix + '<div class="graphe vie"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="MASI ' + quand + '">' +
       [mx, (mx + mn) / 2, mn].map(function (v) { return '<line x1="' + g + '" x2="' + (W - 6) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (Y(v) + 4) + '" class="axe" text-anchor="end">' + (Math.round(v / 100) / 10).toLocaleString('fr-FR') + 'k</text>'; }).join('') +
-      [0, 3, 6, 9].map(function (m, i) { var x = X(a + '-' + String(m + 1).padStart(2, '0') + '-01'); return '<text x="' + x + '" y="' + (H - 6) + '" class="axe">' + mois[i] + '</text>'; }).join('') +
+      etiq.map(function (e) { return '<text x="' + X(e[0]) + '" y="' + (H - 6) + '" class="axe">' + e[1] + '</text>'; }).join('') +
+      (parMois && ref ? '<line x1="' + g + '" x2="' + (W - 6) + '" y1="' + Y(ref[1]) + '" y2="' + Y(ref[1]) + '" class="ref-l"/>' : '') +
       '<polyline points="' + X(prem[0]).toFixed(1) + ',' + (H - 26) + ' ' + pts + ' ' + X(der[0]).toFixed(1) + ',' + (H - 26) + '" class="aire"/>' +
-      '<polyline points="' + pts + '" class="courbe"/>' +
+      '<polyline points="' + pts + '" class="courbe"/>' + points +
       '<circle cx="' + X(der[0]) + '" cy="' + Y(der[1]) + '" r="4" class="point"/></svg>' +
-      '<div class="legende"><b class="' + (ev >= 0 ? 'haut' : 'bas') + '">' + (ev >= 0 ? '+' : '−') + Math.abs(ev).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %</b> en ' + a + (a === an ? ' (depuis le 1er janvier)' : '') +
-      ' · de ' + prem[1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' à ' + der[1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' pts' +
-      ' · plus haut ' + d[iMax][1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' (' + dateCourte(d[iMax][0]) + '), plus bas ' + d[iMin][1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' (' + dateCourte(d[iMin][0]) + ').</div></div>' +
-      '<small>Clôtures du MASI : ' + esc(r.source || 'Financial Times') + ', ' + d.length + ' séances.</small>';
+      '<div class="legende"><b class="' + (ev >= 0 ? 'haut' : 'bas') + '">' + (ev >= 0 ? '+' : '−') + Math.abs(ev).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %</b> ' + quand + depuis +
+      ' · plus haut ' + f0(d[iMax][1]) + ' (' + dateCourte(d[iMax][0]) + '), plus bas ' + f0(d[iMin][1]) + ' (' + dateCourte(d[iMin][0]) + ').</div></div>' +
+      '<small>Clôtures du MASI : ' + esc(r.source || 'Financial Times') + ', ' + d.length + ' séances' + (parMois && ref ? '. Ligne pointillée = clôture de fin ' + MOIS_NOMS[(mo + 11) % 12] : '') + '.</small>';
   }
   function ligneMenu(act, arg, icone, titre, droite) {
     return '<button class="ligne menu" data-act="' + act + '" data-arg="' + arg + '"><span class="mi">' + svg(icone) + '</span><span class="mt">' + titre + '</span><b>' + (droite ? droite + ' ' : '') + '›</b></button>';
@@ -1884,7 +2024,7 @@
       '<div class="ecran-seul"><input id="bio-nom" placeholder="Nom du patient (facultatif, pour le document)" maxlength="60" autocomplete="name" value="' + esc(b.nom) + '"></div>' +
       '<section><h2>Résultats par date</h2>' + tableau + '</section>' + graphes + trait +
       '<p class="sous">Valeurs recopiées par le patient depuis ses comptes rendus de laboratoire : elles ne remplacent pas les originaux. Case vide = non mesuré. ↑ ↓ = en dehors des valeurs de référence saisies pour cette analyse. Aucune interprétation n’est faite par l’application.</p>' +
-      '<div class="pied ecran-seul"><button class="principalb" data-act="imprimer">Imprimer ou enregistrer en PDF</button><small>Dans la fenêtre qui s’ouvre : partager, puis « Enregistrer dans Fichiers », ou écarte deux doigts sur l’aperçu.</small><button class="secondaire" data-act="retour">Retour</button></div></div>';
+      piedPDF() + '</div>';
   }
 
   /* ---------- affichage et actions ---------- */
@@ -1943,10 +2083,11 @@
     if (v === 'sante' || v === 'plus') { lireVersion(); lireStockage(); }
     ui.anim = true; ui.restaurerCopie = null;
     ui.editTache = null;
-    if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; }
+    if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; ui.capVu = false; ui.capDemande = false; clearTimeout(ui.capAttente); }
+    else if (ui.view !== 'qibla' || !ui.capVu) qiblaAuto();
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
-    ui.view = v; ui.panel = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -2017,18 +2158,23 @@
       m.stock = { n: Math.round(v * 2) / 2, at: Date.now() }; save(); render();
     },
     stockoff: function () { var m = med(ui.doseMed); if (m) { delete m.stock; save(); render(); } },
-    imprimer: function () { window.print(); },
+    imprimer: function () { preparerPDF(); },
+    pdfpartager: function () {
+      var f = ui.pdf && ui.pdf.fichier; if (!f) return preparerPDF();
+      BlessPDF.partager(f).catch(function (e) { if (e && e.name === 'AbortError') return; ui.msg = { text: 'Le partage n’a pas marché : réessaie.' }; render(); });
+    },
     hijri: function (d) { state.hijri = Math.max(-2, Math.min(2, (state.hijri || 0) + Number(d))); save(); render(); },
     boussole: function () {
       var D2 = window.DeviceOrientationEvent;
-      function brancher() { ui.capOk = true; window.addEventListener('deviceorientation', ecouterBoussole); window.addEventListener('deviceorientationabsolute', ecouterBoussole); render(); }
-      if (D2 && typeof D2.requestPermission === 'function') D2.requestPermission().then(function (r) { if (r === 'granted') brancher(); else { ui.msg = { text: 'Boussole refusée.' }; render(); } }).catch(function () {});
-      else if (D2) brancher();
+      try { if (!bipCtx && (window.AudioContext || window.webkitAudioContext)) { bipCtx = new (window.AudioContext || window.webkitAudioContext)(); bipCtx.resume(); } } catch (e) { /* sans son */ }
+      if (D2 && typeof D2.requestPermission === 'function') D2.requestPermission().then(function (r) { if (r === 'granted') { ui.capRefus = false; brancherBoussole(); } else { ui.capRefus = true; render(); } }).catch(function () { ui.capRefus = true; render(); });
+      else if (D2) brancherBoussole();
     },
     activernotif: activerNotif,
     coupernotif: couperNotif,
     cotetri: function (v) { ui.coteTri = v; render(); },
     masian: function (v) { ui.masiA = +v; render(); },
+    masip: function (v) { ui.masiP = v; render(); },
     choixnotif: function (k) { state.notif.choix[k] = !choisi(k); save(); render(); },
     copier: function () {
       var t = lienPrise(), fini = function () { ui.msg = { text: 'Lien copié.' }; render(); };
@@ -2257,6 +2403,26 @@
       ph.day = cleFond();   /* on garde la photo actuelle jusqu'au prochain changement */
       save(); render();
     },
+    photoretirer: function () {
+      if (ui.sure !== 'photo') { ui.sure = 'photo'; return render(); }
+      ui.sure = null;
+      var l = photos(), ph = state.photo, cur = l[ph.index] || l[0];
+      if (!cur || l.length < 2) return render();
+      var cle = cur.cle;
+      if (String(cle).indexOf('b:') === 0) {
+        mesPhotos = mesPhotos.filter(function (p) { return p.cle !== cle; });
+        Live.photos.supprimer(cle).catch(function () { /* déjà partie */ });
+      } else {
+        ph.cachees = (ph.cachees || []).concat([cle]);
+      }
+      if (ph.ordre) ph.ordre = ph.ordre.filter(function (c) { return c !== cle; });
+      var n = photos().length;
+      ph.index = Math.min(ph.index, n - 1); ph.used = [ph.index];
+      ui.msg = { text: 'Photo retirée.' };
+      save(); render();
+    },
+    photogarder: function () { ui.sure = null; render(); },
+    photoremettre: function () { state.photo.cachees = []; state.photo.used = [state.photo.index]; ui.msg = { text: 'Les photos de BLESS sont revenues.' }; save(); render(); },
     photo: function (i) {
       state.photo.index = Number(i);
       if (state.photo.used.indexOf(Number(i)) < 0) state.photo.used.push(Number(i));

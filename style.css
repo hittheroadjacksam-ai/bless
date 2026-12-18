@@ -642,3 +642,55 @@ small.centre { text-align: center; }
 .pastille-pf { color: var(--bleu); font-size: 10px; vertical-align: middle; }
 .annees { flex-wrap: wrap; }
 .annees .choix { min-width: 0; padding: 6px 10px; }
+.periode { margin-bottom: 6px; }
+.graphe .ref-l { stroke: var(--second); stroke-width: 1; stroke-dasharray: 4 4; opacity: .7; }
+.graphe .point-s { fill: var(--bleu); opacity: .85; }
+
+/* mc-27 : retirer une photo */
+.photo-retirer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.photo-retirer small { flex-basis: 100%; color: var(--second); }
+/* mc-27 : page dessinée pour le PDF (comme à l'impression : fond blanc, texte noir) */
+.pdf-rendu { background: #fff !important; color: #000 !important; padding: 0 !important; min-height: 0 !important; max-width: none !important; box-shadow: none !important; animation: none !important; }
+.pdf-rendu * { color: #000; animation: none !important; transition: none !important; }
+.pdf-rendu .sous { color: #333 !important; }
+.pdf-rendu table.imp th, .pdf-rendu table.imp td { border-color: #999 !important; }
+.pdf-rendu .graphe { background: #fff !important; border: 1px solid #ccc; box-shadow: none !important; }
+.pdf-rendu .graphe .axe, .pdf-rendu .graphe .etiq, .pdf-rendu .graphe small { fill: #000 !important; }
+.pdf-rendu .graphe .courbe { stroke: #1D5FD1 !important; }
+.pdf-rendu .graphe .point { fill: #1D5FD1 !important; }
+.pdf-rendu .graphe .grille-l { stroke: #ddd !important; }
+.pdf-rendu .graphe .zone-ref { fill: #DDF3E5 !important; }
+.pdf-rendu .graphe .dose, .pdf-rendu .graphe .dose-t { stroke: #0E6B3A !important; }
+.pdf-rendu .graphe .dose-t { fill: #0E6B3A !important; stroke: none !important; }
+.pdf-rendu .graphe .chg { stroke: #666 !important; }
+.pdf-rendu .zone-txt { color: #0E6B3A !important; }
+.pdf-rendu .graphe svg { max-width: 600px; margin: 0 auto; display: block; }
+/* mc-27 : nouvelle Qibla */
+.boussole2 { position: relative; width: min(300px, 82vw); aspect-ratio: 1; margin: 6px auto 2px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, var(--boite) 52%, var(--clair) 100%); border: 3px solid var(--bord); box-shadow: 0 6px 26px rgba(0, 0, 0, .14), inset 0 0 0 8px rgba(255, 255, 255, .25); transition: box-shadow .3s, border-color .3s; }
+.boussole2.proche { border-color: #E0A100; box-shadow: 0 0 0 6px rgba(224, 161, 0, .18), 0 6px 26px rgba(0, 0, 0, .14); }
+.boussole2.bon { border-color: #1F9B3B; box-shadow: 0 0 0 10px rgba(31, 155, 59, .22), 0 0 40px rgba(31, 155, 59, .45); }
+.cadran2 { position: absolute; inset: 0; transition: transform .12s linear; will-change: transform; }
+.cadran2 svg { width: 100%; height: 100%; display: block; }
+.cadran2 .tp { stroke: var(--second); stroke-width: 1; opacity: .6; }
+.cadran2 .tg { stroke: var(--texte, currentColor); stroke-width: 2; }
+.cadran2 .deg { font-size: 10px; fill: var(--second); text-anchor: middle; }
+.cadran2 .card { font-size: 19px; font-weight: 800; fill: currentColor; text-anchor: middle; }
+.cadran2 .card.nord { fill: #C62828; }
+.cadran2 .rayon { stroke: #1F9B3B; stroke-width: 4; stroke-linecap: round; opacity: .85; }
+.cadran2 .kaaba-fond { fill: #fff; stroke: #1F9B3B; stroke-width: 3; }
+.cadran2 .kaaba { font-size: 22px; text-anchor: middle; }
+.boussole2 .repere { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 20px solid #C62828; z-index: 2; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.boussole2.bon .repere { border-top-color: #1F9B3B; }
+.boussole2 .centre-b { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--texte, #333); border: 3px solid var(--boite); }
+.qibla-etat { text-align: center; padding: 10px 12px; border-radius: 16px; background: var(--boite); border: 1.5px solid var(--bord); display: flex; flex-direction: column; gap: 2px; }
+.qibla-etat b { font-size: 22px; }
+.qibla-etat small { color: var(--second); }
+.boussole2.bon + .qibla-etat { background: #1F9B3B; border-color: #1F9B3B; color: #fff; }
+.boussole2.bon + .qibla-etat small { color: rgba(255, 255, 255, .9); }
+.qibla-prec { text-align: center; font-size: 13px; color: var(--second); min-height: 18px; }
+.qibla-prec.alerte { color: #B26A00; font-weight: 600; }
+.qcases { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qcase { background: var(--boite); border: 1.5px solid var(--bord); border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; }
+.qcase span { font-size: 12px; color: var(--second); }
+.qcase b { font-size: 16px; }
+.qcase small { font-size: 12px; color: var(--second); }
