@@ -634,3 +634,11 @@ small.centre { text-align: center; }
 .cours3d.grand .p .age { font-size: 11px; margin-top: 3px; }
 .pf-marches { margin-bottom: 6px; }
 .pf-marches .boite { width: 100%; }
+
+/* mc-26 : bouton de la cote, liste de la cote, choix des années du MASI */
+.cote-btn { margin: 4px 0 8px; }
+.cote-btn .mt small { display: block; font-size: 12px; font-weight: 400; color: var(--second); }
+.cote .titre-d b { font-variant-numeric: tabular-nums; }
+.pastille-pf { color: var(--bleu); font-size: 10px; vertical-align: middle; }
+.annees { flex-wrap: wrap; }
+.annees .choix { min-width: 0; padding: 6px 10px; }

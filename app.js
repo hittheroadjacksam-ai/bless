@@ -29,6 +29,8 @@
       if (!s || !Array.isArray(s.meds) || !Array.isArray(s.entries)) throw new Error('format');
       var etat = Object.assign(blank(), s);
       if (s.marches === undefined) etat.marches = true;   /* une app déjà installée garde ses marchés */
+      /* mc-26 : il a demandé l'ayah du matin et le mot du soir en notification : allumés une fois (il peut les couper dans Plus). */
+      if (etat.notif && etat.notif.choix && !etat.notif.mc26) { etat.notif.choix.ayah = true; etat.notif.choix.mot = true; etat.notif.mc26 = true; }
       etat.bio = L.bioNormaliser(s.bio);   /* mc-12 : analyses de la thyroïde, vides au départ */
       return etat;
     } catch (e) {
@@ -280,8 +282,8 @@
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
-  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'],
-    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -306,6 +308,11 @@
         var a = D.ayahs[(n.graine + k + d.getDate() * 7) % D.ayahs.length];
         items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8).getTime(), titre: 'Ayah du jour · ' + a.ref,
           texte: (a.ar.replace(/ࣰ/g, 'ً').replace(/ࣱ/g, 'ٌ').replace(/ࣲ/g, 'ٍ') + '\n' + a.sens).slice(0, 590), tag: 'ayah' });
+      }
+      if (c.mot !== false && D.mots.length) {
+        var w = D.mots[(n.graine * 3 + k + d.getDate() * 11) % D.mots.length];
+        items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 21).getTime(), titre: 'Mot du soir · ' + w.fr,
+          texte: (w.ar + ' · ' + w.en + '\n' + w.sens + (w.frEx ? '\n« ' + w.frEx + ' »' : '')).slice(0, 590), tag: 'mot' });
       }
     }
     if (c.medoc && state.entries.length) {
@@ -343,7 +350,7 @@
   function synchroniser(force, sub, essai) {
     var n = state.notif;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), pluie: choisi('pluie') };
+    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), news: marchesOn() && choisi('news'), pluie: choisi('pluie') };
     var creneaux = etatCreneaux(new Date()), tz = fuseau();
     var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; }), creneaux, tz]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
@@ -399,7 +406,7 @@
   function blocNotif() {
     var n = state.notif, on = !!(n && n.on);
     return '<h2>Notifications</h2>' +
-      (on ? CHOIX.filter(function (x) { return marchesOn() || ['masi', 'semaine', 'fao', 'marches'].indexOf(x[0]) < 0; }).map(function (x) {
+      (on ? CHOIX.filter(function (x) { return marchesOn() || ['masi', 'semaine', 'fao', 'marches', 'news'].indexOf(x[0]) < 0; }).map(function (x) {
         return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + choisi(x[0]) + '"><span>' + x[1] + '</span><b>' + (choisi(x[0]) ? 'Oui' : 'Non') + '</b></button>';
       }).join('') + '<button class="ligne" data-act="voir" data-arg="tapotements"><span>Noter avec 3 tapotements au dos</span><b>›</b></button>' +
         '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
@@ -812,7 +819,7 @@
     return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
   }
   function ongletsListe() {
-    var T = [['main', 'Aujourd’hui', 'maison'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Marchés', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
+    var T = [['main', 'Aujourd’hui', 'maison'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Finances', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
     return marchesOn() ? T : T.filter(function (t) { return t[0] !== 'marches'; });
   }
   function onglets() {
@@ -1047,7 +1054,7 @@
       return lignes ? '<section><h2>' + dateLongue(fromKey(k)) + '</h2>' + lignes + '</section>' : '';
     }).join('');
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI jour par jour</button>' + (ui.masi ? grapheMasi() : '') : '') +
+      (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI par année</button>' + (ui.masi ? grapheMasiAnnee() : '') : '') +
       (corps || '<div class="boite large">Rien pour le moment.</div>') +
       '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       retour());
@@ -1504,12 +1511,96 @@
   function vMarches() {
     var f = ficheFao();
     var cc = caseCours(true), pf = casePF();
-    return page('Marchés', 'Cours, portefeuilles, indices et marchés publics.',
+    return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.',
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
+      '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Dernier cours, variation et volume · touche une valeur pour ses news</small></span><b>›</b></button>' +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
+  }
+  /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
+  var coteAt = 0;
+  function chargerCote(force) {
+    if (!FACTEUR || (!force && Date.now() - coteAt < 55000)) return;
+    coteAt = Date.now();
+    fetch(FACTEUR + 'cote').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.valeurs || !r.valeurs.length) return;
+      r.recu = Date.now();
+      try { localStorage.setItem('bless-cote', JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'cote') render();
+    }).catch(function () { coteAt = 0; });
+  }
+  function nomsPF() {
+    var o = {};
+    pfTous().forEach(function (p) { (p.titres || []).forEach(function (t) { o[t.n] = 1; }); });
+    return o;
+  }
+  function vCote() {
+    chargerCote();
+    var r = lireCache('bless-cote');
+    if (!r) return page('Toutes les valeurs', 'Lecture de la cote…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    var avecStatut = r.valeurs.some(function (x) { return x.st; }), avecVol = r.valeurs.some(function (x) { return x.vol != null; });
+    var l = avecStatut ? r.valeurs.filter(function (x) { return x.st === 'T'; }) : r.valeurs.slice();
+    var tri = ui.coteTri || (avecVol ? 'vol' : 'nom'), mien = nomsPF();
+    l.sort(function (a, b) {
+      if (tri === 'vol') return (b.vol || 0) - (a.vol || 0);
+      if (tri === 'var') return (b.v || 0) - (a.v || 0);
+      return a.n.localeCompare(b.n, 'fr');
+    });
+    var nb = function (x, d) { return x == null ? '—' : x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    var vol = function (x) { return x == null ? '—' : x >= 1e6 ? nb(x / 1e6, 1) + ' M DH' : x >= 1e3 ? nb(x / 1e3, 0) + ' k DH' : nb(x, 0) + ' DH'; };
+    var bouton = function (k, t) { return '<button class="choix' + (tri === k ? ' actif' : '') + '" data-act="cotetri" data-arg="' + k + '">' + t + '</button>'; };
+    return page('Toutes les valeurs', l.length + ' valeurs' + (avecStatut ? ' au statut T' : '') + ' · ' + age(r.at) + '.',
+      '<div class="langues">' + (avecVol ? bouton('vol', 'Volume') : '') + bouton('var', 'Variation') + bouton('nom', 'Nom') + '</div>' +
+      '<div class="boite large titres cote">' + l.map(function (x) {
+        var cls = x.v > 0 ? 'haut' : x.v < 0 ? 'bas' : '';
+        return '<button class="titre" data-act="news" data-arg="' + esc(x.n) + '" aria-label="News de ' + esc(x.n) + '"><div class="titre-g"><b>' + (mien[x.n] ? '<span class="pastille-pf" title="Dans un portefeuille">●</span> ' : '') + esc(x.n) + ' <span class="fl">›</span></b>' +
+          (avecVol ? '<small>Volume ' + vol(x.vol) + (x.q != null ? ' · ' + nb(x.q, 0) + ' titres' : '') + '</small>' : '') + '</div>' +
+          '<div class="titre-d"><b>' + nb(x.c, 2) + ' DH</b><small class="' + cls + '">' + (x.v == null ? '—' : pc(x.v)) + '</small></div></button>';
+      }).join('') + '</div>' +
+      '<small>Source : ' + esc(r.source || 'Bourse de Casablanca') + '. ' + (avecStatut ? 'Seules les valeurs au statut T sont montrées. ' : 'Statut et volume indisponibles pour le moment : toutes les valeurs sont montrées. ') + '● = dans un de tes portefeuilles. Ce ne sont pas des conseils.</small>' + retour());
+  }
+  /* ---------- MASI année par année (Historique) : 10 dernières années, lues chez le facteur (/masi-annee, source FT) ---------- */
+  var masiAnnees = {}, masiAt = {};
+  function chargerMasiAnnee(a) {
+    if (!FACTEUR || masiAnnees[a] || Date.now() - (masiAt[a] || 0) < 30000) return;
+    masiAt[a] = Date.now();
+    fetch(FACTEUR + 'masi-annee?a=' + a).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.points || !r.points.length) { if (r && r.erreur) { masiAnnees[a] = { erreur: r.erreur }; if (ui.view === 'historique') render(); } return; }
+      masiAnnees[a] = r;
+      if (a < new Date().getFullYear()) { try { localStorage.setItem('bless-masi-' + a, JSON.stringify(r)); } catch (e) { /* plein */ } }
+      if (ui.view === 'historique') render();
+    }).catch(function () { masiAt[a] = 0; });
+  }
+  function grapheMasiAnnee() {
+    var an = new Date().getFullYear(), a = ui.masiA || an, ans = [];
+    for (var i = 9; i >= 0; i--) ans.push(an - i);
+    if (!masiAnnees[a]) { try { var g = JSON.parse(localStorage.getItem('bless-masi-' + a) || 'null'); if (g && g.points) masiAnnees[a] = g; } catch (e) { /* rien */ } }
+    chargerMasiAnnee(a);
+    var choix = '<div class="langues annees">' + ans.map(function (y) { return '<button class="choix' + (y === a ? ' actif' : '') + '" data-act="masian" data-arg="' + y + '">' + y + '</button>'; }).join('') + '</div>';
+    var r = masiAnnees[a];
+    if (!r) return choix + '<div class="boite large"><small>Lecture du MASI ' + a + '… (il faut internet)</small></div>';
+    if (r.erreur) return choix + '<div class="boite large"><small>MASI ' + a + ' indisponible pour le moment.</small></div>';
+    var d = r.points, W = 340, H = 180, g = 34, vs = d.map(function (x) { return x[1]; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+    if (mx === mn) { mx += 1; mn -= 1; }
+    var t0 = new Date(a, 0, 1).getTime(), t1 = new Date(a + 1, 0, 1).getTime();
+    function X(k) { var t = new Date(k + 'T12:00:00').getTime(); return g + (t - t0) / (t1 - t0) * (W - g - 6); }
+    function Y(v) { return 10 + (mx - v) * (H - 36) / (mx - mn); }
+    var pts = d.map(function (x) { return X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1); }).join(' ');
+    var prem = d[0], der = d[d.length - 1], ev = (der[1] - prem[1]) / prem[1] * 100;
+    var iMax = vs.indexOf(Math.max.apply(null, vs)), iMin = vs.indexOf(Math.min.apply(null, vs));
+    var mois = ['janv.', 'avr.', 'juil.', 'oct.'];
+    return choix + '<div class="graphe vie"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="MASI en ' + a + '">' +
+      [mx, (mx + mn) / 2, mn].map(function (v) { return '<line x1="' + g + '" x2="' + (W - 6) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (Y(v) + 4) + '" class="axe" text-anchor="end">' + (Math.round(v / 100) / 10).toLocaleString('fr-FR') + 'k</text>'; }).join('') +
+      [0, 3, 6, 9].map(function (m, i) { var x = X(a + '-' + String(m + 1).padStart(2, '0') + '-01'); return '<text x="' + x + '" y="' + (H - 6) + '" class="axe">' + mois[i] + '</text>'; }).join('') +
+      '<polyline points="' + X(prem[0]).toFixed(1) + ',' + (H - 26) + ' ' + pts + ' ' + X(der[0]).toFixed(1) + ',' + (H - 26) + '" class="aire"/>' +
+      '<polyline points="' + pts + '" class="courbe"/>' +
+      '<circle cx="' + X(der[0]) + '" cy="' + Y(der[1]) + '" r="4" class="point"/></svg>' +
+      '<div class="legende"><b class="' + (ev >= 0 ? 'haut' : 'bas') + '">' + (ev >= 0 ? '+' : '−') + Math.abs(ev).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %</b> en ' + a + (a === an ? ' (depuis le 1er janvier)' : '') +
+      ' · de ' + prem[1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' à ' + der[1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' pts' +
+      ' · plus haut ' + d[iMax][1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' (' + dateCourte(d[iMax][0]) + '), plus bas ' + d[iMin][1].toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' (' + dateCourte(d[iMin][0]) + ').</div></div>' +
+      '<small>Clôtures du MASI : ' + esc(r.source || 'Financial Times') + ', ' + d.length + ' séances.</small>';
   }
   function ligneMenu(act, arg, icone, titre, droite) {
     return '<button class="ligne menu" data-act="' + act + '" data-arg="' + arg + '"><span class="mi">' + svg(icone) + '</span><span class="mt">' + titre + '</span><b>' + (droite ? droite + ' ' : '') + '›</b></button>';
@@ -1797,7 +1888,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -1936,6 +2027,8 @@
     },
     activernotif: activerNotif,
     coupernotif: couperNotif,
+    cotetri: function (v) { ui.coteTri = v; render(); },
+    masian: function (v) { ui.masiA = +v; render(); },
     choixnotif: function (k) { state.notif.choix[k] = !choisi(k); save(); render(); },
     copier: function () {
       var t = lienPrise(), fini = function () { ui.msg = { text: 'Lien copié.' }; render(); };
@@ -2432,6 +2525,7 @@
   setInterval(function () { if (!document.hidden && (ui.view === 'main' || ui.view === 'marches')) chargerCours(); }, 60000 + 4000);
   /* Les « il y a … » avancent chaque minute sur Marchés aussi (sur Aujourd'hui, l'écran se redessine déjà chaque minute). */
   setInterval(function () { if (!document.hidden && ui.view === 'marches') redessiner(); }, 60000);
+  setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 60000 + 5000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
