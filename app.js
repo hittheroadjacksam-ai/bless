@@ -284,7 +284,7 @@
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
   var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
-    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -504,10 +504,24 @@
     var l = pfTous();
     return l.filter(function (q) { return q.p === (ui.pfP || 1); })[0] || l[0] || null;
   }
+  /* Séance de la Bourse de Casablanca : du lundi au vendredi, 9 h 30 - 15 h 30 (heure du Maroc). Jours fériés non connus. */
+  function seanceOuverte(d) {
+    d = d || new Date(); var j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
+    return j >= 1 && j <= 5 && mn >= 570 && mn <= 935;
+  }
+  function delaiBourse() { return seanceOuverte() ? 25000 : 55000; }
+  function heureSec(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
+  function etatBourse(at) {
+    var d = new Date(), ouv = seanceOuverte(d), j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
+    var reouv = (j >= 1 && j <= 5 && mn < 570) ? 'aujourd’hui à 9 h 30' : (j >= 1 && j <= 4) ? 'demain à 9 h 30' : 'lundi à 9 h 30';
+    return '<div class="etat-bourse' + (ouv ? ' ouverte' : '') + '"><span><b>' + (ouv ? '● Bourse ouverte' : '○ Bourse fermée') + '</b><small>' +
+      (ouv ? (at ? 'Cours de ' + heureSec(at) + ' · ' : '') + 'actualisés toutes les 30 secondes' : 'Derniers cours de la séance' + (at ? ' (' + hhmm(at) + ')' : '') + '. Réouverture ' + reouv + '.') +
+      '</small></span><button class="puce" data-act="actualiser" aria-label="Actualiser les cours">↻ Actualiser</button></div>';
+  }
   function chargerPF(force) {
     var n = state.notif;
     if (!FACTEUR || !marchesOn() || !n || !n.id || !n.cle) return;
-    if (!force && Date.now() - pfAt < 55000) return;
+    if (!force && Date.now() - pfAt < delaiBourse()) return;
     pfAt = Date.now();
     fetch(FACTEUR + 'pf?p=tous&id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r || !((r.pfs && r.pfs.some(function (q) { return q && q.v > 0; })) || r.v > 0)) return;
@@ -603,7 +617,7 @@
     var gold = p.vl && p.vl['ATTIJARI GOLD'];
     var ligne = function (a, b, cls) { return '<div class="rang" style="justify-content:space-between"><span>' + a + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + b + '</b></div>'; };
     return page(tous.length > 1 ? esc(p.nom) : 'Portefeuille', 'Mis à jour à ' + hhmm(p.recu || Date.now()) + (p.at ? ' · cours de ' + hhmm(p.at) : '') + '.',
-      choixPF + '<div class="boite large">' +
+      etatBourse(p.at) + choixPF + '<div class="boite large">' +
         ligne('Valeur aujourd’hui', dh(p.v)) +
         ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
         ligne('Prix d’achat (PRMP)', dh(p.achat)) +
@@ -653,8 +667,8 @@
     }).join('') + '</div>';
   }
   var coursAt = 0;
-  function chargerCours() {
-    if (!FACTEUR || !coursVisibles().length || Date.now() - coursAt < 55000) return;
+  function chargerCours(force) {
+    if (!FACTEUR || !coursVisibles().length || (!force && Date.now() - coursAt < delaiBourse())) return;
     coursAt = Date.now();
     fetch(FACTEUR + 'cours').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r) return;
@@ -1630,7 +1644,8 @@
   function vMarches() {
     var f = ficheFao();
     var cc = caseCours(true), pf = casePF();
-    return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.',
+    var pf0 = pfTous()[0];
+    return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.', etatBourse(pf0 && pf0.at) +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Dernier cours, variation et volume · touche une valeur pour ses news</small></span><b>›</b></button>' +
@@ -1641,13 +1656,13 @@
   /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
   var coteAt = 0;
   function chargerCote(force) {
-    if (!FACTEUR || (!force && Date.now() - coteAt < 55000)) return;
+    if (!FACTEUR || (!force && Date.now() - coteAt < delaiBourse())) return;
     coteAt = Date.now();
     fetch(FACTEUR + 'cote').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r || !r.valeurs || !r.valeurs.length) return;
       r.recu = Date.now();
       try { localStorage.setItem('bless-cote', JSON.stringify(r)); } catch (e) { /* plein */ }
-      if (ui.view === 'cote') render();
+      if (ui.view === 'cote' || ui.view === 'marches') render();
     }).catch(function () { coteAt = 0; });
   }
   function nomsPF() {
@@ -1671,6 +1686,7 @@
     var vol = function (x) { return x == null ? '—' : x >= 1e6 ? nb(x / 1e6, 1) + ' M DH' : x >= 1e3 ? nb(x / 1e3, 0) + ' k DH' : nb(x, 0) + ' DH'; };
     var bouton = function (k, t) { return '<button class="choix' + (tri === k ? ' actif' : '') + '" data-act="cotetri" data-arg="' + k + '">' + t + '</button>'; };
     return page('Toutes les valeurs', l.length + ' valeurs' + (avecStatut ? ' au statut T' : '') + ' · ' + age(r.at) + '.',
+      etatBourse(r.at) +
       '<div class="langues">' + (avecVol ? bouton('vol', 'Volume') : '') + bouton('var', 'Variation') + bouton('nom', 'Nom') + '</div>' +
       '<div class="boite large titres cote">' + l.map(function (x) {
         var cls = x.v > 0 ? 'haut' : x.v < 0 ? 'bas' : '';
@@ -2158,6 +2174,7 @@
       m.stock = { n: Math.round(v * 2) / 2, at: Date.now() }; save(); render();
     },
     stockoff: function () { var m = med(ui.doseMed); if (m) { delete m.stock; save(); render(); } },
+    actualiser: function () { chargerPF(true); chargerCours(true); chargerCote(true); ui.msg = null; render(); },
     imprimer: function () { preparerPDF(); },
     pdfpartager: function () {
       var f = ui.pdf && ui.pdf.fichier; if (!f) return preparerPDF();
@@ -2514,8 +2531,10 @@
     synchroniser(false);
     recupererPrises();
     chargerAvis();
-    chargerPF();
-    chargerCours();
+    chargerPF(Date.now() - pfAt > 15000);
+    chargerCours(Date.now() - coursAt > 15000);
+    if (ui.view === 'cote') chargerCote(true);
+    if (ui.view === 'cote' || ui.view === 'pf' || ui.view === 'marches') render();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
     if (ui.view === 'main' && m === 'soir' && state.evening !== today()) return ouvrir('soir');
@@ -2687,11 +2706,11 @@
   setInterval(Live.cours.tourner, 3000);
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
-  setInterval(function () { if (!document.hidden) chargerPF(); }, 60000 + 2000);
-  setInterval(function () { if (!document.hidden && (ui.view === 'main' || ui.view === 'marches')) chargerCours(); }, 60000 + 4000);
+  setInterval(function () { if (!document.hidden) chargerPF(); }, 10000);
+  setInterval(function () { if (!document.hidden && (ui.view === 'main' || ui.view === 'marches')) chargerCours(); }, 10000 + 500);
   /* Les « il y a … » avancent chaque minute sur Marchés aussi (sur Aujourd'hui, l'écran se redessine déjà chaque minute). */
   setInterval(function () { if (!document.hidden && ui.view === 'marches') redessiner(); }, 60000);
-  setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 60000 + 5000);
+  setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 10000 + 1000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
