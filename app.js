@@ -518,8 +518,10 @@
       (ouv ? (at ? 'Cours de ' + heureSec(at) + ' · ' : '') + 'actualisés toutes les 30 secondes' : 'Derniers cours de la séance' + (at ? ' (' + hhmm(at) + ')' : '') + '. Réouverture ' + reouv + '.') +
       '</small></span><button class="puce" data-act="actualiser" aria-label="Actualiser les cours">↻ Actualiser</button></div>';
   }
+  /* Accès aux portefeuilles : celui donné par le mot de passe (2e téléphone), sinon celui des notifications (1er téléphone). */
+  function accesPF() { var a = state.pfAcces; if (a && a.id && a.cle) return a; var n = state.notif; return n && n.id && n.cle ? n : null; }
   function chargerPF(force) {
-    var n = state.notif;
+    var n = accesPF();
     if (!FACTEUR || !marchesOn() || !n || !n.id || !n.cle) return;
     if (!force && Date.now() - pfAt < delaiBourse()) return;
     pfAt = Date.now();
@@ -570,7 +572,7 @@
   /* News d'un titre : le facteur cherche dans Google News et Bing News (français, arabe, anglais), Hespress et la presse marocaine, sur 12 mois, et garde le résultat 30 minutes. */
   var NEWS = {}, newsAt = {};
   function chargerNews(nom, force) {
-    var n = state.notif;
+    var n = accesPF();
     if (!FACTEUR || !n || !n.id || !n.cle || !nom) return;
     if (!force && Date.now() - (newsAt[nom] || 0) < 10 * 60000) return;
     newsAt[nom] = Date.now();
@@ -625,7 +627,7 @@
       '</div>' + titresPF(p) +
       '<small>Cours des actions : Bourse de Casablanca (TradingView en secours), relus chaque minute pendant la séance. ' +
       (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
-      'Quantités et prix d’achat (PRMP, frais compris) : relevé ' + (p.p > 1 ? '' : 'Wafa Bourse ') + 'du ' + dateCourte(p.releve) + ', puis tes achats et ventes envoyés à Claude.' +
+      'Quantités et prix d’achat (PRMP, frais compris) : relevé ' + (p.p > 1 ? '' : 'Wafa Bourse ') + (p.releve ? 'du ' + dateCourte(p.releve) : '') + ', puis tes achats et ventes envoyés à Claude.' +
       (p.manque && p.manque.length ? ' Cours introuvable aujourd’hui pour : ' + esc(p.manque.join(', ')) + ' (cours du relevé utilisé).' : '') + '</small>' + retour());
   }
 
@@ -1781,12 +1783,22 @@
         ligneMenu('voir', 'sante', 'coeur', 'Santé et sauvegarde', alerteSante() ? '⚠ à voir' : 'OK') +
       '</div><small class="centre">BLESS' + (ui.version ? ' · version ' + ui.version : '') + '</small>');
   }
+  function vPfAcces() {
+    var a = state.pfAcces, viaNotif = !a && accesPF();
+    var corps = a ? '<div class="encadre bon">✓ Ce téléphone est relié à tes portefeuilles (Z, M, T…). Ils s’affichent dans Finances et sur Aujourd’hui.</div>' +
+        '<button class="principalb" data-act="voir" data-arg="pf">Voir mes portefeuilles</button>' +
+        '<button class="lien" data-act="pfdelier">' + (ui.sure === 'pfdelier' ? 'Oui, retirer les portefeuilles de ce téléphone' : 'Retirer les portefeuilles de ce téléphone') + '</button>'
+      : (viaNotif ? '<div class="boite large"><small>Ce téléphone voit déjà tes portefeuilles grâce aux notifications. Le mot de passe sert seulement pour un autre téléphone.</small></div>' : '') +
+        '<form class="rang" data-act="pflier"><input id="pf-mdp" type="password" aria-label="Mot de passe des portefeuilles" placeholder="Mot de passe" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="bleu" type="submit">Ajouter</button></form>' +
+        '<small>Le mot de passe est vérifié par le facteur (ton serveur privé). Il n’est jamais gardé dans l’app ni sur GitHub.</small>';
+    return page('Portefeuilles', 'Afficher tes portefeuilles sur ce téléphone.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + corps + retour());
+  }
   function vReglages() {
     var l = [['masi', 'MASI'], ['or', 'Or'], ['brent', 'Pétrole Brent'], ['fao', 'Indice FAO']];
     return page('Réglages', 'Ce que BLESS affiche et t’envoie.',
       (marchesOn() ? '<h2>Affichés en haut de l’écran</h2>' : '') + (marchesOn() ? l : []).map(function (x) {
         return '<button class="ligne" data-act="montrer" data-arg="' + x[0] + '" aria-pressed="' + !!state.show[x[0]] + '"><span>' + x[1] + '</span><b>' + (state.show[x[0]] ? 'Affiché' : 'Masqué') + '</b></button>';
-      }).join('') + blocNotif() + blocAdhan() +
+      }).join('') + '<h2>Portefeuilles</h2>' + ligneMenu('voir', 'pfacces', 'marches', 'Mes portefeuilles sur ce téléphone', state.pfAcces ? '✓ reliés' : (accesPF() ? '✓' : 'à ajouter')) + blocNotif() + blocAdhan() +
       '<h2>Date hégirienne</h2><div class="rang hijri-reg"><button class="rond" data-act="hijri" data-arg="-1" aria-label="Un jour plus tôt">−</button><span>' + dateHijri(fromKey(today())) + '</span><button class="rond" data-act="hijri" data-arg="1" aria-label="Un jour plus tard">+</button></div>' +
       '<small>Calendrier Umm al-Qura. Au Maroc, le mois peut commencer un jour plus tard : ajuste ici.</small>' + retour());
   }
@@ -2044,7 +2056,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2175,6 +2187,26 @@
     },
     stockoff: function () { var m = med(ui.doseMed); if (m) { delete m.stock; save(); render(); } },
     actualiser: function () { chargerPF(true); chargerCours(true); chargerCote(true); ui.msg = null; render(); },
+    pflier: function () {
+      var champ = document.getElementById('pf-mdp'), mdp = champ ? champ.value : '';
+      if (!mdp) return;
+      if (!FACTEUR) { ui.msg = { text: 'Le facteur n’est pas joignable.' }; return render(); }
+      var acc = { id: auHasard(), cle: auHasard() };
+      ui.msg = { text: 'Vérification…' }; render();
+      fetch(FACTEUR + 'pf-lier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: acc.id, cle: acc.cle, mdp: mdp }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j }; }); })
+        .then(function (x) {
+          if (x.s === 200 && x.j.ok) {
+            state.pfAcces = acc; state.marches = true; save();
+            ui.msg = { text: 'C’est fait : tes portefeuilles arrivent.' }; pfAt = 0; chargerPF(true); render();
+          } else ui.msg = { text: x.s === 429 ? 'Trop d’essais. Réessaie dans une heure.' : x.s === 403 ? 'Mot de passe incorrect.' : 'Le facteur n’a pas pu répondre. Réessaie.' }, render();
+        }).catch(function () { ui.msg = { text: 'Pas de connexion. Réessaie.' }; render(); });
+    },
+    pfdelier: function () {
+      if (ui.sure !== 'pfdelier') { ui.sure = 'pfdelier'; return render(); }
+      ui.sure = null; delete state.pfAcces; try { localStorage.removeItem(PKEY); } catch (e) { /* rien */ }
+      save(); ui.msg = { text: 'Portefeuilles retirés de ce téléphone.' }; render();
+    },
     imprimer: function () { preparerPDF(); },
     pdfpartager: function () {
       var f = ui.pdf && ui.pdf.fichier; if (!f) return preparerPDF();
