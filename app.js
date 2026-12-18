@@ -562,7 +562,7 @@
     }).sort(function (a, b) { return b.val - a.val; });
     return '<div class="boite large titres">' + l.map(function (x) {
       var t = x.t, cls = x.pct >= 0 ? 'haut' : 'bas';
-      return '<button class="titre" data-act="news" data-arg="' + esc(t.n) + '" aria-label="News de ' + esc(t.n) + '"><div class="titre-g"><b>' + esc(t.n) + ' <span class="fl">›</span></b>' +
+      return '<button class="titre' + (ui.pfTitre === t.n ? ' vise' : '') + '" data-act="news" data-arg="' + esc(t.n) + '" aria-label="News de ' + esc(t.n) + '"><div class="titre-g"><b>' + esc(t.n) + ' <span class="fl">›</span></b>' +
         '<small>' + nb(t.c) + ' DH' + (t.fonds ? ' (VL)' : (t.v ? ' · ' + pc(t.v) + ' jour' : '')) + '</small>' +
         '<small>acheté ' + nb(t.prmp) + ' DH × ' + t.q.toLocaleString('fr-FR') + '</small>' +
         (t.pe || t.pb ? '<small>P/E ' + (t.pe ? t.pe.toLocaleString('fr-FR') : '—') + ' · P/B ' + (t.pb ? t.pb.toLocaleString('fr-FR') : '—') + '</small>' : '') + '</div>' +
@@ -1648,9 +1648,9 @@
     var cc = caseCours(true), pf = casePF();
     var pf0 = pfTous()[0];
     return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.', etatBourse(pf0 && pf0.at) +
+      '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
-      '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Dernier cours, variation et volume · touche une valeur pour ses news</small></span><b>›</b></button>' +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
@@ -1682,21 +1682,28 @@
     l.sort(function (a, b) {
       if (tri === 'vol') return (b.vol || 0) - (a.vol || 0);
       if (tri === 'var') return (b.v || 0) - (a.v || 0);
+      if (tri === 'varb') return (a.v || 0) - (b.v || 0);
       return a.n.localeCompare(b.n, 'fr');
     });
     var nb = function (x, d) { return x == null ? '—' : x.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); };
     var vol = function (x) { return x == null ? '—' : x >= 1e6 ? nb(x / 1e6, 1) + ' M DH' : x >= 1e3 ? nb(x / 1e3, 0) + ' k DH' : nb(x, 0) + ' DH'; };
     var bouton = function (k, t) { return '<button class="choix' + (tri === k ? ' actif' : '') + '" data-act="cotetri" data-arg="' + k + '">' + t + '</button>'; };
+    var boutonVar = '<button class="choix' + (tri === 'var' || tri === 'varb' ? ' actif' : '') + '" data-act="cotetri" data-arg="' + (tri === 'var' ? 'varb' : 'var') + '" aria-label="Trier par variation">' +
+      (tri === 'varb' ? 'Variation ▼ baisses en haut' : tri === 'var' ? 'Variation ▲ hausses en haut' : 'Variation') + '</button>';
     return page('Toutes les valeurs', l.length + ' valeurs' + (avecStatut ? ' au statut T' : '') + ' · ' + age(r.at) + '.',
       etatBourse(r.at) +
-      '<div class="langues">' + (avecVol ? bouton('vol', 'Volume') : '') + bouton('var', 'Variation') + bouton('nom', 'Nom') + '</div>' +
+      '<div class="langues">' + (avecVol ? bouton('vol', 'Volume') : '') + boutonVar + bouton('nom', 'Nom') + '</div>' +
+      (tri === 'var' || tri === 'varb' ? '<small class="astuce">Touche encore « Variation » pour inverser l’ordre.</small>' : '') +
       '<div class="boite large titres cote">' + l.map(function (x) {
         var cls = x.v > 0 ? 'haut' : x.v < 0 ? 'bas' : '';
-        return '<button class="titre" data-act="news" data-arg="' + esc(x.n) + '" aria-label="News de ' + esc(x.n) + '"><div class="titre-g"><b>' + (mien[x.n] ? '<span class="pastille-pf" title="Dans un portefeuille">●</span> ' : '') + esc(x.n) + ' <span class="fl">›</span></b>' +
-          (avecVol ? '<small>Volume ' + vol(x.vol) + (x.q != null ? ' · ' + nb(x.q, 0) + ' titres' : '') + '</small>' : '') + '</div>' +
-          '<div class="titre-d"><b>' + nb(x.c, 2) + ' DH</b><small class="' + cls + '">' + (x.v == null ? '—' : pc(x.v)) + '</small></div></button>';
+        var aMoi = !!mien[x.n], ouvert = aMoi && ui.coteChoix === x.n;
+        return '<button class="titre' + (ouvert ? ' ouvert' : '') + '" data-act="' + (aMoi ? 'cotechoix' : 'news') + '" data-arg="' + esc(x.n) + '" aria-label="' + (aMoi ? 'News ou portefeuille : ' : 'News de ') + esc(x.n) + '"><div class="titre-g"><b>' + (aMoi ? '<span class="pastille-pf" title="Dans un portefeuille">●</span> ' : '') + esc(x.n) + ' <span class="fl">›</span></b>' +
+          (x.q != null ? '<small>' + nb(x.q, 0) + ' titres échangés</small>' : '') + '</div>' +
+          '<div class="titre-d"><b>' + nb(x.c, 2) + ' DH</b><small class="' + cls + '">' + (x.v == null ? '—' : pc(x.v)) + '</small>' +
+          '<small class="vol">vol. ' + (x.vol != null ? vol(x.vol) : '—') + '</small></div></button>' +
+          (ouvert ? '<div class="cote-choix"><button class="puce" data-act="news" data-arg="' + esc(x.n) + '">📰 News</button><button class="puce" data-act="cotepf" data-arg="' + esc(x.n) + '">💼 Portefeuille</button></div>' : '');
       }).join('') + '</div>' +
-      '<small>Source : ' + esc(r.source || 'Bourse de Casablanca') + '. ' + (avecStatut ? 'Seules les valeurs au statut T sont montrées. ' : 'Statut et volume indisponibles pour le moment : toutes les valeurs sont montrées. ') + '● = dans un de tes portefeuilles. Ce ne sont pas des conseils.</small>' + retour());
+      '<small>Source : ' + esc(r.source || 'Bourse de Casablanca') + '. ' + (avecStatut ? 'Seules les valeurs au statut T sont montrées. ' : (avecVol ? 'Statut indisponible pour le moment : toutes les valeurs sont montrées. ' : 'Statut et volume indisponibles pour le moment (la Bourse bloque la lecture automatique) : toutes les valeurs sont montrées, « vol. — » = volume inconnu. ')) + '● = dans un de tes portefeuilles. Ce ne sont pas des conseils.</small>' + retour());
   }
   /* ---------- MASI année par année (Historique) : 10 dernières années, lues chez le facteur (/masi-annee, source FT) ---------- */
   var masiAnnees = {}, masiAt = {};
@@ -2221,7 +2228,15 @@
     },
     activernotif: activerNotif,
     coupernotif: couperNotif,
-    cotetri: function (v) { ui.coteTri = v; render(); },
+    cotetri: function (v) { ui.coteTri = v; ui.coteChoix = null; render(); },
+    cotechoix: function (v) { ui.coteChoix = ui.coteChoix === v ? null : v; render(); },
+    cotepf: function (v) {
+      var l = pfTous(), q = l.filter(function (p) { return (p.titres || []).some(function (t) { return t.n === v; }); })[0];
+      if (q) ui.pfP = q.p;
+      ui.pfTitre = v; ui.coteChoix = null; ouvrir('pf');
+      setTimeout(function () { var e = document.querySelector('.titre.vise'); if (e) e.scrollIntoView({ block: 'center' }); }, 60);
+      setTimeout(function () { ui.pfTitre = null; }, 8000);
+    },
     masian: function (v) { ui.masiA = +v; render(); },
     masip: function (v) { ui.masiP = v; render(); },
     choixnotif: function (k) { state.notif.choix[k] = !choisi(k); save(); render(); },

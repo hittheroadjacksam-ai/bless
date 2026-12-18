@@ -701,3 +701,8 @@ small.centre { text-align: center; }
 .etat-bourse.ouverte b { color: #1F9B3B; }
 .etat-bourse small { font-size: 12px; color: var(--second); }
 .etat-bourse .puce { flex: none; }
+/* mc-30 : cote */
+.cote .titre-d .vol { font-size: 11px; color: var(--second); }
+.cote .titre.ouvert { background: var(--clair); }
+.cote-choix { display: flex; gap: 8px; justify-content: flex-end; padding: 4px 8px 10px; }
+.titres .titre.vise { outline: 2.5px solid var(--bleu); border-radius: 12px; background: var(--clair); }
