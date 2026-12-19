@@ -1703,11 +1703,86 @@
     var pf0 = pfTous()[0];
     return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.', etatBourse(pf0 && pf0.at) +
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
+      '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
+      blocMarcheNews() +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
+  }
+  /* ---------- News du marché (Finances) : Maroc d'abord, puis monde. Choisies par le facteur toutes les 20 min (/marche-news). ---------- */
+  var mnAt = 0, calAt = 0;
+  function chargerMarcheNews(force) {
+    if (!FACTEUR || (!force && Date.now() - mnAt < 5 * 60000)) return;
+    mnAt = Date.now();
+    fetch(FACTEUR + 'marche-news').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || (!(r.maroc || []).length && !(r.monde || []).length)) return;
+      r.recu = Date.now();
+      try { localStorage.setItem('bless-mnews', JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'marches' || ui.view === 'mnews') render();
+    }).catch(function () { mnAt = 0; });
+  }
+  function ligneNewsMarche(x) {
+    var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
+    return '<a class="nouv" href="' + esc(x.lien) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + ilya(x.d) : '') + '</small></a>';
+  }
+  var MN_MONTRE = 6;
+  function blocMarcheNews() {
+    chargerMarcheNews();
+    var r = lireCache('bless-mnews');
+    if (!r) return '<h2>News du marché</h2><div class="boite large"><small>Lecture des news… (il faut internet)</small></div>';
+    var part = function (cle, titre) {
+      var l = r[cle] || [];
+      return '<h3 class="mn-titre">' + titre + '</h3><div class="boite large news">' +
+        (l.length ? l.slice(0, MN_MONTRE).map(ligneNewsMarche).join('') : '<small>Pas de news pour le moment.</small>') +
+        (l.length > MN_MONTRE ? '<button class="lien mn-plus" data-act="mnews" data-arg="' + cle + '">Voir les ' + l.length + ' news ›</button>' : '') + '</div>';
+    };
+    return '<h2>News du marché</h2>' + part('maroc', '🇲🇦 Maroc · Bourse de Casablanca') + part('monde', '🌍 International') +
+      '<small>Choisies toutes les 20 min parmi les médias reconnus (Médias24, Boursenews, L’Économiste, Challenge, AMMC… ; Reuters, Les Echos, Boursorama…), 3 derniers jours, sans doublons. Ce ne sont pas des conseils.</small>';
+  }
+  function vMNews() {
+    chargerMarcheNews();
+    var r = lireCache('bless-mnews'), cle = ui.mnCote === 'monde' ? 'monde' : 'maroc';
+    if (!r) return page('News du marché', 'Lecture des news…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    var bouton = function (k, t) { return '<button class="choix' + (cle === k ? ' actif' : '') + '" data-act="mnews" data-arg="' + k + '">' + t + ' ' + (r[k] || []).length + '</button>'; };
+    var l = r[cle] || [];
+    return page('News du marché', 'Les 3 derniers jours · choisies ' + age(r['at_' + cle] || r.at) + '.',
+      '<div class="langues">' + bouton('maroc', '🇲🇦 Maroc') + bouton('monde', '🌍 International') + '</div>' +
+      '<div class="boite large news">' + (l.length ? l.map(ligneNewsMarche).join('') : '<small>Pas de news pour le moment.</small>') + '</div>' +
+      '<small>« Officiel » = communiqué ou source AMMC / Bourse. « À confirmer » = le titre parle de sources ou de rumeur. Le reste est de la presse : à vérifier avant d’agir. Ce ne sont pas des conseils.</small>' + retour());
+  }
+  /* ---------- Calendrier économique : forte importance (3 étoiles), États-Unis, zone euro, Maroc (/calendrier) ---------- */
+  function chargerCal(force) {
+    if (!FACTEUR || (!force && Date.now() - calAt < 30 * 60000)) return;
+    calAt = Date.now();
+    fetch(FACTEUR + 'calendrier').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.liste) return;
+      try { localStorage.setItem('bless-cal', JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'calendrier') render();
+    }).catch(function () { calAt = 0; });
+  }
+  var DRAPEAU = { US: '🇺🇸', UE: '🇪🇺', MA: '🇲🇦' };
+  function heureMaroc(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }).replace(':', ' h '); }
+  function jourMaroc(t) { return new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Casablanca' }); }
+  function vCalendrier() {
+    chargerCal();
+    var r = lireCache('bless-cal');
+    if (!r) return page('Calendrier économique', 'Lecture…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    var maintenant = Date.now(), jours = [], par = {};
+    r.liste.forEach(function (e) { var j = jourMaroc(e.t); if (!par[j]) { par[j] = []; jours.push(j); } par[j].push(e); });
+    var aMaroc = r.liste.some(function (e) { return e.z === 'MA'; });
+    return page('Calendrier économique', '★★★ forte importance · États-Unis, zone euro, Maroc · heure du Maroc.',
+      (jours.length ? jours.map(function (j) {
+        return '<h3 class="mn-titre">' + j.charAt(0).toUpperCase() + j.slice(1) + '</h3><div class="boite large cal">' + par[j].map(function (e) {
+          var passe = Date.parse(e.t) < maintenant - 3600000;
+          var chiffres = (e.prev ? 'prévu ' + esc(e.prev) : '') + (e.prev && e.avant ? ' · ' : '') + (e.avant ? 'avant ' + esc(e.avant) : '');
+          return '<div class="cal-ligne' + (passe ? ' passe' : '') + '"><span class="cal-h">' + heureMaroc(e.t) + '</span><span class="cal-d">' + (DRAPEAU[e.z] || '') + '</span>' +
+            '<span class="cal-n"><b>' + esc(e.n) + '</b>' + (chiffres ? '<small>' + chiffres + '</small>' : '') + '</span><span class="etoiles">★★★</span></div>';
+        }).join('') + '</div>';
+      }).join('') : '<div class="boite large"><small>Aucun événement 3 étoiles pour le moment.</small></div>') +
+      (aMaroc ? '' : '<div class="note">🇲🇦 Maroc : Bank Al-Maghrib n’a pas encore publié les dates 2027 de son Conseil (taux directeur). Elles seront ajoutées dès leur publication. Les grandes news marocaines restent dans Finances.</div>') +
+      '<small>Chiffres américains et européens (inflation, emploi, PIB…) : ForexFactory, publiés chaque dimanche pour la semaine qui commence ; « prévu » = prévision des économistes. Réunions de la Fed et de la BCE : calendriers officiels 2027 (federalreserve.gov, ecb.europa.eu), heure de l’annonce. Ce ne sont pas des conseils.</small>' + retour());
   }
   /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
   var coteAt = 0;
@@ -2117,7 +2192,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2284,6 +2359,7 @@
     },
     activernotif: activerNotif,
     coupernotif: couperNotif,
+    mnews: function (v) { ui.mnCote = v; if (ui.view === 'mnews') render(); else ouvrir('mnews'); },
     cotetri: function (v) { ui.coteTri = v; ui.coteChoix = null; render(); },
     cotechoix: function (v) { ui.coteChoix = ui.coteChoix === v ? null : v; render(); },
     cotepf: function (v) {
@@ -2638,6 +2714,8 @@
     chargerPF(Date.now() - pfAt > 15000);
     chargerCours(Date.now() - coursAt > 15000);
     if (ui.view === 'cote') chargerCote(true);
+    if (ui.view === 'marches' || ui.view === 'mnews') chargerMarcheNews(true);
+    if (ui.view === 'calendrier') chargerCal(true);
     if (ui.view === 'cote' || ui.view === 'pf' || ui.view === 'marches') render();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
