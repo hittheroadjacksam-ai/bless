@@ -1,5 +1,5 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-30';
+const VERSION = 'mc-31';
 const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2'];
 
@@ -39,8 +39,33 @@ self.addEventListener('push', (e) => {
   const prevenir = (m.tag || '').indexOf('prise:') === 0
     ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((c) => c.postMessage({ prise: 'oui' })))
     : Promise.resolve();
-  e.waitUntil(Promise.all([montrer, prevenir]));
+  e.waitUntil(Promise.all([montrer, prevenir, garder(m)]));
 });
+/* mc-31 : chaque notification (sauf les salats) est gardée pour la cloche de l'accueil, 7 jours, 80 au plus. */
+function journalDB() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('bless-journal', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('notifs', { keyPath: 'id', autoIncrement: true });
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+function garder(m) {
+  const tag = m.tag || '';
+  if (tag === 'salat' || tag.indexOf('adhan:') === 0) return Promise.resolve();
+  const n = { at: Date.now(), titre: String(m.titre || 'BLESS').slice(0, 200), texte: String(m.texte || '').slice(0, 800), tag: tag.slice(0, 80) };
+  return journalDB().then((db) => new Promise((ok) => {
+    const tx = db.transaction('notifs', 'readwrite'), st = tx.objectStore('notifs');
+    st.add(n);
+    const tous = st.getAll();
+    tous.onsuccess = () => {
+      const l = tous.result.sort((a, b) => b.at - a.at), limite = Date.now() - 7 * 86400000;
+      l.forEach((x, i) => { if (i >= 80 || x.at < limite) st.delete(x.id); });
+    };
+    tx.oncomplete = () => { db.close(); ok(); }; tx.onerror = () => { db.close(); ok(); };
+  })).then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .then((l) => l.forEach((c) => c.postMessage({ journal: 1 })))
+    .catch(() => { /* rien : la notification s'affiche quand même */ });
+}
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const t = e.notification.tag || '', adhan = t.indexOf('adhan:') === 0 ? t.slice(6) : null;

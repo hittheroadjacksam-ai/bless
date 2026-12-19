@@ -706,3 +706,15 @@ small.centre { text-align: center; }
 .cote .titre.ouvert { background: var(--clair); }
 .cote-choix { display: flex; gap: 8px; justify-content: flex-end; padding: 4px 8px 10px; }
 .titres .titre.vise { outline: 2.5px solid var(--bleu); border-radius: 12px; background: var(--clair); }
+
+/* mc-31 : la cloche montre aussi les notifications reçues (sauf salats) */
+.panneau.cloche { width: min(340px, calc(100% - 32px)); }
+.panneau.cloche h2.sep { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--bord); }
+.notifs { display: flex; flex-direction: column; gap: 6px; }
+.notif { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: var(--clair); border: 0; border-radius: 12px; padding: 9px 10px; font: inherit; color: inherit; font-size: 14px; }
+.notif small { opacity: .75; font-size: 11.5px; }
+.notif strong { font-size: 14px; line-height: 1.25; }
+.notif span { font-size: 13px; line-height: 1.3; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.notif.ouverte span { display: block; -webkit-line-clamp: unset; }
+.notif.neuve { box-shadow: inset 3px 0 0 #B42318; }
+.vide-notif { font-size: 13px; opacity: .8; margin: 0; }

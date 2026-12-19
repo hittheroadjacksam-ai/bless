@@ -696,6 +696,59 @@
     var ma = (r && r.liste || []).filter(function (a) { return finMarche(a.date) > now; }).map(function (a) { return { id: a.id, type: 'Marché', nom: a.nom, date: 'Plis : ' + a.date }; });
     return bc.concat(ma);
   }
+  /* mc-31 : les notifications reçues (gardées par sw.js, sauf les salats), montrées dans la cloche. */
+  var JOURNAL = [], JVU = 'bless-journal-vu';
+  function journalDB() {
+    return new Promise(function (ok, ko) {
+      if (!window.indexedDB) return ko(new Error('pas de base'));
+      var r = indexedDB.open('bless-journal', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('notifs', { keyPath: 'id', autoIncrement: true }); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
+    });
+  }
+  function chargerJournal() {
+    journalDB().then(function (db) {
+      var tx = db.transaction('notifs', 'readonly'), q = tx.objectStore('notifs').getAll();
+      q.onsuccess = function () {
+        var l = (q.result || []).filter(function (x) { return x.tag !== 'salat' && String(x.tag || '').indexOf('adhan:') !== 0; }).sort(function (a, b) { return b.at - a.at; });
+        var change = l.length !== JOURNAL.length || (l[0] && JOURNAL[0] && l[0].id !== JOURNAL[0].id);
+        JOURNAL = l; db.close();
+        if (change) redessiner();
+      };
+    }).catch(function () { /* pas de base : la cloche montre seulement les marchés */ });
+  }
+  function journalVu() { return Number(localStorage.getItem(JVU) || 0); }
+  function journalNeufs() { var v = journalVu(); return JOURNAL.filter(function (x) { return x.at > v; }).length; }
+  function marquerJournalLu() { try { localStorage.setItem(JVU, String(Date.now())); } catch (e) { /* plein */ } }
+  function effacerJournal() {
+    JOURNAL = [];
+    journalDB().then(function (db) { var tx = db.transaction('notifs', 'readwrite'); tx.objectStore('notifs').clear(); tx.oncomplete = function () { db.close(); }; }).catch(function () {});
+  }
+  function genreNotif(tag) {
+    tag = String(tag || '');
+    if (tag === 'flash') return 'Flash news';
+    if (tag.indexOf('news:') === 0) return 'News PF';
+    if (tag === 'pluie') return 'Pluie';
+    if (tag === 'medoc' || tag === 'stock' || tag === 'prise-info' || tag.indexOf('prise:') === 0) return 'Médocs';
+    if (tag === 'ayah') return 'Ayah';
+    if (tag === 'mot') return 'Mot du soir';
+    if (tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0) return 'Marchés';
+    if (tag === 'marches') return 'Marchés publics';
+    return 'BLESS';
+  }
+  function quandNotif(at) {
+    var k = L.dayKey(new Date(at)), t = today();
+    return (k === t ? 'Aujourd’hui' : k === L.addDays(t, -1) ? 'Hier' : dateCourte(k)) + ' · ' + hhmm(at).replace(':', ' h ');
+  }
+  function corpsJournal() {
+    var vu = ui.journalVuAvant || 0;
+    if (!JOURNAL.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
+    return '<div class="notifs">' + JOURNAL.map(function (x) {
+      return '<button class="notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '') + '" data-act="notifvoir" data-arg="' + x.id + '">' +
+        '<small><b>' + genreNotif(x.tag) + '</b> · ' + quandNotif(x.at) + '</small>' +
+        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span>' + esc(x.texte) + '</span>' : '') + '</button>';
+    }).join('') + '</div><button class="secondaire" data-act="notifeffacer">Effacer la liste</button>';
+  }
   var avisAt = 0;
   function chargerAvis() {
     if (!marchesOn() || !FACTEUR || Date.now() - avisAt < 30 * 60000) return;
@@ -729,7 +782,7 @@
   }
   function entete(p) {
     var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
-    var neufs = avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length;
+    var neufs = (marchesOn() ? avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length : 0) + journalNeufs();
     var f = ficheFao();
     return '<header>' +
       '<div class="col">' +
@@ -744,7 +797,7 @@
       '<div class="col droite">' +
         '<div class="rang">' +
           boutonMeteo() +
-          (marchesOn() ? '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Avis Sefrou INDH : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + neufs + '</span>' : '') + '</button>' : '') +
+          '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Notifications et marchés : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + (neufs > 99 ? '99+' : neufs) + '</span>' : '') + '</button>' +
         '</div>' +
         caseCours() +
         (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
@@ -792,7 +845,8 @@
         }).join('') +
         '<small>Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien) s’ajoutent ici dès que les Habous confirment leur date.</small></div>';
     }
-    if (ui.panel === 'avis') return '<div class="panneau droit" role="dialog" aria-label="Avis Sefrou INDH"><h2>Sefrou · INDH</h2>' + corpsAvis() + '</div>';
+    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><h2>Notifications</h2>' + corpsJournal() +
+      (marchesOn() ? '<h2 class="sep">Sefrou · INDH</h2>' + corpsAvis() : '') + '</div>';
     return '';
   }
   function message(x) {
@@ -2167,10 +2221,12 @@
     panneau: function (p) {
       ui.panel = ui.panel === p ? null : p;
       ui.msg = null;
-      if (p === 'avis' && ui.panel) { avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) state.seen.avis.push(a.id); }); save(); }
+      if (p === 'avis' && ui.panel) { avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) state.seen.avis.push(a.id); }); save(); ui.journalVuAvant = journalVu(); ui.notifOuverte = null; marquerJournalLu(); }
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
+    notifvoir: function (id) { ui.notifOuverte = ui.notifOuverte === Number(id) ? null : Number(id); render(); },
+    notifeffacer: function () { if (confirm('Effacer toutes les notifications de la liste ?')) { effacerJournal(); render(); } },
     cible: function (arg) {
       var p = arg.split(':'), c = { day: p[0], slot: p[1] };
       var auto = L.placer(state, ui.chosen || new Date(), idsCoches());
@@ -2578,6 +2634,7 @@
     synchroniser(false);
     recupererPrises();
     chargerAvis();
+    chargerJournal();
     chargerPF(Date.now() - pfAt > 15000);
     chargerCours(Date.now() - coursAt > 15000);
     if (ui.view === 'cote') chargerCote(true);
@@ -2775,6 +2832,7 @@
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) {
     if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan);
     if (ev.data && ev.data.prise) recupererPrises(ev.data.prise === 'oui' ? null : ev.data.prise);
+    if (ev.data && ev.data.journal) chargerJournal();
   });
   lireVersion();
   Live.son().then(function (u) { monAdhan = u; }).catch(function () {});
