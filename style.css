@@ -954,3 +954,37 @@ h2.r-cat small { display: block; font-size: 12px; font-weight: 600; color: var(-
 a.r-lien { display: block; text-align: center; text-decoration: none; margin-top: 8px; }
 @media (max-width: 360px) { .r-conseils { grid-template-columns: 1fr; } }
 @media (max-width: 360px) { .raccourcis { gap: 3px; } .tuile { padding: 6px 0 5px; border-radius: 13px; } .tuile .ico3d { width: 27px; height: 27px; } .tuile > span:not(.pastille):not(.lect-onde) { font-size: 10px; letter-spacing: -.3px; } }
+
+/* ---------- mc-36 : albums, pochettes, sourate des récitations ---------- */
+.piste-poch { position: relative; flex: none; width: 44px; height: 44px; border-radius: 9px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
+.piste-poch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.piste-poch i { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.28); color: #fff; }
+.piste-poch i svg { width: 18px; height: 18px; }
+.piste.avec-sourate { flex-wrap: wrap; }
+.sourate-liens, .sourate-choix { flex-basis: 100%; display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 9px 46px; }
+.sourate-liens .puce { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.puce.verte { border-color: #2f9e62; color: var(--texte); }
+.sourate-choix select { font: inherit; font-size: 16px; padding: 7px; border-radius: 10px; max-width: 100%; }
+.albums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.album { display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; padding: 0; color: inherit; font: inherit; min-width: 0; }
+.album b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.album small { color: var(--second); }
+.alb-poch { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.3); }
+.alb-poch img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.alb-poch b { font-size: 44px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.album:active .alb-poch { transform: scale(.97); }
+.alb-tete { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.alb-poch.grand { width: 132px; flex: none; }
+.alb-infos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.alb-infos h2 { margin: 0; font-size: 21px; overflow-wrap: anywhere; }
+.alb-infos small { color: var(--second); }
+.alb-renommer { display: flex; gap: 6px; } .alb-renommer input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 8px; border-radius: 10px; }
+.alb-outils { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.alb-outils .puce { min-height: 36px; font-size: 13px; color: var(--texte); }
+.puce.danger { color: var(--rouge); }
+.alb-choix { display: flex; flex-direction: column; gap: 6px; }
+.alb-coche { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--trait); background: none; color: inherit; font: inherit; }
+.alb-coche span { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--bord); font-weight: 800; }
+.alb-coche.on { border-color: var(--bleu); } .alb-coche.on span { background: var(--bleu); color: #fff; border-color: var(--bleu); }
+.alb-coche b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aide-verrou ol { margin: 6px 0 6px 18px; padding: 0; }

@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [] };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [] };
   }
   function load() {
     var raw = null;
@@ -743,7 +743,7 @@
     var tag = String(x.tag || '');
     if (x.lien) return { mot: 'Lire l’article', aller: function () {} };
     if (x.liens && x.liens.length) return null;
-    if (tag.indexOf('news:') === 0 && tag.length > 5) return { mot: 'Voir les news', aller: function () { ACT.news(tag.slice(5)); } };
+    if (tag.indexOf('news:') === 0 && tag.length > 5) return { mot: 'Voir les news', aller: function () { ACT.news(tag.slice(5).replace(/:\d+$/, '')); } };
     if (tag === 'pluie') return { mot: 'Voir la pluie', aller: function () { ouvrir('pluie'); } };
     if (tag === 'meteo') return { mot: 'Voir la météo', aller: function () { ui.panel = 'meteo'; render(); } };
     if ((tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0 || tag === 'marches') && marchesOn()) return { mot: 'Voir Finances', aller: function () { ouvrir('marches'); } };
@@ -1332,7 +1332,47 @@
   function mesSons(g) { return (state.sons || []).filter(function (x) { return x.genre === g; }); }
   function minSec(t) { t = Math.max(0, Math.round(t || 0)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
   function taillePlace(o) { return o >= 1048576 ? (o / 1048576).toFixed(o >= 10485760 ? 0 : 1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
-  Sons.nommer(function (id) { return (state.sons || []).filter(function (x) { return x.id === id; })[0] || null; });
+  Sons.nommer(function (id) {
+    var x = (state.sons || []).filter(function (y) { return y.id === id; })[0];
+    return x ? { nom: x.nom, artiste: x.artiste || '', image: pochetteSon(x.id) } : null;
+  });
+  /* mc-36 : pochettes (morceaux et albums), gardées dans la mémoire de BLESS sous « pochette:<id> ». */
+  var POCH = {}, pochAttente = null;
+  function pochetteSon(id) {
+    if (POCH[id] !== undefined) return POCH[id];
+    POCH[id] = '';
+    Sons.lire('pochette:' + id).then(function (b) {
+      if (!b) return;
+      POCH[id] = URL.createObjectURL(b);
+      if (!pochAttente) pochAttente = setTimeout(function () { pochAttente = null; var a = document.activeElement; if (/^(musique|album|coran)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 60);
+    }).catch(function () {});
+    return '';
+  }
+  function poserPochette(id, img) {
+    return Sons.reduire(img).then(function (b) {
+      if (!b) throw new Error('image');
+      return Sons.garder('pochette:' + id, b).then(function () { if (POCH[id]) URL.revokeObjectURL(POCH[id]); POCH[id] = URL.createObjectURL(b); });
+    });
+  }
+  /* Reconnaître la sourate d'une récitation d'après son nom ou son titre (ex. « 001.mp3 », « Sourate Al-Baqara », « سورة الكهف »). */
+  function simple(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed\u08f0-\u08f2]/g, '').toLowerCase().replace(/\b(al|an|ar|as|at|ad|adh|az|ash|ath)[- ]/g, '').replace(/[^a-z0-9\u0621-\u064a]+/g, ''); }
+  function devinerSourate(x) {
+    if (!CORAN) return undefined;
+    var txt = [x.titre, x.nomFichier, x.nom].filter(Boolean).join(' '), best = 0, bl = 0;
+    var sans = simple(txt.replace(/سورة|sourate|surah|surat|sura/gi, ''));
+    CORAN.forEach(function (c, i) {
+      [simple(c[1]), simple(c[0]).replace(/^ال/, '')].forEach(function (n) { if (n.length >= 3 && sans.indexOf(n) >= 0 && n.length > bl) { best = i + 1; bl = n.length; } });
+    });
+    if (best) return best;
+    /* orthographes voisines (Fatiha / Fatihah, Yaseen / Yasin) : on compare les consonnes, mot par mot */
+    var sq = function (w) { return simple(w).replace(/[aeiouyh]/g, '').replace(/(.)\1+/g, '$1'); };
+    var mots = txt.replace(/سورة|sourate|surah|surat|sura/gi, ' ').replace(/\b(al|an|ar|as|at|ad|adh|az|ash|ath)[- ]/gi, '').split(/[^A-Za-z']+/).filter(Boolean).map(sq);
+    var dit = /سورة|sourate|surah|surat|sura/i.test(txt);   /* noms très courts (Ya-Sin, Ta-Ha) : seulement si le mot « sourate » est là */
+    CORAN.forEach(function (c, i) { var k = sq(c[1].replace(/^[A-Za-z]{1,3}-/, '')); if (!best && (k.length >= 3 || (dit && k.length === 2)) && mots.indexOf(k) >= 0) best = i + 1; });
+    if (best) return best;
+    var m = /(?:^|[^\d])(\d{1,3})(?:[^\d]|$)/.exec(x.nomFichier || x.nom || '');
+    return m && +m[1] >= 1 && +m[1] <= 114 ? +m[1] : 0;
+  }
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
@@ -1342,7 +1382,7 @@
     }
     var a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range') return majLecteur();
-    if (/^(main|coran|musique|radio|radiosrc)$/.test(ui.view)) render();
+    if (/^(main|coran|musique|album|radio|radiosrc)$/.test(ui.view)) render();
   });
   /* Le temps qui avance : on touche seulement la barre du lecteur (pas tout l'écran). */
   function majLecteur() {
@@ -1373,10 +1413,18 @@
     var l = mesSons(g), e = Sons.etat();
     if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
     return '<div class="boite large pistes">' + l.map(function (x) {
-      var enCours = e.id === x.id;
-      return '<div class="piste' + (enCours ? ' en-cours' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
-        '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span><span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
-        '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button></div>';
+      var enCours = e.id === x.id, img = g === 'musique' ? pochetteSon(x.id) : '';
+      if (g === 'coran' && x.sourate === undefined && CORAN) { x.sourate = devinerSourate(x); save(); }
+      var sour = '';
+      if (g === 'coran') {
+        if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + esc(x.id) + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
+        else sour = '<div class="sourate-liens">' + (x.sourate && CORAN ? '<button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' : '') +
+          '<button class="puce" data-act="sourateChoisir" data-arg="' + esc(x.id) + '">' + (x.sourate ? '✏️' : '📖 Quelle sourate ?') + '</button></div>';
+      }
+      return '<div class="piste' + (enCours ? ' en-cours' : '') + (g === 'coran' ? ' avec-sourate' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
+        (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (enCours && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span>') +
+        '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.artiste ? '<span dir="auto">' + esc(x.artiste) + '</span> · ' : '') + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
+        '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button>' + sour + '</div>';
     }).join('') + '</div>';
   }
   function importerSons(g) {
@@ -1423,7 +1471,11 @@
       (liste ? '<div class="passages">' + liste + '</div><small>Garde le doigt sur un passage puis glisse pour changer l’ordre.</small>' : '<div class="boite large">Aucun passage pour le moment. Choisis une sourate, ou quelques versets, ou colle un texte.</div>') +
       '<small class="source-coran">Texte arabe : Coran (écriture uthmani, Noble Qur’an Encyclopedia). Traduction : Muhammad Hamidullah (tanzil.net), via quran-json (licence CC BY-SA 4.0). Signes du tanwîn ouvert convertis au standard Unicode pour l’affichage.</small>' + retour());
   }
-  function passageCourant() { return (state.passages || []).filter(function (p) { return p.id === ui.passageId; })[0]; }
+  function passageCourant() {
+    var m = /^sourate:(\d+)$/.exec(ui.passageId || '');
+    if (m) { var sn = +m[1]; return { id: ui.passageId, s: sn, a: 1, b: CORAN ? CORAN[sn - 1][3].length : 1, temp: true }; }
+    return (state.passages || []).filter(function (p) { return p.id === ui.passageId; })[0];
+  }
   function vPassage() {
     coranCharger();
     var p = passageCourant();
@@ -1445,32 +1497,106 @@
       '<button class="puce" data-act="corantaille" data-arg="-2" aria-label="Texte plus petit">A−</button><button class="puce" data-act="corantaille" data-arg="2" aria-label="Texte plus grand">A+</button></div>';
     return '<div class="ecran page coran-lecture">' + fond('bandeau') + '<div><h1 dir="auto">' + esc(p.texte != null ? (p.titre || 'Mon passage') : (CORAN ? CORAN[p.s - 1][1] : 'Coran')) + '</h1><div class="sous">' + esc(p.texte != null ? 'Texte ajouté par toi' : titrePassage(p)) + '</div></div>' +
       reglages + corps +
-      '<div class="pied"><button class="lien danger" data-act="passageretirer">' + (ui.sure === 'passage' ? 'Oui, retirer ce passage' : 'Retirer ce passage') + '</button><button class="secondaire" data-act="retour">Retour</button></div></div>';
+      '<div class="pied">' + (p.temp ? '' : '<button class="lien danger" data-act="passageretirer">' + (ui.sure === 'passage' ? 'Oui, retirer ce passage' : 'Retirer ce passage') + '</button>') + '<button class="secondaire" data-act="retour">Retour</button></div></div>';
+  }
+  /* ---------- Albums (mc-36) : state.albums = [{ id, nom, pistes: [ids] }], pochette dans la mémoire (« pochette:<id> »).
+     Un album ne contient que des renvois : retirer un morceau d'un album ou supprimer l'album n'efface jamais le fichier. */
+  function albumCourant() { return (state.albums || []).filter(function (a) { return a.id === ui.albumId; })[0]; }
+  function pochetteAlbum(a) {
+    var p = pochetteSon(a.id);
+    if (p) return p;
+    for (var i = 0; i < a.pistes.length; i++) { var q = pochetteSon(a.pistes[i]); if (q) return q; }
+    return '';
+  }
+  function grandePochette(a, cls) {
+    var img = pochetteAlbum(a), h = 0;
+    for (var i = 0; i < a.nom.length; i++) h = (h * 31 + a.nom.charCodeAt(i)) % 360;
+    return '<span class="' + (cls || 'alb-poch') + '" style="background:linear-gradient(135deg,hsl(' + h + ' 65% 55%),hsl(' + ((h + 50) % 360) + ' 70% 30%))">' +
+      (img ? '<img src="' + img + '" alt="">' : '<b>💿</b>') + '</span>';
+  }
+  function grilleAlbums() {
+    var l = state.albums || [];
+    var form = ui.albumForm === 'nouveau' ? '<form class="boite large coran-form" data-act="albumcreer"><b>Nouvel album</b><input id="alb-nom" maxlength="40" placeholder="Nom (ex. Voiture, Sport, Oum Kalthoum)" autocomplete="off">' +
+      '<div class="rang"><button class="bleu" type="submit">Créer</button><button class="lien" type="button" data-act="albumform" data-arg="">Annuler</button></div></form>'
+      : '<button class="principalb" data-act="albumform" data-arg="nouveau">＋ Nouvel album</button>';
+    return form + (l.length ? '<div class="albums">' + l.map(function (a) {
+      return '<button class="album" data-act="albumouvrir" data-arg="' + esc(a.id) + '">' + grandePochette(a) + '<b dir="auto">' + esc(a.nom) + '</b><small>' + plural(a.pistes.length, 'morceau').replace('morceaus', 'morceaux') + '</small></button>';
+    }).join('') + '</div>' : '<div class="boite large">Aucun album. Crée un album (ou un dossier : c’est pareil), donne-lui un nom et une pochette, puis ajoute tes morceaux.</div>');
+  }
+  function aidePC() {
+    return '<details class="aide-verrou"><summary>Depuis ton PC Windows (sans iTunes)</summary><small>' +
+      '<b>Par Wi-Fi, le plus simple : l’app gratuite LocalSend</b> (sur le PC et sur l’iPhone, même Wi-Fi).<ol>' +
+      '<li>Installe <b>LocalSend</b> sur le PC (localsend.org) et sur l’iPhone (App Store).</li><li>Ouvre-la sur les deux. Sur le PC : <b>Envoyer</b> → <b>Fichier</b> → choisis tes musiques → touche le nom de ton iPhone.</li>' +
+      '<li>Sur l’iPhone : <b>Accepter</b>. Les fichiers vont dans l’app <b>Fichiers</b> (dossier LocalSend).</li><li>Dans BLESS : <b>＋ Importer de la musique</b> → Fichiers → choisis-les.</li></ol>' +
+      '<b>Autre voie : iCloud Drive.</b> Sur le PC, va sur icloud.com → Drive → glisse tes fichiers. Sur l’iPhone, ils sont dans Fichiers → iCloud Drive, puis Importer dans BLESS.<br>' +
+      '<b>Par câble USB :</b> l’app <b>Apple Devices</b> de Windows (qui remplace iTunes) ne copie des fichiers que vers les apps de l’App Store qui l’acceptent. BLESS est une app web : elle n’y apparaît pas. Copie plutôt vers l’app d’App Store « LocalSend » ou vers Fichiers, puis importe.<br>' +
+      'Formats : MP3, M4A, AAC, WAV, FLAC, et vidéos MP4/MOV (son seul). Titre, artiste et pochette sont lus dans le fichier quand ils y sont.</small></details>' +
+      '<details class="aide-verrou"><summary>Importer le son d’une vidéo par lien</summary><small>BLESS ne télécharge pas depuis YouTube ou des sites de conversion : ils copient des œuvres sans l’accord des auteurs et sont contraires aux règles de YouTube. ' +
+      'Pour <b>tes propres vidéos</b> : enregistre-les dans Photos ou Fichiers, puis <b>＋ Importer de la musique</b> → choisis la vidéo : BLESS garde le son. Pour la musique d’artistes, achète-la (iTunes Store, Qobuz, Bandcamp…) : les fichiers achetés s’importent ici.</small></details>';
   }
   function vMusique() {
-    return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+    var onglet = ui.musOnglet === 'albums' ? 'albums' : 'morceaux';
+    var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'morceaux' ? ' actif' : '') + '" data-act="musonglet" data-arg="morceaux">🎵 Morceaux ' + mesSons('musique').length + '</button>' +
+      '<button class="choix' + (onglet === 'albums' ? ' actif' : '') + '" data-act="musonglet" data-arg="albums">💿 Albums ' + (state.albums || []).length + '</button></div>';
+    if (onglet === 'albums') return page('Musique', 'Tes albums et dossiers.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurBarre('musique') + grilleAlbums() + retour());
+    return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       lecteurBarre('musique') + importerSons('musique') + listeSons('musique') +
       (mesSons('musique').length ? '<small>' + plural(mesSons('musique').length, 'morceau').replace('morceaus', 'morceaux') + ' · ' + taillePlace(mesSons('musique').reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur l’iPhone.</small>' : '') +
-      noteVerrou() + retour());
+      aidePC() + noteVerrou() + retour());
+  }
+  function vAlbum() {
+    var a = albumCourant();
+    if (!a) return page('Album', '', '<div class="boite large">Cet album n’existe plus.</div>' + retour());
+    var tous = mesSons('musique'), e = Sons.etat();
+    var morceaux = a.pistes.map(function (id) { return tous.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    var tete = '<div class="alb-tete">' + grandePochette(a, 'alb-poch grand') + '<div class="alb-infos">' +
+      (ui.albumForm === 'renommer' ? '<form class="alb-renommer" data-act="albumrenommer"><input id="alb-nom" maxlength="40" value="' + esc(a.nom) + '" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' : '<h2 dir="auto">' + esc(a.nom) + '</h2>') +
+      '<small>' + plural(morceaux.length, 'morceau').replace('morceaus', 'morceaux') + '</small>' +
+      (morceaux.length ? '<button class="principalb" data-act="albumlire">▶ Lire l’album</button>' : '') + '</div></div>' +
+      '<div class="alb-outils"><label class="puce">🖼 Pochette<input id="alb-image" type="file" accept="image/*" hidden></label><button class="puce" data-act="albumform" data-arg="renommer">✏️ Renommer</button>' +
+      '<button class="puce danger" data-act="albumsupprimer">' + (ui.sure === 'album' ? 'Oui, supprimer l’album' : '🗑 Supprimer l’album') + '</button></div>' +
+      (ui.sure === 'album' ? '<small>Tes morceaux restent dans Musique : seul l’album disparaît.</small>' : '');
+    var liste = morceaux.length ? '<div class="boite large pistes">' + morceaux.map(function (x) {
+      var on = e.id === x.id, img = pochetteSon(x.id);
+      return '<div class="piste' + (on ? ' en-cours' : '') + '"><button class="piste-jouer" data-act="albumpiste" data-arg="' + esc(x.id) + '">' +
+        (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (on && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (on && e.joue ? LB.pause : LB.jouer) + '</span>') +
+        '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.artiste ? esc(x.artiste) + ' · ' : '') + (x.duree ? minSec(x.duree) : '') + '</small></span></button>' +
+        '<button class="piste-x" data-act="albumretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + ' de l’album">−</button></div>';
+    }).join('') + '</div>' : '<div class="boite large">Album vide. Ajoute des morceaux ci-dessous.</div>';
+    var choix = ui.albumAjout ? '<div class="boite large alb-choix"><b>Ajouter des morceaux</b><small>Touche un morceau pour l’ajouter ou le retirer. Un morceau peut être dans plusieurs albums.</small>' +
+      (tous.length ? tous.map(function (x) {
+        var dedans = a.pistes.indexOf(x.id) >= 0;
+        return '<button class="alb-coche' + (dedans ? ' on' : '') + '" data-act="albumbasculer" data-arg="' + esc(x.id) + '" aria-pressed="' + dedans + '"><span>' + (dedans ? '✓' : '＋') + '</span><b dir="auto">' + esc(x.nom) + '</b></button>';
+      }).join('') : '<small>Importe d’abord de la musique (onglet Morceaux).</small>') + '<button class="secondaire" data-act="albumajout" data-arg="">Terminé</button></div>'
+      : '<button class="principalb" data-act="albumajout" data-arg="1">＋ Ajouter des morceaux</button>';
+    return page('Album', 'Tes morceaux restent aussi dans Musique.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurBarre('musique') + tete + choix + liste + retour());
   }
   /* Import : chaque fichier est gardé dans la mémoire de BLESS (pas de copie ailleurs). */
   function importer(g, fichiers) {
-    var ok = 0, ko = 0, gros = 0, video = 0;
+    var ok = 0, ko = 0, gros = 0, video = 0, pochettes = 0;
+    if (g === 'coran') coranCharger();
     ui.msg = { text: 'Import de ' + plural(fichiers.length, 'fichier') + '…' }; render();
     fichiers.reduce(function (ch, f) {
       return ch.then(function () {
         if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|flac|mp4|m4v|mov|3gp|webm)$/i.test(f.name)) { ko++; return; }
         if (f.size > 900 * 1048576) { gros++; return; }
         var id = 'son' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        return Sons.garder(id, f).then(function () { return Sons.duree(f); }).then(function (d) {
+        var d = 0;
+        return Sons.garder(id, f).then(function () { return Sons.duree(f); }).then(function (x) { d = x; return Sons.etiquettes(f, f.name); }).then(function (t) {
           if (/^video\//.test(f.type) || /\.(mp4|m4v|mov|3gp|webm)$/i.test(f.name)) video++;
           if (!state.sons) state.sons = [];
-          state.sons.push({ id: id, genre: g, nom: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Sans titre', taille: f.size, duree: d, ajout: Date.now() });
-          save(); ok++;
+          var fichier = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 80);
+          var x = { id: id, genre: g, nom: (t.titre || fichier || 'Sans titre').slice(0, 80), nomFichier: fichier, taille: f.size, duree: d, ajout: Date.now() };
+          if (t.titre) x.titre = t.titre.slice(0, 80);
+          if (t.artiste) x.artiste = t.artiste.slice(0, 60);
+          if (t.album) x.albumTag = t.album.slice(0, 60);
+          if (g === 'coran') { var sv = devinerSourate(x); if (sv !== undefined) x.sourate = sv; }
+          state.sons.push(x); save(); ok++;
+          if (t.image) return poserPochette(id, t.image).then(function () { if (t.image) pochettes++; }).catch(function () {});
         }).catch(function () { ko++; });
       });
     }, Promise.resolve()).then(function () {
-      ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
+      ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (pochettes ? ' ' + plural(pochettes, 'pochette') + ' trouvée' + (pochettes > 1 ? 's' : '') + '.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
       render();
     });
   }
@@ -2607,7 +2733,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, radio: vRadio, radiosrc: vRadioSrc };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2709,6 +2835,47 @@
       render();
     },
     sonjouer: function () { Sons.jouer(); },
+    musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; render(); },
+    albumform: function (v) { ui.albumForm = v || null; ui.sure = null; render(); if (v) setTimeout(function () { var i = document.getElementById('alb-nom'); if (i) { i.focus(); i.select(); } }, 30); },
+    albumcreer: function () {
+      var n = (document.getElementById('alb-nom').value || '').trim().slice(0, 40);
+      if (!n) { ui.msg = { text: 'Donne un nom à l’album.' }; return render(); }
+      if (!state.albums) state.albums = [];
+      var a = { id: 'alb' + Date.now().toString(36), nom: n, pistes: [], ajout: Date.now() };
+      state.albums.push(a); save();
+      ui.albumForm = null; ui.msg = null; ui.albumId = a.id; ui.albumAjout = true; ouvrir('album');
+    },
+    albumouvrir: function (id) { ui.albumId = id; ui.albumForm = null; ui.albumAjout = false; ui.msg = null; ui.sure = null; ouvrir('album'); },
+    albumrenommer: function () {
+      var a = albumCourant(), n = (document.getElementById('alb-nom').value || '').trim().slice(0, 40);
+      if (a && n) { a.nom = n; save(); }
+      ui.albumForm = null; render();
+    },
+    albumsupprimer: function () {
+      if (ui.sure !== 'album') { ui.sure = 'album'; return render(); }
+      var id = ui.albumId;
+      state.albums = (state.albums || []).filter(function (a) { return a.id !== id; }); save();
+      Sons.effacer('pochette:' + id).catch(function () {}); delete POCH[id];
+      ui.sure = null; ui.musOnglet = 'albums'; ACT.retour();
+    },
+    albumajout: function (v) { ui.albumAjout = !!v; render(); },
+    albumbasculer: function (id) {
+      var a = albumCourant(); if (!a) return;
+      var i = a.pistes.indexOf(id); if (i >= 0) a.pistes.splice(i, 1); else a.pistes.push(id);
+      save(); render();
+    },
+    albumretirer: function (id) {
+      var a = albumCourant(); if (!a) return;
+      a.pistes = a.pistes.filter(function (p) { return p !== id; }); save(); render();
+    },
+    albumlire: function () { var a = albumCourant(); if (a && a.pistes.length) { ui.msg = null; Sons.lancer('musique', a.pistes.slice(), a.pistes[0]); render(); } },
+    albumpiste: function (id) {
+      var a = albumCourant(), e = Sons.etat(); if (!a) return;
+      if (e.id === id) { if (e.joue) Sons.pause(); else Sons.jouer(); return; }
+      ui.msg = null; Sons.lancer('musique', a.pistes.slice(), id); render();
+    },
+    sourateVoir: function (n) { ui.passageId = 'sourate:' + n; ouvrir('passage'); },
+    sourateChoisir: function (id) { ui.choixSourate = id; render(); },
     radiodirect: function (id) {
       var s = RADIO.source(id); if (!s || !s.direct) return;
       var e = Sons.etat();
@@ -2740,8 +2907,10 @@
       if (ui.sure !== 'son:' + id) { ui.sure = 'son:' + id; return render(); }
       ui.sure = null;
       Sons.retirer(id);
-      state.sons = (state.sons || []).filter(function (s) { return s.id !== id; }); save();
-      Sons.effacer(id).catch(function () {});
+      state.sons = (state.sons || []).filter(function (s) { return s.id !== id; });
+      (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
+      save();
+      Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {});
       render();
     },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
@@ -3252,6 +3421,14 @@
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
     if ((ev.target.id === 'musique-fichier' || ev.target.id === 'coran-fichier') && ev.target.files[0]) importer(ev.target.id === 'coran-fichier' ? 'coran' : 'musique', Array.from(ev.target.files));
     if (ev.target.id === 'cs-s') { ui.coranS = +ev.target.value || 1; render(); }
+    if (/^rs-/.test(ev.target.id)) {
+      var rx = (state.sons || []).filter(function (y) { return y.id === ev.target.id.slice(3); })[0];
+      if (rx) { rx.sourate = +ev.target.value || 0; save(); }
+      ui.choixSourate = null; render();
+    }
+    if (ev.target.id === 'alb-image' && ev.target.files[0] && albumCourant()) {
+      poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
+    }
     if (ev.target.id === 'lect-r') { Sons.avancer(+ev.target.value / 1000); ev.target.blur(); }
     if (ev.target.id === 'bio-a') { ui.bioA = ev.target.value; render(); }
     if (ev.target.id === 'bio-b') { ui.bioB = ev.target.value; render(); }
