@@ -1,6 +1,6 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-32';
-const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
+const VERSION = 'mc-33';
+const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -34,13 +34,15 @@ function morceau(req, plage) {
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch (err) { m = { titre: 'BLESS', texte: e.data ? e.data.text() : '' }; }
-  const montrer = self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: m.tag || undefined, icon: 'img/icone-192.png', badge: 'img/icone-192.png' });
+  const montrer = self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: m.tag || undefined, icon: 'img/icone-192.png', badge: 'img/icone-192.png', data: { lien: lienSur(m.lien) } });
   /* 3 tapotements : si BLESS est ouverte, elle va chercher la prise tout de suite. */
   const prevenir = (m.tag || '').indexOf('prise:') === 0
     ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((c) => c.postMessage({ prise: 'oui' })))
     : Promise.resolve();
   e.waitUntil(Promise.all([montrer, prevenir, garder(m)]));
 });
+/* mc-33 : l'adresse d'un article (facultative) : seulement https. */
+function lienSur(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]{4,600}$/.test(u) ? u : null; }
 /* mc-31 : chaque notification (sauf les salats) est gardée pour la cloche de l'accueil, 7 jours, 80 au plus. */
 function journalDB() {
   return new Promise((ok, ko) => {
@@ -53,6 +55,8 @@ function garder(m) {
   const tag = m.tag || '';
   if (tag === 'salat' || tag.indexOf('adhan:') === 0) return Promise.resolve();
   const n = { at: Date.now(), titre: String(m.titre || 'BLESS').slice(0, 200), texte: String(m.texte || '').slice(0, 800), tag: tag.slice(0, 80) };
+  const lien = lienSur(m.lien); if (lien) n.lien = lien;
+  if (Array.isArray(m.liens)) n.liens = m.liens.slice(0, 12).map((x) => ({ titre: String((x && x.titre) || '').slice(0, 200), lien: lienSur(x && x.lien) })).filter((x) => x.lien);
   return journalDB().then((db) => new Promise((ok) => {
     const tx = db.transaction('notifs', 'readwrite'), st = tx.objectStore('notifs');
     st.add(n);
@@ -70,6 +74,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const t = e.notification.tag || '', adhan = t.indexOf('adhan:') === 0 ? t.slice(6) : null;
   const prise = /^prise:\d+$/.test(t) ? t.slice(6) : null;
+  const lien = e.notification.data && lienSur(e.notification.data.lien);
+  if (lien && !adhan && !prise) { e.waitUntil(self.clients.openWindow(lien)); return; }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
     if (l.length) { if (adhan) l[0].postMessage({ adhan }); if (prise) l[0].postMessage({ prise }); return l[0].focus(); }
     return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : prise ? './?prise=' + prise : './');

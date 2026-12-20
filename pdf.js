@@ -17,6 +17,19 @@ var BlessPDF = (function () {
     });
   }
 
+  /* Filigrane : le mot en grand, en diagonale, très clair, plus une ligne de petits mots répétés. */
+  function filigrane(g, w, h, mot) {
+    g.save();
+    g.translate(w / 2, h / 2); g.rotate(-Math.PI / 6);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(29, 95, 209, 0.07)';
+    g.font = '900 ' + Math.round(w * 0.26) + 'px -apple-system, Helvetica, Arial, sans-serif';
+    g.fillText(mot, 0, 0);
+    g.fillStyle = 'rgba(29, 95, 209, 0.045)';
+    g.font = '700 ' + Math.round(w * 0.022) + 'px -apple-system, Helvetica, Arial, sans-serif';
+    for (var r = -3; r <= 3; r++) { if (r === 0) continue; var l = []; for (var i = 0; i < 8; i++) l.push(mot); g.fillText(l.join('        '), 0, r * w * 0.24); }
+    g.restore();
+  }
   function octets(str) { var u = new Uint8Array(str.length); for (var i = 0; i < str.length; i++) u[i] = str.charCodeAt(i) & 255; return u; }
   function b64(dataUrl) { var bin = atob(dataUrl.split(',')[1]); return octets(bin); }
 
@@ -46,7 +59,9 @@ var BlessPDF = (function () {
   }
 
   /* Fabrique le PDF de l'élément (la page affichée), sans les boutons. Rend une promesse de File. */
-  function depuis(el, nomFichier, titre) {
+  /* opts (facultatif) : { filigrane: 'BLESS', pied: 'texte du bas' } : filigrane en diagonale et « page 1 / 3 » sur chaque page. */
+  function depuis(el, nomFichier, titre, opts) {
+    opts = opts || {};
     return chargerH2C().then(function (h2c) {
       var boite = document.createElement('div');
       boite.className = el.className + ' pdf-rendu';
@@ -69,9 +84,26 @@ var BlessPDF = (function () {
           }
           var c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = fin - y;
           var g = c2.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c2.width, c2.height); g.drawImage(cv, 0, -y);
-          pages.push({ jpeg: b64(c2.toDataURL('image/jpeg', 0.9)), w: c2.width, h: c2.height });
+          pages.push({ canvas: c2 });
           y = fin;
         }
+        /* Toutes les pages ont la hauteur d'une page A4 (la dernière est complétée en blanc) : le pied tombe toujours en bas. */
+        pages = pages.map(function (p, i) {
+          var c3 = p.canvas;
+          if (opts.filigrane || opts.pied) {
+            c3 = document.createElement('canvas'); c3.width = cv.width; c3.height = pagePx;
+            var g = c3.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c3.width, c3.height);
+            g.drawImage(p.canvas, 0, 0);
+            if (opts.filigrane) { g.save(); g.globalCompositeOperation = 'multiply'; filigrane(g, c3.width, c3.height, opts.filigrane); g.restore(); }
+            if (opts.pied) {
+              var k = c3.width / 1000;
+              g.fillStyle = '#7A8AA8'; g.font = '600 ' + Math.round(15 * k) + 'px -apple-system, Helvetica, Arial, sans-serif'; g.textBaseline = 'bottom';
+              g.textAlign = 'left'; g.fillText(opts.pied, 0, c3.height - 2 * k);
+              g.textAlign = 'right'; g.fillText('Page ' + (i + 1) + ' / ' + pages.length, c3.width, c3.height - 2 * k);
+            }
+          }
+          return { jpeg: b64(c3.toDataURL('image/jpeg', 0.9)), w: c3.width, h: c3.height };
+        });
         var blob = ecrirePDF(pages, titre);
         var f; try { f = new File([blob], nomFichier, { type: 'application/pdf' }); } catch (e) { f = blob; f.name = nomFichier; }
         f.pages = pages.length; return f;

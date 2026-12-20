@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide() };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [] };
   }
   function load() {
     var raw = null;
@@ -145,6 +145,8 @@
     page: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
     dossier: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/>',
     goutte: '<path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>',
+    livre: '<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"/><path d="M12 6.5V19"/>',
+    note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
     reglages: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
   };
   function svg(n) { return '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + P[n] + '</svg>'; }
@@ -736,6 +738,21 @@
     if (tag === 'marches') return 'Marchés publics';
     return 'BLESS';
   }
+  /* L'écran à ouvrir quand on touche une notification de la cloche (null = on l'ouvre en entier sur place). */
+  function cibleNotif(x) {
+    var tag = String(x.tag || '');
+    if (x.lien) return { mot: 'Lire l’article', aller: function () {} };
+    if (x.liens && x.liens.length) return null;
+    if (tag.indexOf('news:') === 0 && tag.length > 5) return { mot: 'Voir les news', aller: function () { ACT.news(tag.slice(5)); } };
+    if (tag === 'pluie') return { mot: 'Voir la pluie', aller: function () { ouvrir('pluie'); } };
+    if (tag === 'meteo') return { mot: 'Voir la météo', aller: function () { ui.panel = 'meteo'; render(); } };
+    if ((tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0 || tag === 'marches') && marchesOn()) return { mot: 'Voir Finances', aller: function () { ouvrir('marches'); } };
+    if (tag === 'ayah') return { mot: 'Lire', aller: function () { ouvrir('matin'); } };
+    if (tag === 'mot') return { mot: 'Lire', aller: function () { ouvrir('soir'); } };
+    if (tag === 'stock' || tag === 'medoc') return { mot: 'Voir Médocs', aller: function () { ouvrir('dose'); } };
+    if (tag.indexOf('prise') === 0) return { mot: 'Voir l’historique', aller: function () { ouvrir('historique'); } };
+    return null;
+  }
   function quandNotif(at) {
     var k = L.dayKey(new Date(at)), t = today();
     return (k === t ? 'Aujourd’hui' : k === L.addDays(t, -1) ? 'Hier' : dateCourte(k)) + ' · ' + hhmm(at).replace(':', ' h ');
@@ -744,9 +761,14 @@
     var vu = ui.journalVuAvant || 0;
     if (!JOURNAL.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
     return '<div class="notifs">' + JOURNAL.map(function (x) {
-      return '<button class="notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '') + '" data-act="notifvoir" data-arg="' + x.id + '">' +
-        '<small><b>' + genreNotif(x.tag) + '</b> · ' + quandNotif(x.at) + '</small>' +
-        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span>' + esc(x.texte) + '</span>' : '') + '</button>';
+      var cible = cibleNotif(x), haut = '<small><b>' + genreNotif(x.tag) + '</b> · ' + quandNotif(x.at) + (cible ? ' · <i class="ouvre">' + cible.mot + ' ›</i>' : '') + '</small>' +
+        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span>' + esc(x.texte) + '</span>' : '');
+      var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
+      /* mc-33 : toucher une notification ouvre l'article, ou l'écran qui va avec ; sinon elle s'ouvre en entier. */
+      if (x.lien) return '<a class="' + cls + '" href="' + esc(x.lien) + '" target="_blank" rel="noopener">' + haut + '</a>';
+      if (x.liens && x.liens.length) return '<div class="' + cls + ' avec-liens">' + haut + '<div class="notif-liens">' + x.liens.map(function (l) {
+        return '<a href="' + esc(l.lien) + '" target="_blank" rel="noopener">' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div></div>';
+      return '<button class="' + cls + '" data-act="notifvoir" data-arg="' + x.id + '">' + haut + '</button>';
     }).join('') + '</div><button class="secondaire" data-act="notifeffacer">Effacer la liste</button>';
   }
   var avisAt = 0;
@@ -793,6 +815,12 @@
           '<button class="rond" data-act="voir" data-arg="taches" aria-label="Mes tâches : ' + restant + ' à faire">' + svg('liste') + (restant ? '<span class="pastille bleue">' + restant + '</span>' : '') + '</button>' +
           '<button class="rond" data-act="voir" data-arg="qibla" aria-label="Direction de la Qibla">' + svg('boussole') + '</button>' +
         '</div>' +
+        (function () {
+          var e = Sons.etat(), joue = function (g) { return e.joue && e.genre === g ? ' joue' : ''; };
+          return '<div class="rang rang-ecoute">' +
+            '<button class="pilule ecoute' + joue('coran') + '" data-act="voir" data-arg="coran">' + svg('livre') + '<span>Coran</span></button>' +
+            '<button class="pilule ecoute' + joue('musique') + '" data-act="voir" data-arg="musique">' + svg('note') + '<span>Musique</span>' + (e.joue ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') + '</button></div>';
+        })() +
       '</div>' +
       '<div class="col droite">' +
         '<div class="rang">' +
@@ -1201,31 +1229,53 @@
     var bio = vue === 'bioimprimer', nom = (bio ? 'BLESS-suivi-thyroide-' : 'BLESS-suivi-prises-') + today() + '.pdf';
     ui.pdf = { vue: vue, etat: 'prep' }; render();
     el = document.querySelector('.medecin');
-    BlessPDF.depuis(el, nom, bio ? 'Suivi biologique thyroidien' : 'Suivi des prises').then(function (f) {
+    BlessPDF.depuis(el, nom, bio ? 'Suivi biologique thyroidien' : 'Suivi des prises', bio ? null : { filigrane: 'BLESS', pied: 'BLESS · Suivi des prises' }).then(function (f) {
       ui.pdf = { vue: vue, etat: 'pret', fichier: f, pages: f.pages };
       if (ui.view === vue) render();
     }).catch(function () { ui.pdf = { vue: vue, etat: 'erreur' }; if (ui.view === vue) render(); });
   }
+  /* mc-33 : le récap pour le médecin, mis en page comme un vrai document (feuille blanche, en-tête, anneau de suivi,
+     tableau jour par jour en pastilles). Le filigrane « BLESS » et les numéros de page sont ajoutés par pdf.js. */
+  function anneau(pc) {
+    var r = 30, c = 2 * Math.PI * r, coul = pc >= 90 ? '#0E8A4A' : pc >= 70 ? '#D98A00' : '#C2321F';
+    return '<svg class="anneau" viewBox="0 0 76 76" width="76" height="76" role="img" aria-label="' + pc + ' % des prises notées">' +
+      '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="#E6ECF7" stroke-width="9"/>' +
+      '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + coul + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * pc / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 38 38)"/>' +
+      '<text x="38" y="43" text-anchor="middle" font-size="17" font-weight="800" fill="#0B2559">' + pc + '%</text></svg>';
+  }
   function vMedecin() {
-    var maintenant = new Date(), liste = actifs();
+    var maintenant = new Date(), liste = actifs(), debut = null, fin = null;
     var blocs = liste.map(function (m) {
       var r = L.recap(state, m.id, 30, maintenant), v = version(m);
       if (!r.days.length) return '';
-      return '<section class="med"><h2>' + esc(m.name) + '</h2>' +
-        '<p>Dose : matin ' + demi(v.matin) + ' · midi ' + demi(v.midi) + ' · soir ' + demi(v.soir) + ' comprimé(s). Prises notées : <b>' + r.taken + ' sur ' + r.expected + '</b> (' + Math.round(100 * r.taken / Math.max(1, r.expected)) + ' %), du ' + dateCourte(r.days[0].day) + ' au ' + dateCourte(r.days[r.days.length - 1].day) + '.</p>' +
-        '<table class="imp"><tr><th></th><th>Heure moyenne</th><th>Plus tôt</th><th>Plus tard</th></tr>' + L.SLOTS.map(function (s) {
-          var t = r.slots[s]; return '<tr><th>' + NOM[s] + '</th><td>' + (t ? t.avg : '—') + '</td><td>' + (t ? t.min : '—') + '</td><td>' + (t ? t.max : '—') + '</td></tr>';
-        }).join('') + '</table>' +
-        '<table class="imp jours"><tr><th>Jour</th>' + L.SLOTS.map(function (s) { return '<th>' + NOM[s] + '</th>'; }).join('') + '</tr>' + r.days.map(function (d) {
-          return '<tr><th>' + dateCourte(d.day) + '</th>' + L.SLOTS.map(function (s) {
+      if (!debut || r.days[0].day < debut) debut = r.days[0].day;
+      if (!fin || r.days[r.days.length - 1].day > fin) fin = r.days[r.days.length - 1].day;
+      var pc = Math.round(100 * r.taken / Math.max(1, r.expected)), oublis = r.expected - r.taken;
+      var prevus = L.SLOTS.filter(function (s) { return v[s] > 0; });
+      return '<section class="r-med">' +
+        '<div class="r-med-haut">' + anneau(pc) + '<div class="r-med-titre"><h2>' + esc(m.name) + '</h2>' +
+          '<div class="r-doses">' + L.SLOTS.map(function (s) { return '<span class="r-dose' + (v[s] > 0 ? '' : ' zero') + '">' + NOM[s] + ' <b>' + demi(v[s]) + '</b></span>'; }).join('') + '</div>' +
+          '<p class="r-chiffres"><b>' + r.taken + '</b> prises notées sur <b>' + r.expected + '</b> prévues · <b>' + oublis + '</b> non notée' + (oublis > 1 ? 's' : '') + ' · du ' + dateCourte(r.days[0].day) + ' au ' + dateCourte(r.days[r.days.length - 1].day) + '</p></div></div>' +
+        '<div class="r-heures">' + (prevus.length ? prevus : L.SLOTS).map(function (s) {
+          var t = r.slots[s];
+          return '<div class="r-heure"><small>' + NOM[s] + '</small><b>' + (t ? t.avg : '—') + '</b><span>' + (t ? 'entre ' + t.min + ' et ' + t.max : 'aucune prise notée') + '</span></div>';
+        }).join('') + '</div>' +
+        '<table class="r-jours"><tr><th>Jour</th>' + L.SLOTS.map(function (s) { return '<th>' + NOM[s] + '</th>'; }).join('') + '</tr>' + r.days.map(function (d) {
+          var jd = fromKey(d.day);
+          return '<tr' + (jd.getDay() === 0 || jd.getDay() === 6 ? ' class="we"' : '') + '><th>' + jd.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '') + ' ' + dateCourte(d.day) + '</th>' + L.SLOTS.map(function (s) {
             var e = L.entryFor(state.entries, m.id, d.day, s);
-            return '<td>' + (e ? hhmm(e.at) : d[s] === false ? '✗' : '') + '</td>';
+            return '<td>' + (e ? '<span class="r-p r-ok">' + hhmm(e.at) + '</span>' : d[s] === false ? '<span class="r-p r-non">✗</span>' : '<span class="r-p r-vide">·</span>') + '</td>';
           }).join('') + '</tr>';
         }).join('') + '</table></section>';
     }).join('');
-    return '<div class="ecran page medecin"><h1>Suivi des prises</h1><p class="sous">30 derniers jours · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
+    var patient = state.bio && state.bio.nom ? state.bio.nom : '';
+    return '<div class="ecran page medecin rapport"><div class="feuille">' +
+      '<div class="r-entete"><img src="img/icone-192.png" alt="" class="r-logo"><div class="r-titres"><small>BLESS · Suivi des médicaments</small><h1>Suivi des prises</h1>' +
+        '<p>' + (patient ? 'Patient : <b>' + esc(patient) + '</b> · ' : '') + '30 derniers jours' + (debut ? ' · du ' + dateCourte(debut) + ' au ' + dateCourte(fin) : '') + '</p></div>' +
+        '<div class="r-date"><small>Édité le</small><b>' + dateCourte(L.dayKey(maintenant)) + '</b><span>' + maintenant.getFullYear() + '</span></div></div>' +
       (blocs || '<div class="boite large">Pas encore de journée terminée.</div>') +
-      '<p class="sous">✗ = rien n’a été noté (pas forcément oublié). Heures notées par le patient.</p>' +
+      '<div class="r-legende"><span><span class="r-p r-ok">08:15</span> prise notée, à cette heure</span><span><span class="r-p r-non">✗</span> rien de noté (pas forcément oublié)</span><span><span class="r-p r-vide">·</span> pas prévu</span></div>' +
+      '<p class="r-pied">Heures notées par le patient dans l’app BLESS, sur son iPhone. Ce document n’est pas un avis médical.</p></div>' +
       piedPDF() + '</div>';
   }
 
@@ -1243,6 +1293,161 @@
       '</ol>' +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       '<small>La prise est notée à l’heure des tapotements, pour tous tes médicaments prévus à ce moment. BLESS t’envoie aussitôt une notification « Prise notée ». Touche-la pour voir la prise et l’annuler si c’était une erreur. Ce lien est à toi seul : ne le partage pas.</small>' + retour());
+  }
+
+  /* ---------- Coran et Musique (mc-33) ----------
+     Coran : des passages choisis dans le Coran (texte arabe + traduction française de Hamidullah), ou collés à la main,
+     et des récitations importées (fichiers son). Musique : des morceaux importés. Tout reste sur l'iPhone.
+     Le texte du Coran (coran/coran.json, 114 sourates, 6 236 versets) n'est lu qu'à l'ouverture de l'écran Coran. */
+  var CORAN = null, coranEnCours = false;
+  function coranCharger() {
+    if (CORAN || coranEnCours) return;
+    coranEnCours = true;
+    fetch('coran/coran.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      CORAN = d; coranEnCours = false;
+      if (/^(coran|passage)$/.test(ui.view)) render();
+    }).catch(function () { coranEnCours = false; ui.coranErreur = true; if (/^(coran|passage)$/.test(ui.view)) render(); });
+  }
+  function nomSourate(s) { var c = CORAN && CORAN[s - 1]; return c ? s + '. ' + c[1] + ' · ' + c[0] : 'Sourate ' + s; }
+  function titrePassage(p) {
+    if (p.texte != null) return p.titre || 'Mon passage';
+    var c = CORAN && CORAN[p.s - 1], n = c ? c[3].length : 0;
+    return (c ? c[1] + ' (' + c[2] + ')' : 'Sourate ' + p.s) + ' · ' + (p.a === 1 && p.b === n ? 'sourate entière' : p.a === p.b ? 'verset ' + p.a : 'versets ' + p.a + ' à ' + p.b);
+  }
+  function chiffresArabes(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+  function mesSons(g) { return (state.sons || []).filter(function (x) { return x.genre === g; }); }
+  function minSec(t) { t = Math.max(0, Math.round(t || 0)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+  function taillePlace(o) { return o >= 1048576 ? (o / 1048576).toFixed(o >= 10485760 ? 0 : 1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
+  Sons.nommer(function (id) { return (state.sons || []).filter(function (x) { return x.id === id; })[0] || null; });
+  Sons.ecouter(function (quoi) {
+    if (quoi === 'temps') return majLecteur();
+    if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
+    if (quoi === 'erreur') { ui.msg = { text: 'Ce fichier ne peut pas être lu par l’iPhone (format non pris en charge ?).' }; }
+    var a = document.activeElement;
+    if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range') return majLecteur();
+    if (/^(main|coran|musique)$/.test(ui.view)) render();
+  });
+  /* Le temps qui avance : on touche seulement la barre du lecteur (pas tout l'écran). */
+  function majLecteur() {
+    var e = Sons.etat(), t = document.getElementById('lect-t'), r = document.getElementById('lect-r');
+    if (t) t.textContent = minSec(e.t) + ' / ' + minSec(e.d);
+    if (r && document.activeElement !== r) r.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
+  }
+  function lecteurBarre(g) {
+    var e = Sons.etat();
+    if (!e.id || e.genre !== g) return '';
+    var x = (state.sons || []).filter(function (s) { return s.id === e.id; })[0] || { nom: '…' };
+    return '<div class="lecteur" role="region" aria-label="Lecteur">' +
+      '<div class="lect-titre"><span class="lect-onde' + (e.joue ? ' on' : '') + '" aria-hidden="true"><i></i><i></i><i></i></span><b dir="auto">' + esc(x.nom) + '</b></div>' +
+      '<input id="lect-r" type="range" min="0" max="1000" value="' + (e.d ? Math.round(1000 * e.t / e.d) : 0) + '" aria-label="Position dans le morceau">' +
+      '<div class="lect-bas"><small id="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small>' +
+      '<div class="lect-boutons"><button class="rond" data-act="sonprec" aria-label="Précédent">⏮</button>' +
+      '<button class="rond grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? '❚❚' : '▶') + '</button>' +
+      '<button class="rond" data-act="sonsuiv" aria-label="Suivant">⏭</button></div>' +
+      '<button class="lien" data-act="sonstop">Arrêter</button></div></div>';
+  }
+  function listeSons(g) {
+    var l = mesSons(g), e = Sons.etat();
+    if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) depuis l’app Fichiers.') + '</div>';
+    return '<div class="boite large pistes">' + l.map(function (x) {
+      var enCours = e.id === x.id;
+      return '<div class="piste' + (enCours ? ' en-cours' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
+        '<span class="piste-ico">' + (enCours && e.joue ? '❚❚' : '▶') + '</span><span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
+        '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button></div>';
+    }).join('') + '</div>';
+  }
+  function importerSons(g) {
+    return '<label class="principalb fichier">＋ Importer ' + (g === 'coran' ? 'une récitation' : 'de la musique') + '<input id="' + g + '-fichier" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple></label>';
+  }
+  function noteVerrou() {
+    return '<details class="aide-verrou"><summary>Écran verrouillé : ce qui marche</summary><small>Le son continue quand l’iPhone est verrouillé, et l’écran verrouillé montre le titre avec Pause, Précédent et Suivant. ' +
+      'Il faut ouvrir BLESS depuis son icône sur l’écran d’accueil (pas dans Safari). La liste s’enchaîne et repart au début à la fin. ' +
+      'Si l’iPhone coupe le son (appel, autre app qui joue, longue pause), relance-le depuis l’écran verrouillé ou depuis BLESS. ' +
+      'Les fichiers restent dans BLESS : ils ne sont pas dans « Envoyer une copie », et supprimer l’icône de BLESS les efface.</small></details>';
+  }
+  function vCoran() {
+    coranCharger();
+    var onglet = ui.coranOnglet === 'recit' ? 'recit' : 'passages';
+    var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button>' +
+      '<button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button></div>';
+    var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
+    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
+    var liste = (state.passages || []).map(function (p) {
+      var apercu = '';
+      if (p.texte != null) apercu = p.texte.split('\n')[0];
+      else if (CORAN && CORAN[p.s - 1]) apercu = CORAN[p.s - 1][3][p.a - 1][0];
+      return '<div class="passage" data-glisse="passage" data-cle="' + esc(p.id) + '"><button class="passage-ouvrir" data-act="passage" data-arg="' + esc(p.id) + '">' +
+        '<small>' + esc(titrePassage(p)) + '</small><span class="passage-ar" dir="rtl" lang="ar">' + esc(apercu.length > 90 ? apercu.slice(0, 90) + '…' : apercu) + '</span></button></div>';
+    }).join('');
+    var form = '';
+    if (ui.coranForm === 'coran') {
+      var s = ui.coranS || 1, n = CORAN ? CORAN[s - 1][3].length : 7;
+      form = '<form class="boite large coran-form" data-act="passageajout"><b>Choisir dans le Coran</b>' +
+        (CORAN ? '<label>Sourate<select id="cs-s" data-change="sourate">' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === s ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></label>' +
+        '<div class="deux"><label>Du verset<input id="cs-a" type="number" inputmode="numeric" min="1" max="' + n + '" value="1"></label><label>au verset<input id="cs-b" type="number" inputmode="numeric" min="1" max="' + n + '" value="' + n + '"></label></div>' +
+        '<small>Cette sourate a ' + plural(n, 'verset') + '. Laisse 1 à ' + n + ' pour la sourate entière.</small>' +
+        '<div class="rang"><button class="bleu" type="submit">Ajouter</button><button class="lien" type="button" data-act="coranform" data-arg="">Annuler</button></div>' : '<small>Lecture du Coran…</small>') + '</form>';
+    } else if (ui.coranForm === 'texte') {
+      form = '<form class="boite large coran-form" data-act="passagetexte"><b>Coller un texte</b><small>Un passage, une invocation (dou’a)… en arabe ou en français.</small>' +
+        '<input id="ct-titre" maxlength="60" placeholder="Titre (ex. Ayat al-Kursi)" autocomplete="off">' +
+        '<textarea id="ct-texte" rows="6" maxlength="20000" dir="auto" placeholder="Colle le texte ici"></textarea>' +
+        '<div class="rang"><button class="bleu" type="submit">Ajouter</button><button class="lien" type="button" data-act="coranform" data-arg="">Annuler</button></div></form>';
+    } else {
+      form = '<div class="deux"><button class="principalb" data-act="coranform" data-arg="coran">＋ Choisir dans le Coran</button><button class="secondaire" data-act="coranform" data-arg="texte">Coller un texte</button></div>';
+    }
+    return page('Coran', 'Tes passages, à lire même sans internet.', haut + msg + form +
+      (ui.coranErreur && !CORAN ? '<div class="note">Le texte du Coran n’a pas pu être lu. Ouvre BLESS une fois avec internet.</div>' : '') +
+      (liste ? '<div class="passages">' + liste + '</div><small>Garde le doigt sur un passage puis glisse pour changer l’ordre.</small>' : '<div class="boite large">Aucun passage pour le moment. Choisis une sourate, ou quelques versets, ou colle un texte.</div>') +
+      '<small class="source-coran">Texte arabe : Coran (écriture uthmani, Noble Qur’an Encyclopedia). Traduction : Muhammad Hamidullah (tanzil.net), via quran-json (licence CC BY-SA 4.0). Signes du tanwîn ouvert convertis au standard Unicode pour l’affichage.</small>' + retour());
+  }
+  function passageCourant() { return (state.passages || []).filter(function (p) { return p.id === ui.passageId; })[0]; }
+  function vPassage() {
+    coranCharger();
+    var p = passageCourant();
+    if (!p) return page('Coran', '', '<div class="boite large">Ce passage n’existe plus.</div>' + retour());
+    var fr = state.coranFr !== false, taille = state.coranTaille || 26, corps;
+    if (p.texte != null) corps = '<div class="lecture-libre" dir="auto" style="font-size:' + Math.round(taille * 0.75) + 'px">' + esc(p.texte).replace(/\n/g, '<br>') + '</div>';
+    else if (!CORAN) corps = '<div class="boite large">' + (ui.coranErreur ? 'Le texte du Coran n’a pas pu être lu. Ouvre BLESS une fois avec internet.' : 'Lecture du Coran…') + '</div>';
+    else {
+      var c = CORAN[p.s - 1], vs = [];
+      for (var i = p.a; i <= p.b; i++) vs.push(i);
+      corps = (p.a === 1 && p.s !== 1 && p.s !== 9 ? '<div class="basmala" dir="rtl" lang="ar">بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ</div>' : '') +
+        '<div class="versets">' + vs.map(function (i) {
+          var v = c[3][i - 1];
+          return '<div class="verset"><p class="ar" dir="rtl" lang="ar" style="font-size:' + taille + 'px">' + esc(v[0]) + ' <span class="num">﴿' + chiffresArabes(i) + '﴾</span></p>' +
+            (fr ? '<p class="fr"><b>' + i + '.</b> ' + esc(v[1]) + '</p>' : '') + '</div>';
+        }).join('') + '</div>';
+    }
+    var reglages = '<div class="rang lecture-reglages">' + (p.texte == null ? '<button class="bascule' + (fr ? ' on' : '') + '" aria-pressed="' + fr + '" data-act="coranfr">Traduction</button>' : '') +
+      '<button class="puce" data-act="corantaille" data-arg="-2" aria-label="Texte plus petit">A−</button><button class="puce" data-act="corantaille" data-arg="2" aria-label="Texte plus grand">A+</button></div>';
+    return '<div class="ecran page coran-lecture">' + fond('bandeau') + '<div><h1 dir="auto">' + esc(p.texte != null ? (p.titre || 'Mon passage') : (CORAN ? CORAN[p.s - 1][1] : 'Coran')) + '</h1><div class="sous">' + esc(p.texte != null ? 'Texte ajouté par toi' : titrePassage(p)) + '</div></div>' +
+      reglages + corps +
+      '<div class="pied"><button class="lien danger" data-act="passageretirer">' + (ui.sure === 'passage' ? 'Oui, retirer ce passage' : 'Retirer ce passage') + '</button><button class="secondaire" data-act="retour">Retour</button></div></div>';
+  }
+  function vMusique() {
+    return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      lecteurBarre('musique') + importerSons('musique') + listeSons('musique') +
+      (mesSons('musique').length ? '<small>' + plural(mesSons('musique').length, 'morceau').replace('morceaus', 'morceaux') + ' · ' + taillePlace(mesSons('musique').reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur l’iPhone.</small>' : '') +
+      noteVerrou() + retour());
+  }
+  /* Import : chaque fichier est gardé dans la mémoire de BLESS (pas de copie ailleurs). */
+  function importer(g, fichiers) {
+    var ok = 0, ko = 0;
+    ui.msg = { text: 'Import de ' + plural(fichiers.length, 'fichier') + '…' }; render();
+    fichiers.reduce(function (ch, f) {
+      return ch.then(function () {
+        if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name)) { ko++; return; }
+        var id = 'son' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        return Sons.garder(id, f).then(function () { return Sons.duree(f); }).then(function (d) {
+          if (!state.sons) state.sons = [];
+          state.sons.push({ id: id, genre: g, nom: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Sans titre', taille: f.size, duree: d, ajout: Date.now() });
+          save(); ok++;
+        }).catch(function () { ko++; });
+      });
+    }, Promise.resolve()).then(function () {
+      ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (pas un son, ou mémoire pleine).' : '') };
+      render();
+    });
   }
 
   /* ---------- Qibla ---------- */
@@ -1703,10 +1908,10 @@
     var pf0 = pfTous()[0];
     return page('Finances', 'Cours, portefeuilles, cote, indices et marchés publics.', etatBourse(pf0 && pf0.at) +
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
+      (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
       blocMarcheNews() +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
-      (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
@@ -2192,7 +2397,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2251,12 +2456,61 @@
     else if (ui.view !== 'qibla' || !ui.capVu) qiblaAuto();
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
+    if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
     ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
     render();
     window.scrollTo(0, 0);
   }
   var ACT = {
     voir: function (v) { ouvrir(v); },
+    coranonglet: function (v) { ui.coranOnglet = v; ui.coranForm = null; ui.msg = null; ui.sure = null; render(); },
+    coranform: function (v) { ui.coranForm = v || null; ui.coranS = ui.coranS || 1; ui.msg = null; render(); },
+    passage: function (id) { ui.passageId = id; ouvrir('passage'); },
+    passageajout: function () {
+      if (!CORAN) return;
+      var sv = +document.getElementById('cs-s').value || 1, n = CORAN[sv - 1][3].length;
+      var a = Math.round(+document.getElementById('cs-a').value || 1), b = Math.round(+document.getElementById('cs-b').value || n);
+      a = Math.min(Math.max(1, a), n); b = Math.min(Math.max(a, b), n);
+      if (!state.passages) state.passages = [];
+      state.passages.push({ id: 'p' + Date.now().toString(36), s: sv, a: a, b: b });
+      ui.coranForm = null; ui.msg = { text: 'Ajouté : ' + titrePassage(state.passages[state.passages.length - 1]) + '.' }; save(); render();
+    },
+    passagetexte: function () {
+      var t = document.getElementById('ct-texte').value.trim(), ti = document.getElementById('ct-titre').value.trim().slice(0, 60);
+      if (!t) { ui.msg = { text: 'Colle d’abord un texte.' }; return render(); }
+      if (!state.passages) state.passages = [];
+      state.passages.push({ id: 'p' + Date.now().toString(36), titre: ti || 'Mon passage', texte: t.slice(0, 20000) });
+      ui.coranForm = null; ui.msg = { text: 'Texte ajouté.' }; save(); render();
+    },
+    passageretirer: function () {
+      if (ui.sure !== 'passage') { ui.sure = 'passage'; return render(); }
+      state.passages = (state.passages || []).filter(function (p) { return p.id !== ui.passageId; });
+      ui.sure = null; save(); ACT.retour();
+    },
+    coranfr: function () { state.coranFr = state.coranFr === false; save(); render(); },
+    corantaille: function (d) { state.coranTaille = Math.min(40, Math.max(18, (state.coranTaille || 26) + Number(d))); save(); render(); },
+    sonlancer: function (id) {
+      var x = (state.sons || []).filter(function (s) { return s.id === id; })[0];
+      if (!x) return;
+      var e = Sons.etat();
+      if (e.id === id) { if (e.joue) Sons.pause(); else Sons.jouer(); return; }
+      ui.msg = null; ui.sure = null;
+      Sons.lancer(x.genre, mesSons(x.genre).map(function (s) { return s.id; }), id);
+      render();
+    },
+    sonjouer: function () { Sons.jouer(); },
+    sonpause: function () { Sons.pause(); },
+    sonprec: function () { Sons.precedent(); },
+    sonsuiv: function () { Sons.suivant(); },
+    sonstop: function () { Sons.arreter(); render(); },
+    sonretirer: function (id) {
+      if (ui.sure !== 'son:' + id) { ui.sure = 'son:' + id; return render(); }
+      ui.sure = null;
+      Sons.retirer(id);
+      state.sons = (state.sons || []).filter(function (s) { return s.id !== id; }); save();
+      Sons.effacer(id).catch(function () {});
+      render();
+    },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pluiecouche: function (v) { ui.pluieCouche = v; render(); },
@@ -2300,7 +2554,11 @@
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
-    notifvoir: function (id) { ui.notifOuverte = ui.notifOuverte === Number(id) ? null : Number(id); render(); },
+    notifvoir: function (id) {
+      var x = JOURNAL.filter(function (n) { return n.id === Number(id); })[0], c = x && cibleNotif(x);
+      if (c) return c.aller();
+      ui.notifOuverte = ui.notifOuverte === Number(id) ? null : Number(id); render();
+    },
     notifeffacer: function () { if (confirm('Effacer toutes les notifications de la liste ?')) { effacerJournal(); render(); } },
     cible: function (arg) {
       var p = arg.split(':'), c = { day: p[0], slot: p[1] };
@@ -2757,6 +3015,9 @@
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if ((ev.target.id === 'musique-fichier' || ev.target.id === 'coran-fichier') && ev.target.files[0]) importer(ev.target.id === 'coran-fichier' ? 'coran' : 'musique', Array.from(ev.target.files));
+    if (ev.target.id === 'cs-s') { ui.coranS = +ev.target.value || 1; render(); }
+    if (ev.target.id === 'lect-r') { Sons.avancer(+ev.target.value / 1000); ev.target.blur(); }
     if (ev.target.id === 'bio-a') { ui.bioA = ev.target.value; render(); }
     if (ev.target.id === 'bio-b') { ui.bioB = ev.target.value; render(); }
     if (ev.target.id === 'bio-med') { state.bio.medId = ev.target.value; save(); render(); }
@@ -2860,6 +3121,8 @@
       var cles = Array.prototype.map.call(document.querySelectorAll('[data-glisse="' + g.groupe + '"]'), function (e) { return e.getAttribute('data-cle'); });
       if (g.groupe === 'taches') {
         state.tasks.sort(function (a, b) { return cles.indexOf(String(a.id)) - cles.indexOf(String(b.id)); });
+      } else if (g.groupe === 'passage') {
+        state.passages.sort(function (a, b) { return cles.indexOf(a.id) - cles.indexOf(b.id); });
       } else {
         var cur = photos()[state.photo.index];
         state.photo.ordre = cles;
