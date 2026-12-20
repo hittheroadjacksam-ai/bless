@@ -1551,7 +1551,7 @@
   function synchroMusique(force) {
     var acc = accesPF();
     if (!FACTEUR || !acc || Synchro.enCours()) return;
-    if (!force && Date.now() - (Synchro.etat().at || 0) < 2 * 60000) return;
+    if (!force && Date.now() - (Synchro.etat().at || 0) < 10 * 60000) return;
     if (!state.sons) state.sons = [];
     Synchro.lancer({ base: FACTEUR, acc: acc, sons: state.sons, lire: Sons.lire, garder: Sons.garder,
       pochette: function (id) { return Sons.lire('pochette:' + id).catch(function () { return null; }); },

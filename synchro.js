@@ -96,7 +96,7 @@ var Synchro = (function () {
         ch = ch.then(function () {
           dire('envoi', lbl + (parts > 1 ? ' (' + (k + 1) + '/' + parts + ')' : ''), i, n);
           return essayer(function () {
-            return fetch(q(o.base, o.acc, 'sons/part', '&h=' + x.h + '&i=' + k), { method: 'PUT', body: b.slice(k * PART, (k + 1) * PART) }).then(verifier);
+            return fetch(q(o.base, o.acc, 'sons/part', '&h=' + x.h + '&i=' + k + '&o=' + b.size), { method: 'PUT', body: b.slice(k * PART, (k + 1) * PART) }).then(verifier);
           }, 0);
         });
       })(k);
