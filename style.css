@@ -714,8 +714,8 @@ small.centre { text-align: center; }
 .notif { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; background: var(--clair); border: 0; border-radius: 12px; padding: 9px 10px; font: inherit; color: inherit; font-size: 14px; }
 .notif small { opacity: .75; font-size: 11.5px; }
 .notif strong { font-size: 14px; line-height: 1.25; }
-.notif span { font-size: 13px; line-height: 1.3; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.notif.ouverte span { display: block; -webkit-line-clamp: unset; }
+.notif .notif-txt { font-size: 13px; line-height: 1.3; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.notif.ouverte .notif-txt { display: block; -webkit-line-clamp: unset; }
 .notif.neuve { box-shadow: inset 3px 0 0 #B42318; }
 .vide-notif { font-size: 13px; opacity: .8; margin: 0; }
 /* mc-32 : News du marché et calendrier économique (Finances) */
@@ -750,12 +750,6 @@ small.centre { text-align: center; }
 .lecteur .lect-titre b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lecteur .lect-onde i { background: #fff; }
 .lecteur input[type=range] { width: 100%; accent-color: #fff; margin: 2px 0; }
-.lecteur .lect-bas { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lecteur small { color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums; min-width: 78px; }
-.lect-boutons { display: flex; gap: 10px; align-items: center; }
-.lecteur .rond { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.35); color: #fff; font-size: 15px; }
-.lecteur .rond.grand { width: 56px; height: 56px; background: #fff; color: var(--cadre); font-size: 18px; border: 0; }
-.lecteur .lien { color: rgba(255,255,255,.85); min-width: 78px; text-align: right; }
 
 .principalb.fichier { cursor: pointer; }
 .pistes { padding: 4px 0 !important; }
@@ -855,3 +849,38 @@ table.r-jours tr.we th { color: #1D5FD1 !important; }
 .pdf-rendu.rapport .r-p.r-ok { color: #0E6B3A !important; } .pdf-rendu.rapport .r-p.r-non { color: #B42318 !important; } .pdf-rendu.rapport .r-p.r-vide { color: #B8C2D3 !important; }
 .pdf-rendu.rapport .r-pied { color: #8A94A6 !important; }
 @media (max-width: 500px) { .rapport .r-titres h1 { font-size: 21px !important; } .r-logo { width: 40px; height: 40px; } .r-entete { gap: 9px; } .r-date { padding: 5px 7px; } .r-date b { font-size: 14px; } .r-p { min-width: 0; padding: 2px 6px; font-size: 11.5px; } table.r-jours th { font-size: 11px; } }
+
+/* ---------- mc-34 : raccourcis en relief, lecteur, cloche ---------- */
+.raccourcis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-top: -4px; }
+.tuile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 7px; border-radius: 18px; border: 1.5px solid var(--bord);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--boite) 100%, #fff 10%), var(--boite)); box-shadow: 0 4px 0 color-mix(in srgb, var(--cadre) 25%, transparent), 0 8px 18px rgba(0,0,0,.18); color: var(--texte);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); transition: transform .12s ease, box-shadow .12s ease; }
+.tuile:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--cadre) 25%, transparent), 0 4px 10px rgba(0,0,0,.18); }
+.tuile .ico3d { width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.tuile > span:not(.pastille):not(.lect-onde) { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tuile .pastille { position: absolute; top: -5px; right: -3px; }
+.tuile .lect-onde { position: absolute; top: 6px; right: 7px; height: 10px; }
+.tuile.joue { border-color: var(--bleu); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bleu) 40%, transparent), 0 8px 18px rgba(0,0,0,.18); }
+@media (max-width: 360px) { .raccourcis { gap: 5px; } .tuile .ico3d { width: 30px; height: 30px; } .tuile > span:not(.pastille):not(.lect-onde) { font-size: 11px; } }
+.rond .ico3d { width: 28px; height: 28px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+
+.lecteur .lect-t { color: rgba(255,255,255,.8); font-variant-numeric: tabular-nums; text-align: right; margin-top: -4px; }
+.lect-boutons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; justify-items: center; gap: 4px; }
+.lect-b { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.14); color: #fff; display: grid; place-items: center; padding: 0; }
+.lect-b.grand { width: 62px; height: 62px; background: #fff; color: var(--cadre); box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+.lect-b.vide { background: none; }
+.lect-b:active { transform: scale(.94); }
+.piste-ico svg { width: 18px; height: 18px; }
+
+.cloche-tete { display: flex; align-items: center; gap: 8px; }
+.cloche-tete .ico3d { width: 28px; height: 28px; }
+.cloche-tete h2 { margin: 0; flex: 1; }
+.cloche-tete small { background: var(--bleu); color: #fff; border-radius: 999px; padding: 1px 8px; font-weight: 700; }
+.notif { gap: 4px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--trait); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+.notif-tete { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.notif-tete small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-ico { flex: none; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; background: var(--fond); box-shadow: inset 0 -2px 0 rgba(0,0,0,.08); }
+.notif .ouvre { flex: none; font-size: 11.5px; background: var(--bleu); color: #fff; border-radius: 999px; padding: 2px 8px; }
+.notif strong { font-size: 14.5px; }
+.notif.neuve { box-shadow: inset 3px 0 0 #B42318, 0 2px 6px rgba(0,0,0,.08); }
+.principalb.fichier { font-size: 18px; }

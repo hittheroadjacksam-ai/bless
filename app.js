@@ -761,8 +761,9 @@
     var vu = ui.journalVuAvant || 0;
     if (!JOURNAL.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
     return '<div class="notifs">' + JOURNAL.map(function (x) {
-      var cible = cibleNotif(x), haut = '<small><b>' + genreNotif(x.tag) + '</b> · ' + quandNotif(x.at) + (cible ? ' · <i class="ouvre">' + cible.mot + ' ›</i>' : '') + '</small>' +
-        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span>' + esc(x.texte) + '</span>' : '');
+      var cible = cibleNotif(x), g = genreNotif(x.tag), EMO = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️' };
+      var haut = '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small>' + (cible ? '<i class="ouvre">' + cible.mot + ' ›</i>' : '') + '</span>' +
+        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span class="notif-txt">' + esc(x.texte) + '</span>' : '');
       var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
       /* mc-33 : toucher une notification ouvre l'article, ou l'écran qui va avec ; sinon elle s'ouvre en entier. */
       if (x.lien) return '<a class="' + cls + '" href="' + esc(x.lien) + '" target="_blank" rel="noopener">' + haut + '</a>';
@@ -802,6 +803,28 @@
       '<span class="cal"><i>' + d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + '</i><b>' + d.getDate() + '</b></span>' +
       '<span class="fx">Férié ' + dansJours(l[0].dans) + '</span>' + (l.length > 1 ? '<span class="plus">+' + (l.length - 1) + '</span>' : '') + '</button>';
   }
+  /* mc-34 : icônes en couleur, en relief (dégradés + reflet), comme MASI / Or / Brent. */
+  var ICO3D = {
+    medocs: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ma" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fc3ff"/><stop offset="1" stop-color="#1747b8"/></linearGradient><linearGradient id="ic-mb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d3e6"/></linearGradient></defs><g transform="rotate(-40 20 20)"><rect x="5" y="13" width="15" height="14" rx="7" fill="url(#ic-ma)"/><rect x="13" y="13" width="7" height="14" fill="url(#ic-ma)"/><rect x="20" y="13" width="15" height="14" rx="7" fill="url(#ic-mb)"/><rect x="20" y="13" width="7" height="14" fill="url(#ic-mb)"/><rect x="8" y="15.5" width="22" height="3" rx="1.5" fill="#fff" opacity=".6"/></g></svg>',
+    taches: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d89a5b"/><stop offset="1" stop-color="#7a4518"/></linearGradient><linearGradient id="ic-tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8f0"/></linearGradient><linearGradient id="ic-tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf3"/><stop offset="1" stop-color="#8d96a5"/></linearGradient></defs><rect x="7" y="6" width="26" height="31" rx="4" fill="url(#ic-ta)"/><rect x="10" y="10" width="20" height="24" rx="2" fill="url(#ic-tb)"/><rect x="14" y="3.5" width="12" height="6" rx="2.5" fill="url(#ic-tc)"/><path d="M13 16.5l2 2 3.5-4M13 24.5l2 2 3.5-4" fill="none" stroke="#1f9b3b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 17h6M21 25h6" stroke="#9aa6b8" stroke-width="2" stroke-linecap="round"/></svg>',
+    qibla: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-qa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient><linearGradient id="ic-qb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1a1a"/><stop offset="1" stop-color="#000"/></linearGradient><linearGradient id="ic-qg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#e6b43a"/><stop offset="1" stop-color="#9c6a08"/></linearGradient></defs><path d="M20 5 34 11 20 17 6 11Z" fill="#4a4a4a"/><path d="M6 11 20 17V36L6 30Z" fill="url(#ic-qa)"/><path d="M34 11 20 17V36L34 30Z" fill="url(#ic-qb)"/><path d="M6 15.5 20 21.5V24.5L6 18.5Z" fill="url(#ic-qg)"/><path d="M34 15.5 20 21.5V24.5L34 18.5Z" fill="url(#ic-qg)" opacity=".8"/><path d="M25 26.2 29 24.4V31.6L25 33.4Z" fill="#c8962a" opacity=".9"/><path d="M20 5 34 11 20 17 6 11Z" fill="#fff" opacity=".12"/></svg>',
+    coran: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbf7f"/><stop offset="1" stop-color="#0b5a32"/></linearGradient><linearGradient id="ic-cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#c8962a"/></linearGradient></defs><path d="M9 6h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H9z" fill="#f4ead2"/><path d="M7 5h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="url(#ic-ca)"/><rect x="9" y="9" width="18" height="22" rx="2" fill="none" stroke="url(#ic-cg)" stroke-width="1.6"/><path d="M18 13.5l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5z" fill="url(#ic-cg)"/><rect x="5" y="5" width="4" height="30" rx="2" fill="#0a4627" opacity=".55"/><path d="M8 7h18" stroke="#fff" stroke-width="1.5" opacity=".35" stroke-linecap="round"/></svg>',
+    musique: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-na" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8ad8"/><stop offset=".5" stop-color="#b03ce0"/><stop offset="1" stop-color="#4a1a9e"/></linearGradient></defs><path d="M15 9 33 5V26" fill="none" stroke="url(#ic-na)" stroke-width="4" stroke-linejoin="round"/><path d="M15 9V30" stroke="url(#ic-na)" stroke-width="4"/><path d="M15 9 33 5V11L15 15Z" fill="url(#ic-na)"/><ellipse cx="10.5" cy="30.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 10.5 30.5)"/><ellipse cx="28.5" cy="26.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 28.5 26.5)"/><ellipse cx="8.5" cy="28.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 8.5 28.6)"/><ellipse cx="26.5" cy="24.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 26.5 24.6)"/></svg>',
+    cloche: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="ic-ba" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f0bf3c"/><stop offset="1" stop-color="#946008"/></radialGradient></defs><circle cx="20" cy="34" r="3.6" fill="#a8740f"/><path d="M20 5a2.5 2.5 0 0 1 2.5 2.5v.8C28 9.7 31 14.5 31 20v6l3.5 4h-29L9 26v-6c0-5.5 3-10.3 8.5-11.7v-.8A2.5 2.5 0 0 1 20 5z" fill="url(#ic-ba)"/><path d="M13.5 13.5c1.4-2.3 3.2-3.4 5-3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="5.5" y="29" width="29" height="2.6" rx="1.3" fill="#b9840f"/></svg>'
+  };
+  function raccourcis() {
+    var restant = state.tasks.filter(function (t) { return !t.done; }).length, e = Sons.etat();
+    var t = function (arg, ico, nom, extra, aria) {
+      return '<button class="tuile' + (e.joue && e.genre === arg ? ' joue' : '') + '" data-act="voir" data-arg="' + arg + '" aria-label="' + (aria || nom) + '">' + ICO3D[ico] + '<span>' + nom + '</span>' + (extra || '') + '</button>';
+    };
+    return '<nav class="raccourcis" aria-label="Raccourcis">' +
+      t('dose', 'medocs', 'Médocs') +
+      t('taches', 'taches', 'Tâches', restant ? '<span class="pastille bleue">' + restant + '</span>' : '', 'Mes tâches : ' + restant + ' à faire') +
+      t('qibla', 'qibla', 'Qibla', '', 'Direction de la Qibla') +
+      t('coran', 'coran', 'Coran') +
+      t('musique', 'musique', 'Musique', e.joue && e.genre === 'musique' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') +
+    '</nav>';
+  }
   function entete(p) {
     var n = actifs().length, restant = state.tasks.filter(function (t) { return !t.done; }).length;
     var neufs = (marchesOn() ? avisOuverts().filter(function (a) { return state.seen.avis.indexOf(a.id) < 0; }).length : 0) + journalNeufs();
@@ -810,28 +833,17 @@
       '<div class="col">' +
         '<div class="ligne-date"><div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' +
           fromKey(L.dayKey(ui.chosen || new Date())).getFullYear() + ' · ' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div>' + pastilleFerie() + '</div></div>' +
-        '<div class="rang">' +
-          '<button class="pilule" data-act="voir" data-arg="dose">Médocs</button>' +
-          '<button class="rond" data-act="voir" data-arg="taches" aria-label="Mes tâches : ' + restant + ' à faire">' + svg('liste') + (restant ? '<span class="pastille bleue">' + restant + '</span>' : '') + '</button>' +
-          '<button class="rond" data-act="voir" data-arg="qibla" aria-label="Direction de la Qibla">' + svg('boussole') + '</button>' +
-        '</div>' +
-        (function () {
-          var e = Sons.etat(), joue = function (g) { return e.joue && e.genre === g ? ' joue' : ''; };
-          return '<div class="rang rang-ecoute">' +
-            '<button class="pilule ecoute' + joue('coran') + '" data-act="voir" data-arg="coran">' + svg('livre') + '<span>Coran</span></button>' +
-            '<button class="pilule ecoute' + joue('musique') + '" data-act="voir" data-arg="musique">' + svg('note') + '<span>Musique</span>' + (e.joue ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') + '</button></div>';
-        })() +
       '</div>' +
       '<div class="col droite">' +
         '<div class="rang">' +
           boutonMeteo() +
-          '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Notifications et marchés : ' + neufs + ' nouveau">' + svg('cloche') + (neufs ? '<span class="pastille rouge">' + (neufs > 99 ? '99+' : neufs) + '</span>' : '') + '</button>' +
+          '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Notifications et marchés : ' + neufs + ' nouveau">' + ICO3D.cloche + (neufs ? '<span class="pastille rouge">' + (neufs > 99 ? '99+' : neufs) + '</span>' : '') + '</button>' +
         '</div>' +
         caseCours() +
         (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
         casePF() +
       '</div>' +
-    '</header>';
+    '</header>' + raccourcis();
   }
   function lienBC() {
     var q = { reference: 'INDH', acheteur: 'GOUVERNEUR PROVINCIAL DE SEFROU', service: '105-g3h', dateLimiteStart: localValue(new Date()).slice(0, 10), pageSize: '50' };
@@ -873,7 +885,7 @@
         }).join('') +
         '<small>Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien) s’ajoutent ici dès que les Habous confirment leur date.</small></div>';
     }
-    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><h2>Notifications</h2>' + corpsJournal() +
+    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><div class="cloche-tete">' + ICO3D.cloche + '<h2>Notifications</h2>' + (JOURNAL.length ? '<small>' + JOURNAL.length + '</small>' : '') + '</div>' + corpsJournal() +
       (marchesOn() ? '<h2 class="sep">Sefrou · INDH</h2>' + corpsAvis() : '') + '</div>';
     return '';
   }
@@ -1340,24 +1352,30 @@
     return '<div class="lecteur" role="region" aria-label="Lecteur">' +
       '<div class="lect-titre"><span class="lect-onde' + (e.joue ? ' on' : '') + '" aria-hidden="true"><i></i><i></i><i></i></span><b dir="auto">' + esc(x.nom) + '</b></div>' +
       '<input id="lect-r" type="range" min="0" max="1000" value="' + (e.d ? Math.round(1000 * e.t / e.d) : 0) + '" aria-label="Position dans le morceau">' +
-      '<div class="lect-bas"><small id="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small>' +
-      '<div class="lect-boutons"><button class="rond" data-act="sonprec" aria-label="Précédent">⏮</button>' +
-      '<button class="rond grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? '❚❚' : '▶') + '</button>' +
-      '<button class="rond" data-act="sonsuiv" aria-label="Suivant">⏭</button></div>' +
-      '<button class="lien" data-act="sonstop">Arrêter</button></div></div>';
+      '<small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small>' +
+      '<div class="lect-boutons"><button class="lect-b" data-act="sonstop" aria-label="Arrêter">' + LB.stop + '</button><button class="lect-b" data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button>' +
+      '<button class="lect-b grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button>' +
+      '<button class="lect-b" data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button><span class="lect-b vide" aria-hidden="true"></span></div></div>';
   }
+  var LB = {
+    jouer: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>',
+    prec: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="6" width="2.4" height="12" rx="1" fill="currentColor"/><path d="M19 6v12l-10-6z" fill="currentColor"/></svg>',
+    suiv: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="16.6" y="6" width="2.4" height="12" rx="1" fill="currentColor"/><path d="M5 6v12l10-6z" fill="currentColor"/></svg>',
+    stop: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
+  };
   function listeSons(g) {
     var l = mesSons(g), e = Sons.etat();
-    if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) depuis l’app Fichiers.') + '</div>';
+    if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
     return '<div class="boite large pistes">' + l.map(function (x) {
       var enCours = e.id === x.id;
       return '<div class="piste' + (enCours ? ' en-cours' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
-        '<span class="piste-ico">' + (enCours && e.joue ? '❚❚' : '▶') + '</span><span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
+        '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span><span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
         '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button></div>';
     }).join('') + '</div>';
   }
   function importerSons(g) {
-    return '<label class="principalb fichier">＋ Importer ' + (g === 'coran' ? 'une récitation' : 'de la musique') + '<input id="' + g + '-fichier" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple></label>';
+    return '<label class="principalb fichier">＋ Importer ' + (g === 'coran' ? 'une récitation' : 'de la musique') + '<input id="' + g + '-fichier" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v" multiple></label>';
   }
   function noteVerrou() {
     return '<details class="aide-verrou"><summary>Écran verrouillé : ce qui marche</summary><small>Le son continue quand l’iPhone est verrouillé, et l’écran verrouillé montre le titre avec Pause, Précédent et Suivant. ' +
@@ -1432,20 +1450,22 @@
   }
   /* Import : chaque fichier est gardé dans la mémoire de BLESS (pas de copie ailleurs). */
   function importer(g, fichiers) {
-    var ok = 0, ko = 0;
+    var ok = 0, ko = 0, gros = 0, video = 0;
     ui.msg = { text: 'Import de ' + plural(fichiers.length, 'fichier') + '…' }; render();
     fichiers.reduce(function (ch, f) {
       return ch.then(function () {
-        if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name)) { ko++; return; }
+        if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|aac|wav|ogg|opus|flac|mp4|m4v|mov|3gp|webm)$/i.test(f.name)) { ko++; return; }
+        if (f.size > 900 * 1048576) { gros++; return; }
         var id = 'son' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         return Sons.garder(id, f).then(function () { return Sons.duree(f); }).then(function (d) {
+          if (/^video\//.test(f.type) || /\.(mp4|m4v|mov|3gp|webm)$/i.test(f.name)) video++;
           if (!state.sons) state.sons = [];
           state.sons.push({ id: id, genre: g, nom: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'Sans titre', taille: f.size, duree: d, ajout: Date.now() });
           save(); ok++;
         }).catch(function () { ko++; });
       });
     }, Promise.resolve()).then(function () {
-      ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (pas un son, ou mémoire pleine).' : '') };
+      ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
       render();
     });
   }
