@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [] };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [] };
   }
   function load() {
     var raw = null;
@@ -810,6 +810,7 @@
     qibla: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-qa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient><linearGradient id="ic-qb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1a1a"/><stop offset="1" stop-color="#000"/></linearGradient><linearGradient id="ic-qg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#e6b43a"/><stop offset="1" stop-color="#9c6a08"/></linearGradient></defs><path d="M20 5 34 11 20 17 6 11Z" fill="#4a4a4a"/><path d="M6 11 20 17V36L6 30Z" fill="url(#ic-qa)"/><path d="M34 11 20 17V36L34 30Z" fill="url(#ic-qb)"/><path d="M6 15.5 20 21.5V24.5L6 18.5Z" fill="url(#ic-qg)"/><path d="M34 15.5 20 21.5V24.5L34 18.5Z" fill="url(#ic-qg)" opacity=".8"/><path d="M25 26.2 29 24.4V31.6L25 33.4Z" fill="#c8962a" opacity=".9"/><path d="M20 5 34 11 20 17 6 11Z" fill="#fff" opacity=".12"/></svg>',
     coran: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbf7f"/><stop offset="1" stop-color="#0b5a32"/></linearGradient><linearGradient id="ic-cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#c8962a"/></linearGradient></defs><path d="M9 6h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H9z" fill="#f4ead2"/><path d="M7 5h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="url(#ic-ca)"/><rect x="9" y="9" width="18" height="22" rx="2" fill="none" stroke="url(#ic-cg)" stroke-width="1.6"/><path d="M18 13.5l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5z" fill="url(#ic-cg)"/><rect x="5" y="5" width="4" height="30" rx="2" fill="#0a4627" opacity=".55"/><path d="M8 7h18" stroke="#fff" stroke-width="1.5" opacity=".35" stroke-linecap="round"/></svg>',
     musique: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-na" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8ad8"/><stop offset=".5" stop-color="#b03ce0"/><stop offset="1" stop-color="#4a1a9e"/></linearGradient></defs><path d="M15 9 33 5V26" fill="none" stroke="url(#ic-na)" stroke-width="4" stroke-linejoin="round"/><path d="M15 9V30" stroke="url(#ic-na)" stroke-width="4"/><path d="M15 9 33 5V11L15 15Z" fill="url(#ic-na)"/><ellipse cx="10.5" cy="30.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 10.5 30.5)"/><ellipse cx="28.5" cy="26.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 28.5 26.5)"/><ellipse cx="8.5" cy="28.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 8.5 28.6)"/><ellipse cx="26.5" cy="24.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 26.5 24.6)"/></svg>',
+    radio: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a6b"/><stop offset=".55" stop-color="#e2452b"/><stop offset="1" stop-color="#8f1d12"/></linearGradient><linearGradient id="ic-rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#121418"/></linearGradient><radialGradient id="ic-rc" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e8edf5"/><stop offset="1" stop-color="#7d8796"/></radialGradient></defs><path d="M11 12 29 5" stroke="#9aa3b1" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="5" r="2" fill="#e2452b"/><rect x="4" y="12" width="32" height="23" rx="5" fill="url(#ic-ra)"/><rect x="7" y="15" width="15" height="17" rx="3" fill="url(#ic-rb)"/><g fill="#5b6270"><circle cx="11" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/><circle cx="19" cy="19" r="1.2"/><circle cx="11" cy="23.5" r="1.2"/><circle cx="15" cy="23.5" r="1.2"/><circle cx="19" cy="23.5" r="1.2"/><circle cx="11" cy="28" r="1.2"/><circle cx="15" cy="28" r="1.2"/><circle cx="19" cy="28" r="1.2"/></g><rect x="25" y="16" width="8" height="4" rx="1.2" fill="#ffd36b"/><circle cx="29" cy="27" r="4.2" fill="url(#ic-rc)"/><path d="M6 14.5h28" stroke="#fff" stroke-width="1.4" opacity=".35" stroke-linecap="round"/></svg>',
     cloche: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="ic-ba" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f0bf3c"/><stop offset="1" stop-color="#946008"/></radialGradient></defs><circle cx="20" cy="34" r="3.6" fill="#a8740f"/><path d="M20 5a2.5 2.5 0 0 1 2.5 2.5v.8C28 9.7 31 14.5 31 20v6l3.5 4h-29L9 26v-6c0-5.5 3-10.3 8.5-11.7v-.8A2.5 2.5 0 0 1 20 5z" fill="url(#ic-ba)"/><path d="M13.5 13.5c1.4-2.3 3.2-3.4 5-3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="5.5" y="29" width="29" height="2.6" rx="1.3" fill="#b9840f"/></svg>'
   };
   function raccourcis() {
@@ -821,6 +822,7 @@
       t('dose', 'medocs', 'Médocs') +
       t('taches', 'taches', 'Tâches', restant ? '<span class="pastille bleue">' + restant + '</span>' : '', 'Mes tâches : ' + restant + ' à faire') +
       t('qibla', 'qibla', 'Qibla', '', 'Direction de la Qibla') +
+      t('radio', 'radio', 'Radio', e.joue && e.genre === 'radio' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '', 'Global Economic Radio') +
       t('coran', 'coran', 'Coran') +
       t('musique', 'musique', 'Musique', e.joue && e.genre === 'musique' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') +
     '</nav>';
@@ -1334,10 +1336,13 @@
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
-    if (quoi === 'erreur') { ui.msg = { text: 'Ce fichier ne peut pas être lu par l’iPhone (format non pris en charge ?).' }; }
+    if (quoi === 'erreur') {
+      var ef = Sons.etat().flux, es = ef && RADIO.source(ef.src);
+      ui.msg = { text: ef ? (ef.direct ? 'Le direct de ' + (es ? es.nom : 'cette radio') + ' ne répond pas pour le moment. Réessaie, ou ouvre son site officiel (fiche de la radio).' : 'Cet épisode ne se lit pas pour le moment (pas d’internet ?).') : 'Ce fichier ne peut pas être lu par l’iPhone (format non pris en charge ?).' };
+    }
     var a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range') return majLecteur();
-    if (/^(main|coran|musique)$/.test(ui.view)) render();
+    if (/^(main|coran|musique|radio|radiosrc)$/.test(ui.view)) render();
   });
   /* Le temps qui avance : on touche seulement la barre du lecteur (pas tout l'écran). */
   function majLecteur() {
@@ -1385,9 +1390,9 @@
   }
   function vCoran() {
     coranCharger();
-    var onglet = ui.coranOnglet === 'recit' ? 'recit' : 'passages';
-    var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button>' +
-      '<button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button></div>';
+    var onglet = ui.coranOnglet === 'passages' ? 'passages' : 'recit';
+    var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
+      '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button></div>';
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
     if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
     var liste = (state.passages || []).map(function (p) {
@@ -1468,6 +1473,191 @@
       ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
       render();
     });
+  }
+
+  /* ---------- Global Economic Radio (mc-35) ----------
+     Radios en direct (flux officiels vérifiés) et podcasts (émissions enregistrées), dans radio.js.
+     Les épisodes viennent de la recherche d'Apple (itunes.apple.com/lookup), le flux RSS officiel sert de secours.
+     Pas d'articles ici : seulement du son. Favoris : state.radioFav (ids des médias). */
+  var RAD = { ep: {}, art: null, chargeArt: false };
+  function radLire(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function radGarder(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* plein */ } }
+  function radRendre() { if (/^radio/.test(ui.view)) { var a = document.activeElement; if (a && a.id === 'radio-q') return radioResultatsMaj(); render(); } }
+  /* Les pochettes des podcasts (une seule demande pour toutes, gardée 7 jours). */
+  function radioPochettes() {
+    if (RAD.art || RAD.chargeArt) return;
+    var c = radLire('bless-radio-art');
+    if (c && Date.now() - c.t < 7 * 864e5) { RAD.art = c.art; return; }
+    var ids = [];
+    RADIO.SOURCES.forEach(function (s) { (s.podcasts || []).forEach(function (p) { ids.push(p.apple); }); });
+    RAD.chargeArt = true;
+    fetch('https://itunes.apple.com/lookup?id=' + ids.join(',')).then(function (r) { return r.json(); }).then(function (d) {
+      var art = {};
+      (d.results || []).forEach(function (x) { if (x.collectionId && x.artworkUrl600) art[x.collectionId] = x.artworkUrl600.replace('600x600bb', '300x300bb'); });
+      RAD.art = art; RAD.chargeArt = false; radGarder('bless-radio-art', { t: Date.now(), art: art }); radRendre();
+    }).catch(function () { RAD.art = {}; RAD.chargeArt = false; });
+  }
+  function pochette(apple) { return RAD.art && RAD.art[apple] || ''; }
+  /* Les derniers épisodes d'un podcast (gardés 3 heures). */
+  function radioEpisodes(apple) {
+    var e = RAD.ep[apple];
+    if (!e) { var c = radLire('bless-radio-ep-' + apple); if (c) e = RAD.ep[apple] = c; }
+    if (e && (e.charge || Date.now() - e.t < 3 * 36e5)) return e;
+    var x = RADIO.podcast(apple), vieux = e;
+    e = RAD.ep[apple] = { t: 0, charge: true, eps: vieux ? vieux.eps : [] };
+    var fini = function (eps, via) {
+      RAD.ep[apple] = { t: Date.now(), eps: eps, via: via };
+      if (eps.length) radGarder('bless-radio-ep-' + apple, RAD.ep[apple]);
+      radRendre();
+    };
+    fetch('https://itunes.apple.com/lookup?id=' + apple + '&media=podcast&entity=podcastEpisode&limit=12').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      var eps = (d.results || []).filter(function (r) { return r.wrapperType === 'podcastEpisode' && r.episodeUrl; }).map(function (r) {
+        return { id: 'ep' + r.trackId, titre: r.trackName, url: r.episodeUrl, date: r.releaseDate, duree: Math.round((r.trackTimeMillis || 0) / 1000) };
+      });
+      if (!eps.length) throw new Error('vide');
+      fini(eps, 'apple');
+    }).catch(function () {
+      if (!x || !x.pod.rss) return fini(vieux ? vieux.eps : [], 'aucun');
+      fetch(x.pod.rss).then(function (r) { return r.text(); }).then(function (t) {
+        var doc = new DOMParser().parseFromString(t, 'text/xml'), eps = [];
+        Array.prototype.slice.call(doc.querySelectorAll('item'), 0, 12).forEach(function (it, i) {
+          var enc = it.querySelector('enclosure'); if (!enc || !enc.getAttribute('url')) return;
+          eps.push({ id: 'rss' + apple + '-' + i, titre: (it.querySelector('title') || {}).textContent || 'Épisode', url: enc.getAttribute('url'), date: (it.querySelector('pubDate') || {}).textContent || '', duree: 0 });
+        });
+        fini(eps, 'rss');
+      }).catch(function () { fini(vieux ? vieux.eps : [], 'aucun'); });
+    });
+    return RAD.ep[apple];
+  }
+  function logoMedia(s, petit) {
+    var p = (s.podcasts || [])[0], img = s.podcastSeul && p ? pochette(p.apple) : '';
+    return '<span class="r-logo' + (petit ? ' petit' : '') + '" style="background:linear-gradient(135deg,' + s.c1 + ',' + s.c2 + ');color:' + (s.texte || '#fff') + '" aria-hidden="true">' +
+      (img ? '<img src="' + esc(img) + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '<b' + (s.sigle.length > 3 ? ' class="long"' : '') + '>' + esc(s.sigle) + '</b></span>';
+  }
+  function badgeDirect() { return '<span class="r-badge direct"><i></i>EN DIRECT</span>'; }
+  function badgePodcast() { return '<span class="r-badge pod">🎧 PODCAST</span>'; }
+  function directs() { return RADIO.SOURCES.filter(function (s) { return s.direct; }); }
+  /* La file du lecteur pour les directs : on passe d'une radio à l'autre avec Précédent / Suivant (aussi écran verrouillé). */
+  function itemDirect(s) { return { id: 'live:' + s.id, url: s.direct.url, nom: s.nom + (s.direct.titre && s.direct.titre !== s.nom ? ' · ' + s.direct.titre : ''), artiste: 'BLESS · Radio en direct', direct: true, src: s.id }; }
+  function lancerDirect(id) {
+    var l = directs(), maroc = l.filter(function (s) { return s.cat === 'maroc'; }), autres = l.filter(function (s) { return s.cat !== 'maroc'; });
+    var fav = (state.radioFav || []);
+    var ordre = maroc.concat(autres).sort(function (a, b) { return (fav.indexOf(b.id) >= 0) - (fav.indexOf(a.id) >= 0); });
+    Sons.lancerFlux('radio', ordre.map(itemDirect), 'live:' + id);
+  }
+  function radioFav(id) { return (state.radioFav || []).indexOf(id) >= 0; }
+  function lecteurRadio() {
+    var e = Sons.etat(), f = e.flux;
+    if (e.genre !== 'radio' || !f) return '';
+    var s = RADIO.source(f.src) || { nom: '', sigle: '·', c1: '#333', c2: '#555' };
+    var etatTxt = e.joue ? (e.attente ? 'Connexion…' : f.direct ? '' : 'Lecture') : 'En pause';
+    return '<div class="lecteur radio-lecteur" role="region" aria-label="Lecteur radio">' +
+      '<div class="rl-tete">' + logoMedia(s, true) + '<div class="rl-nom"><b dir="auto">' + esc(f.nom) + '</b><small>' + (f.direct ? badgeDirect() : badgePodcast()) + ' ' + etatTxt + '</small></div></div>' +
+      (f.direct ? '' : '<input id="lect-r" type="range" min="0" max="1000" value="' + (e.d ? Math.round(1000 * e.t / e.d) : 0) + '" aria-label="Position dans l’épisode"><small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small>') +
+      '<div class="lect-boutons"><button class="lect-b" data-act="sonstop" aria-label="Arrêter">' + LB.stop + '</button><button class="lect-b" data-act="sonprec" aria-label="' + (f.direct ? 'Radio précédente' : 'Épisode précédent') + '">' + LB.prec + '</button>' +
+      '<button class="lect-b grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button>' +
+      '<button class="lect-b" data-act="sonsuiv" aria-label="' + (f.direct ? 'Radio suivante' : 'Épisode suivant') + '">' + LB.suiv + '</button><span class="lect-b vide" aria-hidden="true"></span></div>' +
+      (Sons.volumeReglable() ? '<label class="rl-vol"><span aria-hidden="true">🔈</span><input id="radio-vol" type="range" min="0" max="100" value="' + Math.round(Sons.volume() * 100) + '" aria-label="Volume"><span aria-hidden="true">🔊</span></label>'
+        : '<small class="rl-vol-note">🔊 Volume : avec les boutons sur le côté de l’iPhone (Apple ne laisse pas une app web le régler).</small>') +
+    '</div>';
+  }
+  /* Passer vite d'une radio marocaine à une radio internationale. */
+  function rangDirects() {
+    var e = Sons.etat(), cur = e.genre === 'radio' && e.flux && e.flux.direct ? e.flux.src : null;
+    var bouton = function (s) {
+      return '<button class="r-rapide' + (cur === s.id ? ' actif' : '') + '" data-act="radiodirect" data-arg="' + s.id + '" aria-label="Écouter ' + esc(s.nom) + ' en direct">' + logoMedia(s, true) + '<span>' + esc(s.nom.replace(' Radio', '').replace('Radio ', '')) + '</span></button>';
+    };
+    var l = directs();
+    return '<div class="r-rapides"><small class="r-titre-rang">🔴 En direct · touche pour passer d’une radio à l’autre</small><div class="r-defile">' +
+      '<span class="r-sep">🇲🇦 Maroc</span>' + l.filter(function (s) { return s.cat === 'maroc'; }).map(bouton).join('') +
+      '<span class="r-sep">🌍 Monde</span>' + l.filter(function (s) { return s.cat !== 'maroc'; }).map(bouton).join('') + '</div></div>';
+  }
+  function carteMedia(s) {
+    var langues = s.langues.map(function (l) { return RADIO.LANGUES[l]; }).join(', ');
+    return '<div class="r-carte">' +
+      '<button class="r-ouvrir" data-act="radiosrc" data-arg="' + s.id + '">' + logoMedia(s) +
+        '<span class="r-txt"><b>' + esc(s.nom) + '</b><small>' + esc(s.pays) + ' · ' + langues + '</small><span class="r-badges">' + (s.direct ? badgeDirect() : '') + (s.podcasts ? badgePodcast() : '') + '</span></span></button>' +
+      '<div class="r-actions">' +
+        (s.direct ? '<button class="r-jouer" data-act="radiodirect" data-arg="' + s.id + '" aria-label="Écouter ' + esc(s.nom) + ' en direct">' + LB.jouer + '</button>' : '') +
+        '<button class="r-etoile' + (radioFav(s.id) ? ' on' : '') + '" data-act="radiofav" data-arg="' + s.id + '" aria-label="' + (radioFav(s.id) ? 'Retirer des favoris' : 'Ajouter aux favoris') + '">' + (radioFav(s.id) ? '★' : '☆') + '</button>' +
+      '</div></div>';
+  }
+  function sansAccents(t) { return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function radioFiltre() {
+    var q = sansAccents(ui.radioQ || ''), f = ui.radioF || 'tout', lg = ui.radioL || '';
+    return RADIO.SOURCES.filter(function (s) {
+      if (f === 'fav' && !radioFav(s.id)) return false;
+      if (f === 'direct' && !s.direct) return false;
+      if (f === 'podcast' && !s.podcasts) return false;
+      if (lg && s.langues.indexOf(lg) < 0) return false;
+      if (!q) return true;
+      var cat = RADIO.CATS.filter(function (c) { return c.id === s.cat; })[0];
+      var tout = [s.nom, s.pays, s.langues.map(function (l) { return RADIO.LANGUES[l] + ' ' + l; }).join(' '), cat.nom, cat.en, s.direct ? 'direct live radio' : '', s.podcasts ? 'podcast ' + s.podcasts.map(function (p) { return p.nom; }).join(' ') : ''].join(' ');
+      return sansAccents(tout).indexOf(q) >= 0;
+    });
+  }
+  function radioResultats() {
+    var l = radioFiltre(), filtre = ui.radioQ || (ui.radioF && ui.radioF !== 'tout') || ui.radioL;
+    if (!l.length) return '<div class="boite large">' + (ui.radioF === 'fav' && !ui.radioQ ? 'Aucun favori pour le moment. Touche ☆ à côté d’une radio pour l’ajouter.' : 'Rien trouvé. Essaie un nom, un pays (Maroc, France…), une langue ou « bourse ».') + '</div>';
+    if (filtre) return '<div class="r-liste">' + l.map(carteMedia).join('') + '</div>';
+    return RADIO.CATS.map(function (c) {
+      var d = l.filter(function (s) { return s.cat === c.id; });
+      return d.length ? '<h2 class="r-cat">' + c.ico + ' ' + c.nom + ' <small>' + c.en + '</small></h2><div class="r-liste">' + d.map(carteMedia).join('') + '</div>' : '';
+    }).join('');
+  }
+  function radioResultatsMaj() { var b = document.getElementById('radio-resultats'); if (b) b.innerHTML = radioResultats() + (ui.radioQ ? '' : ''); var c = document.getElementById('radio-conseils'); if (c) c.style.display = ui.radioQ ? 'none' : ''; }
+  function conseils() {
+    return '<div id="radio-conseils"' + (ui.radioQ || (ui.radioF && ui.radioF !== 'tout') || ui.radioL ? ' style="display:none"' : '') + '><h2 class="r-cat">⭐ Recommended for Investors <small>Pour suivre la Bourse de Casablanca et les marchés</small></h2><div class="r-conseils">' +
+      RADIO.CONSEILS.map(function (k) {
+        var s = RADIO.source(k.src), p = k.apple ? RADIO.podcast(k.apple) : null;
+        if (k.type === 'direct') return '<button class="r-conseil" data-act="radiodirect" data-arg="' + s.id + '">' + logoMedia(s, true) + '<span><b>' + esc(s.nom) + '</b>' + badgeDirect() + '<small>' + esc(k.pourquoi) + '</small></span></button>';
+        var img = pochette(k.apple);
+        return '<button class="r-conseil" data-act="radiosrc" data-arg="' + s.id + '">' + (img ? '<span class="r-logo petit"><img src="' + esc(img) + '" alt=""></span>' : logoMedia(s, true)) + '<span><b>' + esc(p.pod.nom) + '</b>' + badgePodcast() + '<small>' + esc(k.pourquoi) + '</small></span></button>';
+      }).join('') + '</div></div>';
+  }
+  function vRadio() {
+    radioPochettes();
+    var f = ui.radioF || 'tout', lg = ui.radioL || '';
+    var puce = function (v, t) { return '<button class="choix' + (f === v ? ' actif' : '') + '" data-act="radiofiltre" data-arg="' + v + '">' + t + '</button>'; };
+    var langue = function (v, t) { return '<button class="choix petit' + (lg === v ? ' actif' : '') + '" data-act="radiolangue" data-arg="' + v + '">' + t + '</button>'; };
+    return page('Global Economic Radio', 'Radios en direct et podcasts économiques, sans quitter BLESS.',
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      lecteurRadio() + rangDirects() +
+      '<input id="radio-q" class="r-cherche" type="search" placeholder="Chercher : nom, pays, langue, catégorie…" value="' + esc(ui.radioQ || '') + '" autocomplete="off" enterkeyhint="search" aria-label="Chercher une radio ou un podcast">' +
+      '<div class="langues r-filtres">' + puce('tout', 'Tout') + puce('fav', '★ Favoris ' + (state.radioFav || []).length) + puce('direct', '🔴 Direct') + puce('podcast', '🎧 Podcasts') + '</div>' +
+      '<div class="langues r-filtres">' + langue('', 'Toutes langues') + langue('fr', 'Français') + langue('en', 'Anglais') + langue('ar', 'Arabe') + '</div>' +
+      conseils() +
+      '<div id="radio-resultats">' + radioResultats() + '</div>' +
+      '<details class="aide-verrou"><summary>Direct, podcast : la différence</summary><small>' + badgeDirect() + ' = la radio telle qu’elle passe en ce moment (flux officiel de la radio). ' + badgePodcast() + ' = une émission enregistrée, que tu écoutes quand tu veux. Pas d’articles ici : seulement du son. ' +
+        'Le son continue écran verrouillé (BLESS ouvert depuis son icône) ; Précédent / Suivant changent de radio. Flux vérifiés le ' + RADIO.verifie + '.</small></details>' + retour());
+  }
+  function etatDirect(d) {
+    return { ok: 'Flux officiel testé le ' + RADIO.verifie + ' : le son arrive.', redir: 'Adresse officielle testée le ' + RADIO.verifie + ' : elle renvoie bien vers le son.', annuaire: d.note || '', iphone: d.note || '' }[d.etat] || '';
+  }
+  function vRadioSrc() {
+    var s = RADIO.source(ui.radioSrc);
+    if (!s) return page('Radio', '', retour());
+    radioPochettes();
+    var e = Sons.etat(), cur = e.genre === 'radio' && e.flux ? e.flux.id : null;
+    var corps = '<div class="r-fiche">' + logoMedia(s) + '<div><b>' + esc(s.nom) + '</b><small>' + esc(s.pays) + ' · ' + s.langues.map(function (l) { return RADIO.LANGUES[l]; }).join(', ') + '</small>' +
+      '<button class="r-etoile' + (radioFav(s.id) ? ' on' : '') + '" data-act="radiofav" data-arg="' + s.id + '">' + (radioFav(s.id) ? '★ Favori' : '☆ Ajouter aux favoris') + '</button></div></div>';
+    if (s.direct) corps += '<div class="boite large r-bloc"><div class="r-bloc-tete">' + badgeDirect() + '<b>' + esc(s.direct.titre || s.nom) + '</b><small>' + s.direct.format + '</small></div>' +
+      '<button class="principalb" data-act="radiodirect" data-arg="' + s.id + '">' + (cur === 'live:' + s.id && e.joue ? '⏸ En cours d’écoute' : '▶ Écouter en direct') + '</button>' +
+      '<small class="r-verif' + (s.direct.etat === 'ok' ? ' ok' : '') + '">' + (s.direct.etat === 'ok' ? '✓ ' : '⚠︎ ') + esc(etatDirect(s.direct)) + '</small></div>';
+    else if (s.sansDirect) corps += '<div class="note">' + esc(s.sansDirect) + '</div>';
+    (s.podcasts || []).forEach(function (p) {
+      var ep = radioEpisodes(p.apple), img = pochette(p.apple);
+      corps += '<div class="boite large r-bloc"><div class="r-bloc-tete">' + (img ? '<img class="r-poch" src="' + esc(img) + '" alt="">' : '') + '<div><b>' + esc(p.nom) + '</b>' + badgePodcast() + '</div></div>' +
+        (ep.eps && ep.eps.length ? '<div class="r-eps">' + ep.eps.map(function (x) {
+          var on = cur === x.id;
+          return '<button class="r-ep' + (on ? ' en-cours' : '') + '" data-act="radioep" data-arg="' + p.apple + '|' + esc(x.id) + '"><span class="piste-ico">' + (on && e.joue ? LB.pause : LB.jouer) + '</span><span><b dir="auto">' + esc(x.titre) + '</b><small>' +
+            (x.date ? new Date(x.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') + (x.duree ? ' · ' + Math.max(1, Math.round(x.duree / 60)) + ' min' : '') + '</small></span></button>';
+        }).join('') + '</div>' : '<small>' + (ep.charge ? 'Chargement des épisodes…' : 'Épisodes introuvables pour le moment (pas d’internet ?).') + '</small>') +
+        '<small class="r-rss">Flux RSS officiel : <a href="' + esc(p.rss) + '" target="_blank" rel="noopener">' + esc(p.rss.replace(/^https:\/\//, '').slice(0, 48)) + '…</a></small></div>';
+    });
+    if (s.lien) corps += '<div class="boite large r-bloc"><div class="r-bloc-tete">' + badgePodcast() + '<b>' + esc(s.lien.nom) + '</b></div><small>' + esc(s.lien.note) + '</small><a class="secondaire r-lien" href="' + esc(s.lien.url) + '" target="_blank" rel="noopener">Ouvrir ↗</a></div>';
+    corps += '<a class="secondaire r-lien" href="' + esc(s.site) + '" target="_blank" rel="noopener">Site officiel de ' + esc(s.nom) + ' ↗</a>';
+    return page(esc(s.nom), s.direct && s.podcasts ? 'Direct et podcasts' : s.direct ? 'Radio en direct' : 'Podcasts', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurRadio() + corps + retour());
   }
 
   /* ---------- Qibla ---------- */
@@ -2417,7 +2607,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, radio: vRadio, radiosrc: vRadioSrc };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2519,6 +2709,29 @@
       render();
     },
     sonjouer: function () { Sons.jouer(); },
+    radiodirect: function (id) {
+      var s = RADIO.source(id); if (!s || !s.direct) return;
+      var e = Sons.etat();
+      if (e.genre === 'radio' && e.flux && e.flux.id === 'live:' + id) { if (e.joue) Sons.pause(); else Sons.jouer(); return; }
+      ui.msg = null; lancerDirect(id); render();
+    },
+    radiosrc: function (id) { ui.radioSrc = id; ui.msg = null; ouvrir('radiosrc'); },
+    radiofav: function (id) {
+      var l = state.radioFav = (state.radioFav || []).slice(), i = l.indexOf(id);
+      if (i >= 0) l.splice(i, 1); else l.push(id);
+      save(); render();
+    },
+    radiofiltre: function (v) { ui.radioF = v; render(); },
+    radiolangue: function (v) { ui.radioL = v; render(); },
+    radioep: function (arg) {
+      var k = String(arg).split('|'), apple = +k[0], x = RADIO.podcast(apple), ep = RAD.ep[apple];
+      if (!x || !ep || !ep.eps) return;
+      var e = Sons.etat();
+      if (e.genre === 'radio' && e.flux && e.flux.id === k[1]) { if (e.joue) Sons.pause(); else Sons.jouer(); return; }
+      ui.msg = null;
+      Sons.lancerFlux('radio', ep.eps.map(function (y) { return { id: y.id, url: y.url, nom: y.titre, artiste: x.pod.nom + ' · ' + x.src.nom, image: pochette(apple) || '', direct: false, src: x.src.id }; }), k[1]);
+      render();
+    },
     sonpause: function () { Sons.pause(); },
     sonprec: function () { Sons.precedent(); },
     sonsuiv: function () { Sons.suivant(); },
@@ -3025,6 +3238,8 @@
   });
   app.addEventListener('input', function (ev) {
     ui.lastAct = Date.now();
+    if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
+    if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);
   });
   /* le défilement ne remonte pas : on l'écoute à la descente */
   app.addEventListener('scroll', function (ev) {

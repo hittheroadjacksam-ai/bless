@@ -7,7 +7,7 @@
   'use strict';
   var EMPREINTE = 'e985ca02c762acb80c077b330c9eb4f594744aa825d28764d6a708403c1f5fc3';
   var RETENU = 'bless-porte-ok';
-  var SCRIPTS = ['logic.js', 'data.js', 'adhan.js', 'priere.js', 'live.js', 'pdf.js', 'sons.js', 'app.js'];
+  var SCRIPTS = ['logic.js', 'data.js', 'adhan.js', 'priere.js', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'app.js'];
 
   function installee() {
     return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
