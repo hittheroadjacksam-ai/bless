@@ -851,7 +851,7 @@ table.r-jours tr.we th { color: #1D5FD1 !important; }
 @media (max-width: 500px) { .rapport .r-titres h1 { font-size: 21px !important; } .r-logo { width: 40px; height: 40px; } .r-entete { gap: 9px; } .r-date { padding: 5px 7px; } .r-date b { font-size: 14px; } .r-p { min-width: 0; padding: 2px 6px; font-size: 11.5px; } table.r-jours th { font-size: 11px; } }
 
 /* ---------- mc-34 : raccourcis en relief, lecteur, cloche ---------- */
-.raccourcis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: -4px; }
+.raccourcis { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: -4px; }
 .tuile { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px 7px; border-radius: 18px; border: 1.5px solid var(--bord);
   background: linear-gradient(180deg, color-mix(in srgb, var(--boite) 100%, #fff 10%), var(--boite)); box-shadow: 0 4px 0 color-mix(in srgb, var(--cadre) 25%, transparent), 0 8px 18px rgba(0,0,0,.18); color: var(--texte);
   -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); transition: transform .12s ease, box-shadow .12s ease; }
@@ -1060,3 +1060,79 @@ b.util-n { display: block; font-size: 28px; }
   .panneau.cloche { max-width: 460px; }
 }
 button, .puce, .ligne, .notif, .album { transition: transform .12s ease, filter .15s ease, background-color .15s ease; }
+
+/* ---------- mc-39 : Livres (bibliothèque + lecteur) ---------- */
+.tuile > span:not(.pastille):not(.lect-onde) { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lv-outils { display: flex; gap: 8px; align-items: center; margin: 4px 0 8px; }
+.lv-outils input[type=search] { flex: 1; min-width: 0; }
+.lv-outils .fichier { flex: none; }
+.lv-puces { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.lv-puces.petit .choix { font-size: 12px; min-height: 32px; }
+.lv-coll-form { display: inline-flex; gap: 4px; }
+.lv-coll-form input { min-height: 34px; width: 110px; font-size: 16px; }
+.lv-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; margin: 8px 0 12px; }
+@media (max-width: 360px) { .lv-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 700px) { .lv-grille { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } }
+.lv-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lv-ouvrir, .lv-meta { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; min-width: 0; }
+.lv-meta b, .lv-meta small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-meta b { font-size: 13px; } .lv-meta small { font-size: 11px; color: var(--second); }
+.lv-couv { position: relative; display: flex; align-items: flex-end; aspect-ratio: 2 / 3; width: 100%; border-radius: 6px 10px 10px 6px; overflow: hidden; color: #fff;
+  box-shadow: inset 4px 0 0 rgba(0,0,0,.18), 0 6px 14px rgba(0,0,0,.25); background: #556; }
+.lv-couv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lv-couv > b { padding: 8px; font-size: 12px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.lv-couv em { position: absolute; top: 5px; right: 5px; font-style: normal; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; }
+.lv-couv.grand { width: 120px; flex: none; }
+.lv-reprendre { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 16px; background: var(--clair); margin-bottom: 8px; }
+.lv-reprendre > .lv-couv { width: 48px; flex: none; }
+.lv-reprendre > .lv-couv > b { font-size: 6px; padding: 3px; }
+.lv-reprendre > .lv-couv em { display: none; }
+.lv-reprendre > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lv-reprendre > span b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-reprendre small { color: var(--second); font-size: 12px; }
+.lv-barre { display: block; height: 4px; border-radius: 4px; background: rgba(127,127,127,.25); overflow: hidden; }
+.lv-barre b { display: block; height: 100%; background: var(--bleu); width: 0; }
+.lv-fiche { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+.lv-fiche-d { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lv-form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; color: var(--second); }
+
+/* lecteur plein écran */
+html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
+.lv-calque { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #fbf8ef; color: #222;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.lv-calque[data-theme=sepia] { background: #f1e4c8; color: #3b2f1e; }
+.lv-calque[data-theme=sombre] { background: #17170f; color: #e8e2cc; }
+.lv-calque button, .lv-calque input { color: inherit; }
+.lv-haut, .lv-bas { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: rgba(127,127,127,.12); }
+.lv-titre { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-b { min-width: 40px; min-height: 40px; padding: 0 8px; border: 0; border-radius: 10px; background: transparent; font-size: 18px; cursor: pointer; }
+.lv-b:active, .lv-b:hover { background: rgba(127,127,127,.2); }
+.lv-b.large { width: 100%; font-size: 15px; background: rgba(127,127,127,.15); }
+.lv-bas .lv-info { font-size: 12px; white-space: nowrap; }
+.lv-bas .lv-barre { flex: 1; }
+.lv-bas .lv-pct { font-size: 12px; min-width: 38px; text-align: right; }
+.lv-zone { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.lv-pdf { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 8px; text-align: center; background: #8a8a8a; }
+.lv-pdf canvas { display: inline-block; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.lv-epub { position: absolute; inset: 0; }
+.lv-panneau { flex: none; max-height: 55vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid rgba(127,127,127,.3); background: inherit; }
+.lv-panneau[hidden] { display: none; }
+.lv-panneau small { opacity: .75; }
+.lv-l { text-align: left; border: 0; background: rgba(127,127,127,.1); border-radius: 10px; padding: 9px 10px; font-size: 14px; cursor: pointer; }
+.lv-rang { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.lv-rang > span { min-width: 80px; font-size: 14px; }
+.lv-rang .lv-b { font-size: 14px; background: rgba(127,127,127,.15); }
+.lv-cherche { display: flex; gap: 6px; }
+.lv-cherche input { flex: 1; min-width: 0; color: #222; }
+.lv-res { display: flex; flex-direction: column; gap: 4px; }
+.lv-msg { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); max-width: 86%; padding: 9px 14px; border-radius: 12px; background: rgba(0,0,0,.78); color: #fff; font-size: 14px; z-index: 2; }
+.lv-msg[hidden] { display: none; }
+.lv-err { padding: 20px; text-align: center; }
+.lv-calque.lv-plein .lv-haut, .lv-calque.lv-plein .lv-bas, .lv-calque.lv-plein .lv-panneau { display: none; }
+.lv-sortie { display: none; position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); z-index: 3; background: rgba(0,0,0,.45) !important; color: #fff !important; opacity: .7; }
+.lv-calque.lv-plein .lv-sortie { display: block; }
+/* 7 raccourcis : noms un peu plus serrés pour que « Musique » tienne */
+.tuile { padding-left: 0; padding-right: 0; }
+.tuile > span:not(.pastille):not(.lect-onde) { font-size: 11.5px; letter-spacing: -.2px; }
+@media (max-width: 400px) { .tuile > span:not(.pastille):not(.lect-onde) { font-size: 10px; letter-spacing: -.3px; } .raccourcis { gap: 3px; } }
+@media (max-width: 360px) { .tuile > span:not(.pastille):not(.lect-onde) { font-size: 9.2px; letter-spacing: -.4px; } .raccourcis { gap: 2px; } }

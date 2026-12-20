@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [] };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [], livres: [], collections: [] };
   }
   function load() {
     var raw = null;
@@ -840,6 +840,7 @@
     taches: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ta" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d89a5b"/><stop offset="1" stop-color="#7a4518"/></linearGradient><linearGradient id="ic-tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8f0"/></linearGradient><linearGradient id="ic-tc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf3"/><stop offset="1" stop-color="#8d96a5"/></linearGradient></defs><rect x="7" y="6" width="26" height="31" rx="4" fill="url(#ic-ta)"/><rect x="10" y="10" width="20" height="24" rx="2" fill="url(#ic-tb)"/><rect x="14" y="3.5" width="12" height="6" rx="2.5" fill="url(#ic-tc)"/><path d="M13 16.5l2 2 3.5-4M13 24.5l2 2 3.5-4" fill="none" stroke="#1f9b3b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 17h6M21 25h6" stroke="#9aa6b8" stroke-width="2" stroke-linecap="round"/></svg>',
     qibla: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-qa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a3a3a"/><stop offset="1" stop-color="#0b0b0b"/></linearGradient><linearGradient id="ic-qb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1a1a"/><stop offset="1" stop-color="#000"/></linearGradient><linearGradient id="ic-qg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff1b0"/><stop offset=".5" stop-color="#e6b43a"/><stop offset="1" stop-color="#9c6a08"/></linearGradient></defs><path d="M20 5 34 11 20 17 6 11Z" fill="#4a4a4a"/><path d="M6 11 20 17V36L6 30Z" fill="url(#ic-qa)"/><path d="M34 11 20 17V36L34 30Z" fill="url(#ic-qb)"/><path d="M6 15.5 20 21.5V24.5L6 18.5Z" fill="url(#ic-qg)"/><path d="M34 15.5 20 21.5V24.5L34 18.5Z" fill="url(#ic-qg)" opacity=".8"/><path d="M25 26.2 29 24.4V31.6L25 33.4Z" fill="#c8962a" opacity=".9"/><path d="M20 5 34 11 20 17 6 11Z" fill="#fff" opacity=".12"/></svg>',
     coran: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ca" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fbf7f"/><stop offset="1" stop-color="#0b5a32"/></linearGradient><linearGradient id="ic-cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#c8962a"/></linearGradient></defs><path d="M9 6h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H9z" fill="#f4ead2"/><path d="M7 5h21a3 3 0 0 1 3 3v24a3 3 0 0 1-3 3H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="url(#ic-ca)"/><rect x="9" y="9" width="18" height="22" rx="2" fill="none" stroke="url(#ic-cg)" stroke-width="1.6"/><path d="M18 13.5l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5z" fill="url(#ic-cg)"/><rect x="5" y="5" width="4" height="30" rx="2" fill="#0a4627" opacity=".55"/><path d="M8 7h18" stroke="#fff" stroke-width="1.5" opacity=".35" stroke-linecap="round"/></svg>',
+    livres: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-lv1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a7a"/><stop offset="1" stop-color="#b3261e"/></linearGradient><linearGradient id="ic-lv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#1f5fa8"/></linearGradient><linearGradient id="ic-lv3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#c98a12"/></linearGradient></defs><rect x="5" y="9" width="8" height="26" rx="1.5" fill="url(#ic-lv1)"/><rect x="14" y="6" width="8" height="29" rx="1.5" fill="url(#ic-lv2)"/><rect x="24" y="10" width="8" height="25" rx="1.5" fill="url(#ic-lv3)" transform="rotate(-12 28 35)"/><rect x="6.5" y="13" width="5" height="1.6" fill="#fff" opacity=".7"/><rect x="15.5" y="10" width="5" height="1.6" fill="#fff" opacity=".7"/><rect x="3" y="34.5" width="34" height="2.5" rx="1.2" fill="#7a5a2a"/></svg>',
     musique: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-na" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8ad8"/><stop offset=".5" stop-color="#b03ce0"/><stop offset="1" stop-color="#4a1a9e"/></linearGradient></defs><path d="M15 9 33 5V26" fill="none" stroke="url(#ic-na)" stroke-width="4" stroke-linejoin="round"/><path d="M15 9V30" stroke="url(#ic-na)" stroke-width="4"/><path d="M15 9 33 5V11L15 15Z" fill="url(#ic-na)"/><ellipse cx="10.5" cy="30.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 10.5 30.5)"/><ellipse cx="28.5" cy="26.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 28.5 26.5)"/><ellipse cx="8.5" cy="28.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 8.5 28.6)"/><ellipse cx="26.5" cy="24.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 26.5 24.6)"/></svg>',
     radio: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a6b"/><stop offset=".55" stop-color="#e2452b"/><stop offset="1" stop-color="#8f1d12"/></linearGradient><linearGradient id="ic-rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#121418"/></linearGradient><radialGradient id="ic-rc" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e8edf5"/><stop offset="1" stop-color="#7d8796"/></radialGradient></defs><path d="M11 12 29 5" stroke="#9aa3b1" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="5" r="2" fill="#e2452b"/><rect x="4" y="12" width="32" height="23" rx="5" fill="url(#ic-ra)"/><rect x="7" y="15" width="15" height="17" rx="3" fill="url(#ic-rb)"/><g fill="#5b6270"><circle cx="11" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/><circle cx="19" cy="19" r="1.2"/><circle cx="11" cy="23.5" r="1.2"/><circle cx="15" cy="23.5" r="1.2"/><circle cx="19" cy="23.5" r="1.2"/><circle cx="11" cy="28" r="1.2"/><circle cx="15" cy="28" r="1.2"/><circle cx="19" cy="28" r="1.2"/></g><rect x="25" y="16" width="8" height="4" rx="1.2" fill="#ffd36b"/><circle cx="29" cy="27" r="4.2" fill="url(#ic-rc)"/><path d="M6 14.5h28" stroke="#fff" stroke-width="1.4" opacity=".35" stroke-linecap="round"/></svg>',
     cloche: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="ic-ba" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f0bf3c"/><stop offset="1" stop-color="#946008"/></radialGradient></defs><circle cx="20" cy="34" r="3.6" fill="#a8740f"/><path d="M20 5a2.5 2.5 0 0 1 2.5 2.5v.8C28 9.7 31 14.5 31 20v6l3.5 4h-29L9 26v-6c0-5.5 3-10.3 8.5-11.7v-.8A2.5 2.5 0 0 1 20 5z" fill="url(#ic-ba)"/><path d="M13.5 13.5c1.4-2.3 3.2-3.4 5-3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="5.5" y="29" width="29" height="2.6" rx="1.3" fill="#b9840f"/></svg>'
@@ -856,6 +857,7 @@
       t('radio', 'radio', 'Radio', e.joue && e.genre === 'radio' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '', 'Global Economic Radio') +
       t('coran', 'coran', 'Coran') +
       t('musique', 'musique', 'Musique', e.joue && e.genre === 'musique' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') +
+      t('livres', 'livres', 'Livres') +
     '</nav>';
   }
   function entete(p) {
@@ -1767,6 +1769,118 @@
         '<small>Anonyme : chaque appareil a un numéro tiré au hasard, gardé 48 h. Ni nom, ni adresse IP, ni position. Une visite = BLESS ouverte (ou reprise après 30 min). Les appareils sans internet ne comptent pas.</small>';
     }
     return page('Utilisateurs', 'Qui a utilisé BLESS ces dernières 24 heures.', corps + '<div class="rang"><button class="puce" data-act="utilmaj">↻ Actualiser</button></div>' + retour());
+  }
+  /* ---------- Livres (PDF, EPUB) : fichiers dans IndexedDB (« livre:<id> », couverture « couv:<id> »), fiches dans state.livres ---------- */
+  var COUV = {}, couvAttente = null;
+  function couvLivre(id) {
+    if (COUV[id] !== undefined) return COUV[id];
+    COUV[id] = '';
+    Sons.lire('couv:' + id).then(function (b) {
+      if (!b) return; COUV[id] = URL.createObjectURL(b);
+      if (!couvAttente) couvAttente = setTimeout(function () { couvAttente = null; if (/^(livres|livre)$/.test(ui.view) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }, 60);
+    }).catch(function () {});
+    return '';
+  }
+  function poserCouv(id, img) {
+    return Sons.reduire(img).then(function (b) { if (!b) throw new Error('image'); return Sons.garder('couv:' + id, b).then(function () { if (COUV[id]) URL.revokeObjectURL(COUV[id]); COUV[id] = URL.createObjectURL(b); }); });
+  }
+  function teinte(t) { var h = 0; String(t || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return h; }
+  function livreCourant() { return (state.livres || []).find(function (l) { return l.id === ui.livreId; }); }
+  function couverture(l, grand) {
+    var u = couvLivre(l.id), h = teinte(l.titre);
+    return '<span class="lv-couv' + (grand ? ' grand' : '') + '"' + (u ? '' : ' style="background:linear-gradient(160deg,hsl(' + h + ' 45% 38%),hsl(' + h + ' 50% 18%))"') + '>' + (u ? '<img src="' + u + '" alt="">' : '<b dir="auto">' + esc(l.titre) + '</b>') +
+      (l.pct ? '<em>' + l.pct + ' %</em>' : '<em>' + l.type.toUpperCase() + '</em>') + '</span>';
+  }
+  function livresFiltres() {
+    var q = simple(ui.livreQ || ''), c = ui.livreColl || '', tri = ui.livreTri || 'lu';
+    var l = (state.livres || []).filter(function (x) { return (!c || (x.coll || []).indexOf(c) >= 0) && (!q || simple(x.titre + ' ' + (x.auteur || '')).indexOf(q) >= 0); });
+    var cmp = { titre: function (a, b) { return a.titre.localeCompare(b.titre, 'fr'); }, auteur: function (a, b) { return (a.auteur || '~').localeCompare(b.auteur || '~', 'fr'); }, ajout: function (a, b) { return b.ajout - a.ajout; }, lu: function (a, b) { return (b.lu || 0) - (a.lu || 0) || b.ajout - a.ajout; } }[tri];
+    return l.sort(cmp);
+  }
+  function grilleLivres() {
+    var l = livresFiltres();
+    if (!l.length) return '<div class="boite large">' + ((state.livres || []).length ? 'Aucun livre ne correspond.' : 'Aucun livre pour le moment. Appuie sur « ＋ Livres » et choisis des PDF ou des EPUB (depuis Fichiers sur l’iPhone, ou ton disque sur le PC).') + '</div>';
+    return '<div class="lv-grille">' + l.map(function (x) {
+      return '<div class="lv-item"><button class="lv-ouvrir" data-act="livreouvrir" data-arg="' + esc(x.id) + '" aria-label="Lire ' + esc(x.titre) + '">' + couverture(x) + '</button>' +
+        '<button class="lv-meta" data-act="livrefiche" data-arg="' + esc(x.id) + '" aria-label="Fiche de ' + esc(x.titre) + '"><b dir="auto">' + esc(x.titre) + '</b><small dir="auto">' + (x.auteur ? esc(x.auteur) : '✏️ à compléter') + '</small></button></div>';
+    }).join('') + '</div>';
+  }
+  function vLivres() {
+    var dern = (state.livres || []).filter(function (x) { return x.lu && x.pos; }).sort(function (a, b) { return b.lu - a.lu; })[0];
+    var colls = state.collections || [], tri = ui.livreTri || 'lu';
+    var compte = function (c) { return (state.livres || []).filter(function (x) { return (x.coll || []).indexOf(c) >= 0; }).length; };
+    return page('Livres', 'Tes PDF et EPUB, gardés sur cet appareil.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      (dern ? '<div class="lv-reprendre">' + couverture(dern) + '<span><b dir="auto">' + esc(dern.titre) + '</b><small>' + (dern.type === 'pdf' ? 'Page ' + dern.pos + (dern.total ? ' sur ' + dern.total : '') : 'Dernier passage lu') + ' · ' + (L.dayKey(new Date(dern.lu)) === L.dayKey(new Date()) ? 'aujourd’hui ' : dateCourte(L.dayKey(new Date(dern.lu))) + ' ') + hhmm(new Date(dern.lu)) + '</small><span class="lv-barre"><b style="width:' + (dern.pct || 0) + '%"></b></span></span><button class="puce verte compacte" data-act="livreouvrir" data-arg="' + esc(dern.id) + '">Reprendre</button></div>' : '') +
+      '<div class="lv-outils"><input id="livre-q" type="search" placeholder="Chercher un titre ou un auteur" value="' + esc(ui.livreQ || '') + '" autocomplete="off" aria-label="Chercher un livre"><label class="puce verte fichier">＋ Livres<input id="livre-fichier" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label></div>' +
+      '<div class="langues lv-puces"><button class="choix' + (!ui.livreColl ? ' actif' : '') + '" data-act="livrecoll" data-arg="">Tous ' + (state.livres || []).length + '</button>' +
+        colls.map(function (c) { return '<button class="choix' + (ui.livreColl === c ? ' actif' : '') + '" data-act="livrecoll" data-arg="' + esc(c) + '">' + esc(c) + ' ' + compte(c) + '</button>'; }).join('') +
+        (ui.livreNouvColl ? '<form class="lv-coll-form" data-act="livrecollcreer"><input id="lv-coll" maxlength="24" placeholder="Nom" autocomplete="off"><button class="puce compacte" type="submit">OK</button></form>' : '<button class="choix" data-act="livrecollform">＋ Collection</button>') + '</div>' +
+      '<div class="langues lv-puces petit">' + [['lu', 'Dernière lecture'], ['titre', 'Titre'], ['auteur', 'Auteur'], ['ajout', 'Date d’ajout']].map(function (t) { return '<button class="choix' + (tri === t[0] ? ' actif' : '') + '" data-act="livretri" data-arg="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div id="lv-liste">' + grilleLivres() + '</div>' +
+      ((state.livres || []).length ? '<small>' + plural(state.livres.length, 'livre') + ' · ' + taillePlace(state.livres.reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur cet appareil.</small>' + (ui.livresPrets ? '<button class="principalb petit-bouton" data-act="livresenvoyer">Envoyer maintenant</button>' : '<button class="lien" data-act="livressauver">Envoyer une copie des livres dans Fichiers</button>') : '') +
+      '<details class="aide-verrou"><summary>Bon à savoir</summary><small>Les livres restent sur cet appareil : rien n’est envoyé. Supprimer l’icône de BLESS les efface : garde une copie dans Fichiers. Les livres achetés et protégés (Kindle, Apple Books) ne s’ouvrent pas ailleurs que chez leur vendeur. Lecteurs : PDF.js (Mozilla, Apache 2.0), epub.js (BSD) et JSZip (MIT).</small></details>' + retour());
+  }
+  function vLivre() {
+    var l = livreCourant();
+    if (!l) return page('Livre', '', '<div class="boite large">Ce livre n’existe plus.</div>' + retour());
+    var colls = state.collections || [];
+    return page('Fiche du livre', l.type.toUpperCase() + ' · ' + taillePlace(l.taille || 0) + (l.total ? ' · ' + l.total + ' pages' : ''), (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      '<div class="lv-fiche">' + couverture(l, true) + '<div class="lv-fiche-d"><button class="puce verte" data-act="livreouvrir" data-arg="' + esc(l.id) + '">' + (l.pos ? 'Reprendre (' + (l.pct || 0) + ' %)' : 'Lire') + '</button>' +
+        (l.pos ? '<button class="puce" data-act="livredebut" data-arg="' + esc(l.id) + '">Depuis le début</button>' : '') +
+        '<label class="puce fichier">Changer la couverture<input id="livre-couv" type="file" accept="image/*"></label></div></div>' +
+      '<form class="boite large lv-form" data-act="livremaj"><label>Titre<input id="lv-titre" maxlength="120" value="' + esc(l.titre) + '" dir="auto"></label><label>Auteur<input id="lv-auteur" maxlength="80" value="' + esc(l.auteur || '') + '" dir="auto"></label><button class="bleu" type="submit">Enregistrer</button></form>' +
+      (colls.length ? '<h2>Collections</h2><div class="langues">' + colls.map(function (c) { var on = (l.coll || []).indexOf(c) >= 0; return '<button class="choix' + (on ? ' actif' : '') + '" data-act="livrebascoll" data-arg="' + esc(c) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(c) + '</button>'; }).join('') + '</div>' : '') +
+      ((l.marques || []).length ? '<h2>Marque-pages</h2><div class="groupe">' + l.marques.map(function (m, i) { return '<div class="ligne"><span>🔖 ' + esc(m.label) + '</span><button class="lien" data-act="livremarquex" data-arg="' + i + '">Retirer</button></div>'; }).join('') + '</div>' : '') +
+      '<div class="rang"><button class="puce danger" data-act="livresuppr" data-arg="' + esc(l.id) + '">' + (ui.sure === 'livre:' + l.id ? 'Oui, supprimer ce livre' : 'Supprimer ce livre') + '</button></div>' + retour());
+  }
+  function importerLivres(fichiers) {
+    var ok = 0, ko = 0, doublons = 0;
+    if (!state.livres) state.livres = [];
+    ui.msg = { text: 'Import de ' + plural(fichiers.length, 'fichier') + '…' }; render();
+    fichiers.reduce(function (ch, f) {
+      return ch.then(function () {
+        var t = Livres.type(f);
+        if (!t) { ko++; return; }
+        return Synchro.empreinte(f).then(function (h) {
+          if (state.livres.some(function (x) { return x.h === h; })) { doublons++; return; }
+          var id = 'lv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+          return Sons.garder('livre:' + id, f).then(function () {
+            return Livres.infos(f, t).catch(function () { return {}; });
+          }).then(function (i) {
+            var nom = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+            state.livres.push({ id: id, h: h, type: t, titre: (i.titre || nom || 'Sans titre').slice(0, 120), auteur: (i.auteur || '').slice(0, 80), taille: f.size, total: i.pages || 0, ajout: Date.now(), coll: ui.livreColl ? [ui.livreColl] : [] });
+            save(); ok++;
+            if (i.couverture) return poserCouv(id, i.couverture).catch(function () {});
+          });
+        }).catch(function () { ko++; });
+      });
+    }, Promise.resolve()).then(function () {
+      ui.msg = { text: (ok ? plural(ok, 'livre') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (doublons ? ' ' + plural(doublons, 'livre') + ' déjà là (pas de doublon).' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni PDF ni EPUB, ou mémoire pleine).' : '') };
+      render();
+    });
+  }
+  function ouvrirLivre(id, debut) {
+    var l = (state.livres || []).find(function (x) { return x.id === id; });
+    if (!l) return;
+    if (debut) { l.pos = null; l.pct = 0; }
+    if (!state.lvReglages) state.lvReglages = { taille: 100, police: 'serif', interligne: 1.6, theme: 'clair' };
+    Sons.lire('livre:' + id).then(function (blob) {
+      if (!blob) { ui.msg = { text: 'Le fichier de ce livre n’est plus sur cet appareil.' }; return render(); }
+      var vu = 0;
+      Livres.ouvrir({ livre: l, blob: blob, reglages: state.lvReglages,
+        regle: function () { save(); },
+        suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } },
+        marque: function (pos, label) { if (!l.marques) l.marques = []; if (!l.marques.some(function (m) { return m.pos === pos; })) l.marques.push({ pos: pos, label: label, at: Date.now() }); save(); },
+        marques: function () { return l.marques || []; },
+        fermer: function () { save(); render(); } });
+    }).catch(function () { ui.msg = { text: 'Ce livre n’a pas pu être lu.' }; render(); });
+  }
+  function sauverLivres() {
+    var l = state.livres || [];
+    Promise.all(l.map(function (x) { return Sons.lire('livre:' + x.id).then(function (b) { return b ? new File([b], (x.titre.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) || x.id) + '.' + x.type, { type: b.type || (x.type === 'pdf' ? 'application/pdf' : 'application/epub+zip') }) : null; }); })).then(function (fs) {
+      ui.livresPrets = fs.filter(Boolean);
+      ui.msg = { text: plural(ui.livresPrets.length, 'livre') + ' prêt' + (ui.livresPrets.length > 1 ? 's' : '') + '. Appuie sur « Envoyer maintenant ».' }; render();
+    });
   }
   function vMusique() {
     synchroMusique(false);
@@ -2978,7 +3092,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -3149,6 +3263,41 @@
     sonsuiv: function () { Sons.suivant(); },
     sonstop: function () { Sons.arreter(); render(); },
     synchro: function () { synchroMusique(true); render(); },
+    livreouvrir: function (id) { ouvrirLivre(id); },
+    livredebut: function (id) { ouvrirLivre(id, true); },
+    livrefiche: function (id) { ui.livreId = id; ui.sure = null; ouvrir('livre'); },
+    livretri: function (v) { ui.livreTri = v; render(); },
+    livrecoll: function (v) { ui.livreColl = v || ''; render(); },
+    livrecollform: function () { ui.livreNouvColl = true; render(); var i = document.getElementById('lv-coll'); if (i) i.focus(); },
+    livrecollcreer: function () {
+      var i = document.getElementById('lv-coll'), n = i ? i.value.trim().slice(0, 24) : '';
+      ui.livreNouvColl = false;
+      if (n) { if (!state.collections) state.collections = []; if (state.collections.indexOf(n) < 0) state.collections.push(n); save(); ui.livreColl = n; }
+      render();
+    },
+    livrebascoll: function (c) { var l = livreCourant(); if (!l) return; l.coll = l.coll || []; var i = l.coll.indexOf(c); if (i >= 0) l.coll.splice(i, 1); else l.coll.push(c); save(); render(); },
+    livremaj: function () {
+      var l = livreCourant(); if (!l) return;
+      var t = document.getElementById('lv-titre').value.trim(), a = document.getElementById('lv-auteur').value.trim();
+      if (t) l.titre = t.slice(0, 120); l.auteur = a.slice(0, 80); save(); ui.msg = { text: 'Fiche enregistrée.' }; render();
+    },
+    livremarquex: function (i) { var l = livreCourant(); if (l && l.marques) { l.marques.splice(+i, 1); save(); render(); } },
+    livresuppr: function (id) {
+      if (ui.sure !== 'livre:' + id) { ui.sure = 'livre:' + id; return render(); }
+      ui.sure = null;
+      copieAvant('Avant de supprimer un livre');
+      state.livres = (state.livres || []).filter(function (x) { return x.id !== id; }); save();
+      Sons.effacer('livre:' + id).catch(function () {}); Sons.effacer('couv:' + id).catch(function () {});
+      ui.msg = { text: 'Livre supprimé.' }; ACT.retour();
+    },
+    livressauver: sauverLivres,
+    livresenvoyer: function () {
+      var fs = ui.livresPrets || []; ui.livresPrets = null;
+      if (!fs.length) return render();
+      if (navigator.canShare && navigator.canShare({ files: fs })) { navigator.share({ files: fs }).catch(function () {}); return render(); }
+      fs.forEach(function (f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+      render();
+    },
     sonenvoyer: function (id) {
       var x = (state.sons || []).find(function (s) { return s.id === id; });
       if (!x || x.envoi === 2) return;
@@ -3691,6 +3840,7 @@
   app.addEventListener('input', function (ev) {
     ui.lastAct = Date.now();
     if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
+    if (ev.target.id === 'livre-q') { ui.livreQ = ev.target.value.slice(0, 60); var z = document.getElementById('lv-liste'); if (z) z.innerHTML = grilleLivres(); }
     if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);
   });
   /* le défilement ne remonte pas : on l'écoute à la descente */
@@ -3702,6 +3852,8 @@
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if (ev.target.id === 'livre-fichier' && ev.target.files.length) importerLivres(Array.prototype.slice.call(ev.target.files));
+    if (ev.target.id === 'livre-couv' && ev.target.files[0] && livreCourant()) poserCouv(ui.livreId, ev.target.files[0]).then(function () { ui.msg = { text: 'Couverture changée.' }; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     if ((ev.target.id === 'musique-fichier' || ev.target.id === 'coran-fichier') && ev.target.files[0]) importer(ev.target.id === 'coran-fichier' ? 'coran' : 'musique', Array.from(ev.target.files));
     if (ev.target.id === 'cs-s') { ui.coranS = +ev.target.value || 1; render(); }
     if (/^rs-/.test(ev.target.id)) {

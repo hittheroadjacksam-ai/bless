@@ -1,6 +1,6 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-38';
-const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
+const VERSION = 'mc-39';
+const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'livres.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -13,6 +13,14 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   const plage = e.request.headers.get('range');
   if (plage) { e.respondWith(morceau(e.request, plage)); return; }
+  /* Lecteurs de livres : gardés au premier usage, pour lire sans internet ensuite. */
+  if (new URL(e.request.url).pathname.indexOf('/vendor/livres/') >= 0) {
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((rep) => {
+      if (rep.ok) { const c = rep.clone(); caches.open(VERSION).then((k) => k.put(e.request, c)); }
+      return rep;
+    })));
+    return;
+  }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });
 /* Safari lit les sons par morceaux : on découpe le fichier gardé. */
