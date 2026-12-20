@@ -140,6 +140,7 @@
     marches: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     pluie: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5"/><path d="M8 18l-1 2.5M16 18l-1 2.5M12.5 13l-2 3.5h3l-2 3.5"/>',
     points: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+    gens: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.2 5 2.3 5 5.3"/>',
     boussole: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
     coeur: '<path d="M12 20s-7.5-4.6-9.3-9.5A5 5 0 0 1 12 6.4a5 5 0 0 1 9.3 4.1C19.5 15.4 12 20 12 20z"/>',
     page: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
@@ -511,7 +512,7 @@
     d = d || new Date(); var j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
     return j >= 1 && j <= 5 && mn >= 570 && mn <= 935;
   }
-  function delaiBourse() { return seanceOuverte() ? 25000 : 55000; }
+  function delaiBourse() { return seanceOuverte() ? 25000 + Math.random() * 3000 : 10 * 60000; }
   function heureSec(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
   function etatBourse(at) {
     var d = new Date(), ouv = seanceOuverte(d), j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
@@ -678,7 +679,7 @@
       if (!r) return;
       try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'main' || ui.view === 'marches') redessiner();
-    }).catch(function () { coursAt = 0; });
+    }).catch(function () { coursAt = Date.now() - delaiBourse() / 2; });
   }
   function boutonMeteo() {
     var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -1394,13 +1395,18 @@
     var e = Sons.etat();
     if (!e.id || e.genre !== g) return '';
     var x = (state.sons || []).filter(function (s) { return s.id === e.id; })[0] || { nom: '…' };
-    return '<div class="lecteur" role="region" aria-label="Lecteur">' +
-      '<div class="lect-titre"><span class="lect-onde' + (e.joue ? ' on' : '') + '" aria-hidden="true"><i></i><i></i><i></i></span><b dir="auto">' + esc(x.nom) + '</b></div>' +
+    /* mc-37 : lecteur compact, collé en haut pendant qu'on fait défiler la liste ; la pochette du morceau en fond (floutée, assombrie). */
+    var img = g === 'musique' && x.id ? pochetteSon(x.id) : '';
+    return '<div class="lecteur compact" role="region" aria-label="Lecteur">' + (img ? '<span class="lect-fond" style="background-image:url(' + img + ')" aria-hidden="true"></span>' : '') +
+      '<div class="lect-ligne">' + (img ? '<img class="lect-poch" src="' + img + '" alt="">' : '<span class="lect-poch vide" aria-hidden="true"><span class="lect-onde' + (e.joue ? ' on' : '') + '"><i></i><i></i><i></i></span></span>') +
+        '<div class="lect-titre"><b dir="auto">' + esc(x.nom) + '</b><small dir="auto">' + (x.artiste ? esc(x.artiste) : (g === 'coran' ? 'Coran' : 'Musique')) + '</small></div>' +
+        '<small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small></div>' +
       '<input id="lect-r" type="range" min="0" max="1000" value="' + (e.d ? Math.round(1000 * e.t / e.d) : 0) + '" aria-label="Position dans le morceau">' +
-      '<small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small>' +
-      '<div class="lect-boutons"><button class="lect-b" data-act="sonstop" aria-label="Arrêter">' + LB.stop + '</button><button class="lect-b" data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button>' +
+      '<div class="lect-boutons"><button class="lect-b petit" data-act="sonstop" aria-label="Arrêter">' + LB.stop + '</button><button class="lect-b" data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button>' +
       '<button class="lect-b grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button>' +
-      '<button class="lect-b" data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button><span class="lect-b vide" aria-hidden="true"></span></div></div>';
+      '<button class="lect-b" data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button>' +
+      (g === 'musique' ? '<label class="lect-b petit" aria-label="Changer l’image de ce morceau" title="Image du morceau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/></svg><input id="son-image" type="file" accept="image/*" hidden></label>' : '<span class="lect-b vide" aria-hidden="true"></span>') +
+      '</div></div>';
   }
   var LB = {
     jouer: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
@@ -1442,7 +1448,7 @@
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
       '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button></div>';
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
-    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
+    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + barreSynchro() + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
     var liste = (state.passages || []).map(function (p) {
       var apercu = '';
       if (p.texte != null) apercu = p.texte.split('\n')[0];
@@ -1518,7 +1524,7 @@
     var l = state.albums || [];
     var form = ui.albumForm === 'nouveau' ? '<form class="boite large coran-form" data-act="albumcreer"><b>Nouvel album</b><input id="alb-nom" maxlength="40" placeholder="Nom (ex. Voiture, Sport, Oum Kalthoum)" autocomplete="off">' +
       '<div class="rang"><button class="bleu" type="submit">Créer</button><button class="lien" type="button" data-act="albumform" data-arg="">Annuler</button></div></form>'
-      : '<button class="principalb" data-act="albumform" data-arg="nouveau">＋ Nouvel album</button>';
+      : '<div class="alb-barre"><button class="puce compacte" data-act="albumform" data-arg="nouveau" aria-label="Nouvel album">＋ Album</button></div>';
     return form + (l.length ? '<div class="albums">' + l.map(function (a) {
       return '<button class="album" data-act="albumouvrir" data-arg="' + esc(a.id) + '">' + grandePochette(a) + '<b dir="auto">' + esc(a.nom) + '</b><small>' + plural(a.pistes.length, 'morceau').replace('morceaus', 'morceaux') + '</small></button>';
     }).join('') + '</div>' : '<div class="boite large">Aucun album. Crée un album (ou un dossier : c’est pareil), donne-lui un nom et une pochette, puis ajoute tes morceaux.</div>');
@@ -1534,13 +1540,93 @@
       '<details class="aide-verrou"><summary>Importer le son d’une vidéo par lien</summary><small>BLESS ne télécharge pas depuis YouTube ou des sites de conversion : ils copient des œuvres sans l’accord des auteurs et sont contraires aux règles de YouTube. ' +
       'Pour <b>tes propres vidéos</b> : enregistre-les dans Photos ou Fichiers, puis <b>＋ Importer de la musique</b> → choisis la vidéo : BLESS garde le son. Pour la musique d’artistes, achète-la (iTunes Store, Qobuz, Bandcamp…) : les fichiers achetés s’importent ici.</small></details>';
   }
+  /* ---------- mc-37 : synchro PC <-> iPhone (synchro.js + facteur) ---------- */
+  function barreSynchro() {
+    var e = Synchro.etat(), acc = accesPF();
+    var txt = !acc ? 'Synchro PC ↔ iPhone : relie cet appareil dans Réglages > Mes portefeuilles (même mot de passe sur le PC).' : (e.texte || 'Synchro PC ↔ iPhone prête.');
+    var ico = Synchro.enCours() ? '⟳' : e.phase === 'erreur' ? '⚠' : e.phase === 'ok' ? '☁︎✓' : '☁︎';
+    return '<div class="synchro sy-' + esc(e.phase) + '" role="status"><span class="sy-ico" aria-hidden="true">' + ico + '</span><small id="sy-txt">' + esc(txt) + '</small>' +
+      (acc && !Synchro.enCours() ? '<button class="puce compacte" data-act="synchro" aria-label="Synchroniser maintenant">Synchro</button>' : '') + '</div>';
+  }
+  function synchroMusique(force) {
+    var acc = accesPF();
+    if (!FACTEUR || !acc || Synchro.enCours()) return;
+    if (!force && Date.now() - (Synchro.etat().at || 0) < 2 * 60000) return;
+    if (!state.sons) state.sons = [];
+    Synchro.lancer({ base: FACTEUR, acc: acc, sons: state.sons, lire: Sons.lire, garder: Sons.garder,
+      pochette: function (id) { return Sons.lire('pochette:' + id).catch(function () { return null; }); },
+      poserPochette: poserPochette, sauver: save,
+      album: function (id) { var a = (state.albums || []).find(function (x) { return x.pistes.indexOf(id) >= 0; }); return a ? a.nom : ''; },
+      retirer: function (id) {
+        Sons.retirer(id);
+        state.sons.splice(0, state.sons.length, ...state.sons.filter(function (s) { return s.id !== id; }));
+        (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
+        Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {}); save();
+      },
+      ajouter: function (x, nomAlbum) {
+        Object.keys(x).forEach(function (k) { if (x[k] === undefined) delete x[k]; });
+        state.sons.push(x);
+        if (nomAlbum) {
+          if (!state.albums) state.albums = [];
+          var a = state.albums.find(function (y) { return y.nom === nomAlbum; });
+          if (!a) { a = { id: 'alb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: nomAlbum.slice(0, 40), pistes: [], ajout: Date.now() }; state.albums.push(a); }
+          if (x.genre === 'musique') a.pistes.push(x.id);
+        }
+        save();
+      } }).then(function () { if (/^(musique|coran|album)$/.test(ui.view)) render(); });
+  }
+  Synchro.ecouter(function (e) {
+    var t = document.getElementById('sy-txt');
+    if (t) t.textContent = e.texte;
+    if (e.phase === 'ok' || e.phase === 'erreur') { if (/^(musique|coran|album)$/.test(ui.view)) setTimeout(render, 0); }
+  });
+  /* ---------- mc-37 : Utilisateurs (visites anonymes des dernières 24 h) ---------- */
+  var vuAt = 0, UTIL = null, utilAt = 0;
+  function rid() {
+    var r = localStorage.getItem('bless-rid');
+    if (!r) { r = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)), function (b) { return (b % 36).toString(36); }).join(''); localStorage.setItem('bless-rid', r); }
+    return r;
+  }
+  function typeAppareil() { var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Macintosh/.test(u) ? (navigator.maxTouchPoints > 1 ? 'iPad' : 'Mac') : /Windows|Linux|CrOS/.test(u) ? 'PC' : 'autre'; }
+  /* Une visite = BLESS ouverte ou reprise après 30 min ; au plus un envoi toutes les 30 min. */
+  function signalerVisite() {
+    var der = Number(localStorage.getItem('bless-vu') || 0);
+    if (!FACTEUR || document.hidden || Date.now() - der < 30 * 60000 || Date.now() - vuAt < 60000) return;
+    vuAt = Date.now();
+    fetch(FACTEUR + 'vu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r: rid(), ap: typeAppareil() }) })
+      .then(function (r) { if (r.ok) localStorage.setItem('bless-vu', String(Date.now())); }).catch(function () {});
+  }
+  function chargerUtil(force) {
+    var acc = accesPF();
+    if (!FACTEUR || !acc || (!force && Date.now() - utilAt < 2 * 60000)) return;
+    utilAt = Date.now();
+    fetch(FACTEUR + 'utilisateurs?id=' + encodeURIComponent(acc.id) + '&cle=' + encodeURIComponent(acc.cle)).then(function (r) { return r.ok ? r.json() : { erreur: r.status }; })
+      .then(function (r) { UTIL = r && r.appareils ? r : { erreur: 404 }; if (ui.view === 'utilisateurs') render(); }).catch(function () { UTIL = { erreur: 'reseau' }; if (ui.view === 'utilisateurs') render(); });
+  }
+  function vUtilisateurs() {
+    chargerUtil();
+    var acc = accesPF(), corps;
+    if (!acc) corps = '<div class="boite large">Relie d’abord ce téléphone : Réglages > Mes portefeuilles sur ce téléphone.</div>';
+    else if (!UTIL) corps = '<div class="boite large">Lecture…</div>';
+    else if (UTIL.erreur) corps = '<div class="boite large">' + (UTIL.erreur === 404 ? 'Le compteur n’est pas encore actif sur le facteur.' : 'Lecture impossible pour le moment. Réessaie plus tard.') + '</div>';
+    else {
+      var l = UTIL.appareils || [];
+      corps = '<div class="deux"><div class="boite"><small>Appareils actifs</small><b class="util-n">' + UTIL.actifs + '</b></div><div class="boite"><small>Visites</small><b class="util-n">' + UTIL.visites + '</b></div></div>' +
+        (l.length ? '<div class="groupe">' + l.map(function (x, i) {
+          return '<div class="ligne"><span>' + esc(x.ap) + ' ' + (i + 1) + '<small class="sous-ligne">' + plural(x.n, 'visite') + '</small></span><b>' + hhmm(new Date(x.l)) + '</b></div>';
+        }).join('') + '</div>' : '<div class="boite large">Aucune visite ces dernières 24 h.</div>') +
+        '<small>Anonyme : chaque appareil a un numéro tiré au hasard, gardé 48 h. Ni nom, ni adresse IP, ni position. Une visite = BLESS ouverte (ou reprise après 30 min). Les appareils sans internet ne comptent pas.</small>';
+    }
+    return page('Utilisateurs', 'Qui a utilisé BLESS ces dernières 24 heures.', corps + '<div class="rang"><button class="puce" data-act="utilmaj">↻ Actualiser</button></div>' + retour());
+  }
   function vMusique() {
+    synchroMusique(false);
     var onglet = ui.musOnglet === 'albums' ? 'albums' : 'morceaux';
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'morceaux' ? ' actif' : '') + '" data-act="musonglet" data-arg="morceaux">🎵 Morceaux ' + mesSons('musique').length + '</button>' +
       '<button class="choix' + (onglet === 'albums' ? ' actif' : '') + '" data-act="musonglet" data-arg="albums">💿 Albums ' + (state.albums || []).length + '</button></div>';
     if (onglet === 'albums') return page('Musique', 'Tes albums et dossiers.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurBarre('musique') + grilleAlbums() + retour());
     return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      lecteurBarre('musique') + importerSons('musique') + listeSons('musique') +
+      lecteurBarre('musique') + barreSynchro() + importerSons('musique') + listeSons('musique') +
       (mesSons('musique').length ? '<small>' + plural(mesSons('musique').length, 'morceau').replace('morceaus', 'morceaux') + ' · ' + taillePlace(mesSons('musique').reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur l’iPhone.</small>' : '') +
       aidePC() + noteVerrou() + retour());
   }
@@ -1598,6 +1684,7 @@
     }, Promise.resolve()).then(function () {
       ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (pochettes ? ' ' + plural(pochettes, 'pochette') + ' trouvée' + (pochettes > 1 ? 's' : '') + '.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
       render();
+      if (ok) synchroMusique(true);
     });
   }
 
@@ -2335,7 +2422,7 @@
       r.recu = Date.now();
       try { localStorage.setItem('bless-cote', JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'cote' || ui.view === 'marches') render();
-    }).catch(function () { coteAt = 0; });
+    }).catch(function () { coteAt = Date.now() - delaiBourse() / 2; });
   }
   function nomsPF() {
     var o = {};
@@ -2457,6 +2544,7 @@
       '</div><div class="groupe">' +
         ligneMenu('voir', 'medecin', 'page', 'Récap pour le médecin (PDF)', '') +
         ligneMenu('voir', 'reglages', 'reglages', 'Réglages', (marchesOn() ? 'indices, ' : '') + 'notifications, adhan') +
+        ligneMenu('voir', 'utilisateurs', 'gens', 'Utilisateurs', '24 h') +
         ligneMenu('voir', 'sante', 'coeur', 'Santé et sauvegarde', alerteSante() ? '⚠ à voir' : 'OK') +
       '</div><small class="centre">BLESS' + (ui.version ? ' · version ' + ui.version : '') + '</small>');
   }
@@ -2733,7 +2821,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc };
+  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
@@ -2903,9 +2991,13 @@
     sonprec: function () { Sons.precedent(); },
     sonsuiv: function () { Sons.suivant(); },
     sonstop: function () { Sons.arreter(); render(); },
+    synchro: function () { synchroMusique(true); render(); },
+    utilmaj: function () { chargerUtil(true); },
     sonretirer: function (id) {
       if (ui.sure !== 'son:' + id) { ui.sure = 'son:' + id; return render(); }
       ui.sure = null;
+      var sx = (state.sons || []).find(function (s) { return s.id === id; });
+      if (sx && sx.h && FACTEUR) Synchro.retirerPartout(FACTEUR, accesPF(), sx.h);
       Sons.retirer(id);
       state.sons = (state.sons || []).filter(function (s) { return s.id !== id; });
       (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
@@ -3426,6 +3518,10 @@
       if (rx) { rx.sourate = +ev.target.value || 0; save(); }
       ui.choixSourate = null; render();
     }
+    if (ev.target.id === 'son-image' && ev.target.files[0]) {
+      var sid = Sons.etat().id;
+      if (sid) poserPochette(sid, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
+    }
     if (ev.target.id === 'alb-image' && ev.target.files[0] && albumCourant()) {
       poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     }
@@ -3563,14 +3659,16 @@
   setInterval(Live.cours.tourner, 3000);
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
-  setInterval(function () { if (!document.hidden) chargerPF(); }, 10000);
+  setInterval(function () { if (!document.hidden && /^(main|pf|marches)$/.test(ui.view)) chargerPF(); }, 10000);
   setInterval(function () { if (!document.hidden && (ui.view === 'main' || ui.view === 'marches')) chargerCours(); }, 10000 + 500);
   /* Les « il y a … » avancent chaque minute sur Marchés aussi (sur Aujourd'hui, l'écran se redessine déjà chaque minute). */
   setInterval(function () { if (!document.hidden && ui.view === 'marches') redessiner(); }, 60000);
   setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 10000 + 1000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', placerCours);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) reprendre(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
+  window.addEventListener('online', function () { if (/^(musique|coran)$/.test(ui.view)) synchroMusique(true); });
+  setTimeout(signalerVisite, 4000);
   window.addEventListener('storage', function (ev) {
     if (ev.key === KEY) { state = load(); render(); }
   });

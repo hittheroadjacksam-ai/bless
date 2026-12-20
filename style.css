@@ -988,3 +988,41 @@ a.r-lien { display: block; text-align: center; text-decoration: none; margin-top
 .alb-coche.on { border-color: var(--bleu); } .alb-coche.on span { background: var(--bleu); color: #fff; border-color: var(--bleu); }
 .alb-coche b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aide-verrou ol { margin: 6px 0 6px 18px; padding: 0; }
+
+/* ---------- mc-37 : lecteur compact (pochette en fond, boutons en relief), liste plus serrée ---------- */
+.lecteur.compact { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 30; overflow: hidden; isolation: isolate; padding: 9px 11px 8px; gap: 4px; border-radius: 18px; }
+.lecteur.compact .lect-fond { position: absolute; inset: -20px; z-index: -1; background-size: cover; background-position: center; filter: blur(18px) saturate(1.3) brightness(.5); transform: scale(1.1); }
+.lect-ligne { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lect-poch { flex: none; width: 42px; height: 42px; border-radius: 9px; object-fit: cover; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
+.lect-poch.vide { display: grid; place-items: center; background: rgba(255,255,255,.14); }
+.lecteur.compact .lect-titre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; align-items: stretch; }
+.lecteur.compact .lect-titre b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lecteur.compact .lect-titre small { color: rgba(255,255,255,.78); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lecteur.compact .lect-t { margin: 0; font-size: 11.5px; flex: none; }
+.lecteur.compact input[type=range] { margin: 0; height: 18px; }
+.lecteur.compact .lect-boutons { gap: 2px; }
+.lecteur.compact .lect-b { width: 40px; height: 40px; cursor: pointer;
+  background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.08)); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.28), 0 5px 10px rgba(0,0,0,.25); }
+.lecteur.compact .lect-b.petit { width: 34px; height: 34px; }
+.lecteur.compact .lect-b.grand { width: 50px; height: 50px; background: linear-gradient(180deg, #fff, #dfe4ec); box-shadow: inset 0 1px 0 #fff, 0 3px 0 rgba(0,0,0,.3), 0 7px 14px rgba(0,0,0,.35); }
+.lecteur.compact .lect-b:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 1px 0 rgba(0,0,0,.28); }
+.lecteur.compact .lect-b.vide { background: none; box-shadow: none; }
+.lecteur.compact .lect-b svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.ecran .pistes .piste-jouer { min-height: 50px; padding: 6px 10px; gap: 10px; }
+.ecran .pistes .piste-nom b { font-size: 15px; }
+.ecran .pistes .piste-x { min-height: 44px; min-width: 42px; }
+.piste-poch { width: 40px; height: 40px; }
+.alb-barre { display: flex; justify-content: flex-end; }
+.puce.compacte { min-height: 34px; font-size: 13.5px; padding: 0 12px; color: var(--texte); }
+@media (min-width: 700px) { .lecteur.compact { max-width: 640px; } }
+
+/* mc-37 : clip au lieu de hidden pour que le lecteur reste collé en haut */
+.ecran { overflow: clip; }
+/* mc-37 : synchro */
+.synchro { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: var(--clair); font-size: 13px; }
+.synchro small { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.synchro .sy-ico { font-size: 15px; }
+.synchro.sy-erreur { background: hsl(30 90% 50% / .18); }
+.synchro.sy-envoi .sy-ico, .synchro.sy-reception .sy-ico, .synchro.sy-attente .sy-ico { animation: sy-tourne 1.2s linear infinite; display: inline-block; }
+@keyframes sy-tourne { to { transform: rotate(360deg); } }
+b.util-n { display: block; font-size: 28px; }
