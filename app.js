@@ -62,7 +62,7 @@
     var ok = true;
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { ok = false; avertissement = 'Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'; }
-    if (ok) copierAuto();
+    if (ok) { copierAuto(); if (typeof apresSauvegarde === 'function') apresSauvegarde(); }
     if (state.notif && state.notif.on) setTimeout(function () { synchroniser(false); }, 0);
     return ok;
   }
@@ -681,6 +681,23 @@
       if (ui.view === 'main' || ui.view === 'marches') redessiner();
     }).catch(function () { coursAt = Date.now() - delaiBourse() / 2; });
   }
+  /* v2 étape D : fond de la case de la date selon la météo déjà lue (aucun appel en plus). Dessins en SVG, rien à télécharger. */
+  function fondMeteo() {
+    var m = Live.meteo.lire(lieu().cle);
+    if (!m || m.code == null) return '';
+    var c = m.code, h = new Date().getHours(), jour = m.jour != null ? m.jour === 1 : (h >= 7 && h < 19);
+    var type = c <= 1 ? 'soleil' : c <= 3 ? 'nuages' : (c === 45 || c === 48) ? 'brouillard' : c >= 95 ? 'orage' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'neige' : 'pluie';
+    var ciel = jour ? (type === 'soleil' ? ['#4f9ee0', '#a9d3f2'] : type === 'nuages' ? ['#7d97b3', '#c3d0dc'] : type === 'brouillard' ? ['#a7adb3', '#d8dcdf'] : ['#56677c', '#97a6b6'])
+      : (type === 'soleil' ? ['#0d1530', '#2b3a66'] : ['#10162a', '#353f58']);
+    var d = '<rect width="400" height="170" fill="url(#fm-c)"/>';
+    if (type === 'soleil') d += jour ? '<circle cx="330" cy="40" r="80" fill="url(#fm-s)"/>' : '<circle cx="320" cy="42" r="22" fill="#f3efd6"/><circle cx="331" cy="36" r="20" fill="' + ciel[0] + '"/><g fill="#fff" opacity=".8"><circle cx="60" cy="30" r="1.6"/><circle cx="140" cy="60" r="1.2"/><circle cx="220" cy="25" r="1.4"/><circle cx="260" cy="90" r="1"/></g>';
+    if (type !== 'soleil' && type !== 'brouillard') d += '<ellipse cx="300" cy="45" rx="120" ry="34" fill="' + (jour ? '#eef2f6' : '#55607a') + '" opacity=".85"/><ellipse cx="190" cy="62" rx="110" ry="30" fill="' + (jour ? '#dde4ec' : '#465068') + '" opacity=".8"/>';
+    if (type === 'pluie' || type === 'orage') d += '<g stroke="' + (jour ? '#e8f1ff' : '#9fb3d8') + '" stroke-width="2" opacity=".75">' + [150, 190, 230, 270, 310, 350].map(function (x, i) { return '<line x1="' + x + '" y1="' + (88 + (i % 2) * 6) + '" x2="' + (x - 10) + '" y2="' + (114 + (i % 2) * 6) + '"/>'; }).join('') + '</g>';
+    if (type === 'orage') d += '<path d="M262 80l-14 28h12l-8 24 22-34h-12l8-18z" fill="#ffd84a"/>';
+    if (type === 'neige') d += '<g fill="#fff">' + [150, 190, 230, 270, 310, 350].map(function (x, i) { return '<circle cx="' + x + '" cy="' + (98 + (i % 3) * 10) + '" r="3"/>'; }).join('') + '</g>';
+    if (type === 'brouillard') d += '<g stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".55"><line x1="40" y1="60" x2="300" y2="60"/><line x1="110" y1="95" x2="380" y2="95"/><line x1="20" y1="130" x2="260" y2="130"/></g>';
+    return '<span class="fond-meteo fm-' + type + (jour ? ' fm-jour' : ' fm-nuit') + '" aria-hidden="true"><svg viewBox="0 0 400 170" preserveAspectRatio="xMaxYMid slice"><defs><linearGradient id="fm-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + ciel[0] + '"/><stop offset="1" stop-color="' + ciel[1] + '"/></linearGradient><radialGradient id="fm-s"><stop offset="0" stop-color="#fff6c4"/><stop offset=".5" stop-color="#ffd45c"/><stop offset="1" stop-color="#ffd45c" stop-opacity="0"/></radialGradient></defs>' + d + '</svg></span>';
+  }
   function boutonMeteo() {
     var l = lieu(), m = Live.meteo.lire(l.cle);
     return '<button class="meteo" data-act="panneau" data-arg="meteo" aria-expanded="' + (ui.panel === 'meteo') + '" aria-label="Météo à ' + esc(l.nom) + '">' + svg('soleil') +
@@ -713,12 +730,23 @@
     journalDB().then(function (db) {
       var tx = db.transaction('notifs', 'readonly'), q = tx.objectStore('notifs').getAll();
       q.onsuccess = function () {
-        var l = (q.result || []).filter(function (x) { return x.tag !== 'salat' && String(x.tag || '').indexOf('adhan:') !== 0; }).sort(function (a, b) { return b.at - a.at; });
+        var cache = notifMasquees();
+        var l = (q.result || []).filter(function (x) { return !cache[x.id] && x.tag !== 'salat' && String(x.tag || '').indexOf('adhan:') !== 0; }).sort(function (a, b) { return b.at - a.at; });
         var change = l.length !== JOURNAL.length || (l[0] && JOURNAL[0] && l[0].id !== JOURNAL[0].id);
         JOURNAL = l; db.close();
         if (change) redessiner();
       };
     }).catch(function () { /* pas de base : la cloche montre seulement les marchés */ });
+  }
+  /* v2 étape E : notifications masquées (glisser à gauche ou ✕). Masquer seulement : rien n'est effacé. */
+  var NMASQ = 'bless-notif-masquees';
+  function notifMasquees() { try { var o = {}; (JSON.parse(localStorage.getItem(NMASQ) || '[]')).forEach(function (i) { o[i] = 1; }); return o; } catch (e) { return {}; } }
+  function masquerNotifs(ids) {
+    var l; try { l = JSON.parse(localStorage.getItem(NMASQ) || '[]'); } catch (e) { l = []; }
+    l = l.concat(ids.map(Number)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(-500);
+    try { localStorage.setItem(NMASQ, JSON.stringify(l)); } catch (e) { /* plein */ }
+    var m = {}; ids.forEach(function (i) { m[i] = 1; });
+    JOURNAL = JOURNAL.filter(function (x) { return !m[x.id]; });
   }
   function journalVu() { return Number(localStorage.getItem(JVU) || 0); }
   function journalNeufs() { var v = journalVu(); return JOURNAL.filter(function (x) { return x.at > v; }).length; }
@@ -767,11 +795,13 @@
         '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span class="notif-txt">' + esc(x.texte) + '</span>' : '');
       var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
       /* mc-33 : toucher une notification ouvre l'article, ou l'écran qui va avec ; sinon elle s'ouvre en entier. */
-      if (x.lien) return '<a class="' + cls + '" href="' + esc(x.lien) + '" target="_blank" rel="noopener">' + haut + '</a>';
-      if (x.liens && x.liens.length) return '<div class="' + cls + ' avec-liens">' + haut + '<div class="notif-liens">' + x.liens.map(function (l) {
+      var el;
+      if (x.lien) el = '<a class="' + cls + '" href="' + esc(x.lien) + '" target="_blank" rel="noopener">' + haut + '</a>';
+      else if (x.liens && x.liens.length) el = '<div class="' + cls + ' avec-liens">' + haut + '<div class="notif-liens">' + x.liens.map(function (l) {
         return '<a href="' + esc(l.lien) + '" target="_blank" rel="noopener">' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div></div>';
-      return '<button class="' + cls + '" data-act="notifvoir" data-arg="' + x.id + '">' + haut + '</button>';
-    }).join('') + '</div><button class="secondaire" data-act="notifeffacer">Effacer la liste</button>';
+      else el = '<button class="' + cls + '" data-act="notifvoir" data-arg="' + x.id + '">' + haut + '</button>';
+      return '<div class="notif-w" data-nid="' + x.id + '"><span class="notif-retirer" aria-hidden="true">Retirer</span>' + el + '<button class="notif-x" data-act="notifmasquer" data-arg="' + x.id + '" aria-label="Retirer cette notification">✕</button></div>';
+    }).join('') + '</div>';
   }
   var avisAt = 0;
   function chargerAvis() {
@@ -834,7 +864,7 @@
     var f = ficheFao();
     return '<header>' +
       '<div class="col">' +
-        '<div class="ligne-date"><div class="titre voilee"><h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' +
+        '<div class="ligne-date"><div class="titre voilee">' + fondMeteo() + '<h1 class="date">' + dateDeuxLignes(fromKey(L.dayKey(ui.chosen || new Date()))) + '</h1><div class="hijri">' +
           fromKey(L.dayKey(ui.chosen || new Date())).getFullYear() + ' · ' + (ui.chosen ? 'Heure choisie' : dateHijri(fromKey(today()))) + '</div>' + pastilleFerie() + '</div></div>' +
       '</div>' +
       '<div class="col droite">' +
@@ -888,7 +918,7 @@
         }).join('') +
         '<small>Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien) s’ajoutent ici dès que les Habous confirment leur date.</small></div>';
     }
-    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><div class="cloche-tete">' + ICO3D.cloche + '<h2>Notifications</h2>' + (JOURNAL.length ? '<small>' + JOURNAL.length + '</small>' : '') + '</div>' + corpsJournal() +
+    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><div class="cloche-tete">' + ICO3D.cloche + '<h2>Notifications</h2>' + (JOURNAL.length ? '<small>' + JOURNAL.length + '</small><button class="notif-tout" data-act="notiftout" aria-label="Fermer toutes les notifications" title="Tout fermer">✕</button>' : '') + '</div>' + corpsJournal() +
       (marchesOn() ? '<h2 class="sep">Sefrou · INDH</h2>' + corpsAvis() : '') + '</div>';
     return '';
   }
@@ -1185,12 +1215,66 @@
     document.body.appendChild(a); a.click(); a.remove();
     fait();
   }
+  /* ---------- v2 étape A : copies avant changement (IndexedDB, les 5 dernières) + sauvegarde chiffrée ---------- */
+  var APPV = 'v2', COPIESAV = [];
+  function copieAvant(raison) {
+    var at = Date.now(), k = 'copie:' + at;
+    return Sons.garder(k, new Blob([JSON.stringify({ raison: raison, at: at, data: state })], { type: 'application/json' })).then(function () {
+      return Sons.cles();
+    }).then(function (cl) {
+      var l = cl.filter(function (x) { return /^copie:\d+$/.test(x); }).sort();
+      return Promise.all(l.slice(0, Math.max(0, l.length - 5)).map(function (x) { return Sons.effacer(x); }));
+    }).then(lireCopiesAvant).catch(function () {});
+  }
+  function lireCopiesAvant() {
+    return Sons.cles().then(function (cl) {
+      var l = cl.filter(function (x) { return /^copie:\d+$/.test(x); }).sort().reverse();
+      return Promise.all(l.map(function (k) { return Sons.lire(k).then(function (b) { return b.text(); }).then(function (t) { var x = JSON.parse(t); return { k: k, at: x.at, raison: x.raison, meds: (x.data.meds || []).length, prises: (x.data.entries || []).length }; }).catch(function () { return null; }); }));
+    }).then(function (l) { COPIESAV = l.filter(Boolean); if (ui.view === 'sante') render(); return COPIESAV; }).catch(function () { return []; });
+  }
+  function b64(u8) { var t = ''; for (var i = 0; i < u8.length; i += 32768) t += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(t); }
+  function deb64(t) { var x = atob(t), u = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); return u; }
+  function cleMdp(mdp, sel) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(mdp), 'PBKDF2', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations: 250000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function chiffrer(txt, mdp) {
+    var sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return cleMdp(mdp, sel).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(txt)); })
+      .then(function (c) { return JSON.stringify({ bless: 'chiffre', v: 1, algo: 'AES-GCM-256 / PBKDF2-SHA256-250000', sel: b64(sel), iv: b64(iv), d: b64(new Uint8Array(c)) }); });
+  }
+  function dechiffrer(x, mdp) {
+    return cleMdp(mdp, deb64(x.sel)).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(x.iv) }, k, deb64(x.d)); })
+      .then(function (b) { return new TextDecoder().decode(b); });
+  }
+  /* Le mot de passe n'est gardé nulle part : perdu = sauvegarde illisible. */
+  function sauvegarderChiffre() {
+    var el = document.getElementById('sv-mdp'), mdp = el ? el.value : '';
+    if (mdp.length < 6) { ui.msg = { text: 'Mot de passe : 6 caractères au moins.' }; return render(); }
+    ui.msg = { text: 'Chiffrement…' }; render();
+    chiffrer(JSON.stringify(state), mdp).then(function (t) {
+      ui.fichierPret = new File([t], 'bless-' + today() + '-chiffre.json', { type: 'application/json' });
+      ui.msg = { text: 'Copie chiffrée prête. Appuie sur « Envoyer la copie chiffrée ».' }; render();
+    }).catch(function () { ui.msg = { text: 'Le chiffrement n’a pas marché sur cet appareil.' }; render(); });
+  }
+  function envoyerPret() {
+    var file = ui.fichierPret; if (!file) return;
+    function fait() { state.sauve = { at: Date.now() }; ui.fichierPret = null; save(); ui.msg = { text: 'Copie chiffrée envoyée.' }; render(); }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(fait, function () {}); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); fait();
+  }
+  function verifierSauvegarde(x) {
+    var idOk = /^[\w-]+$/;
+    if (!x || !Array.isArray(x.meds) || !Array.isArray(x.entries) || !Array.isArray(x.tasks) ||
+        !x.meds.every(function (m) { return idOk.test(m.id) && Array.isArray(m.doses) && m.doses.length; })) throw new Error('format');
+    return x;
+  }
   function lireSauvegarde(file) {
     file.text().then(function (t) {
-      var x = JSON.parse(t), idOk = /^[\w-]+$/;
-      if (!x || !Array.isArray(x.meds) || !Array.isArray(x.entries) || !Array.isArray(x.tasks) ||
-          !x.meds.every(function (m) { return idOk.test(m.id) && Array.isArray(m.doses) && m.doses.length; })) throw new Error('format');
-      ui.restaurer = x; ui.msg = null; render();
+      var x = JSON.parse(t);
+      if (x && x.bless === 'chiffre') { ui.aDechiffrer = x; ui.restaurer = null; ui.msg = null; return render(); }
+      ui.restaurer = verifierSauvegarde(x); ui.aDechiffrer = null; ui.msg = null; render();
     }).catch(function () { ui.restaurer = null; ui.msg = { text: 'Ce fichier n’est pas une sauvegarde de l’app.' }; render(); });
   }
 
@@ -1430,6 +1514,7 @@
       return '<div class="piste' + (enCours ? ' en-cours' : '') + (g === 'coran' ? ' avec-sourate' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
         (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (enCours && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span>') +
         '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.artiste ? '<span dir="auto">' + esc(x.artiste) + '</span> · ' : '') + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
+        (accesPF() && FACTEUR ? '<button class="piste-x piste-env' + (x.envoi ? ' fait' : '') + '" data-act="sonenvoyer" data-arg="' + esc(x.id) + '" aria-label="' + (x.envoi === 2 ? 'Envoyé à mes appareils' : x.envoi ? 'Envoi prévu' : 'Envoyer à mes appareils') + '" title="' + (x.envoi === 2 ? 'Envoyé ✓' : 'Envoyer à mes appareils') + '">' + (x.envoi === 2 ? '✓' : '⇪') + '</button>' : '') +
         '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button>' + sour + '</div>';
     }).join('') + '</div>';
   }
@@ -1540,40 +1625,104 @@
       '<details class="aide-verrou"><summary>Importer le son d’une vidéo par lien</summary><small>BLESS ne télécharge pas depuis YouTube ou des sites de conversion : ils copient des œuvres sans l’accord des auteurs et sont contraires aux règles de YouTube. ' +
       'Pour <b>tes propres vidéos</b> : enregistre-les dans Photos ou Fichiers, puis <b>＋ Importer de la musique</b> → choisis la vidéo : BLESS garde le son. Pour la musique d’artistes, achète-la (iTunes Store, Qobuz, Bandcamp…) : les fichiers achetés s’importent ici.</small></details>';
   }
-  /* ---------- mc-37 : synchro PC <-> iPhone (synchro.js + facteur) ---------- */
-  function barreSynchro() {
-    var e = Synchro.etat(), acc = accesPF();
-    var txt = !acc ? 'Synchro PC ↔ iPhone : relie cet appareil dans Réglages > Mes portefeuilles (même mot de passe sur le PC).' : (e.texte || 'Synchro PC ↔ iPhone prête.');
-    var ico = Synchro.enCours() ? '⟳' : e.phase === 'erreur' ? '⚠' : e.phase === 'ok' ? '☁︎✓' : '☁︎';
-    return '<div class="synchro sy-' + esc(e.phase) + '" role="status"><span class="sy-ico" aria-hidden="true">' + ico + '</span><small id="sy-txt">' + esc(txt) + '</small>' +
-      (acc && !Synchro.enCours() ? '<button class="puce compacte" data-act="synchro" aria-label="Synchroniser maintenant">Synchro</button>' : '') + '</div>';
+  /* ---------- v2 étapes B et C : synchro des données + envoi de musique avec accord (synchro.js + facteur) ----------
+     Jamais synchronisés : médicaments, prises, documents médicaux, analyses, photos, notifications, accès. */
+  var SYNC_VU = 'bless-sync-vu', syncMarqueAt = null;
+  var REGLAGES = ['show', 'ville', 'villePos', 'hijri', 'marches'];
+  function syncCourant() {
+    var e = {}, parH = {};
+    (state.sons || []).forEach(function (x) { if (x.h) { parH[x.id] = x.h; e['m:' + x.h] = { titre: x.titre || null, artiste: x.artiste || null, nom: x.nom, sourate: x.sourate || null }; } });
+    REGLAGES.forEach(function (k) { e['r:' + k] = state[k] === undefined ? null : state[k]; });
+    e.radioFav = state.radioFav || [];
+    (state.passages || []).forEach(function (p) { e['p:' + p.id] = p; });
+    e['ordre:passages'] = (state.passages || []).map(function (p) { return p.id; });
+    (state.albums || []).forEach(function (a) { e['a:' + a.id] = { nom: a.nom, ajout: a.ajout || 0, ph: a.pistes.map(function (i) { return parH[i]; }).filter(Boolean).concat(a.ph || []) }; });
+    return e;
+  }
+  function syncLireVu() { try { return JSON.parse(localStorage.getItem(SYNC_VU) || 'null'); } catch (e) { return null; } }
+  /* Note l'heure de chaque élément modifié depuis la dernière fois (appelé peu après une sauvegarde, pas à chaque fois). */
+  function syncMarquer() {
+    var vu = syncLireVu(), cour = syncCourant(), t = state.syncT || (state.syncT = {}), now = Date.now(), premier = !vu, def = blank();
+    vu = vu || {};
+    Object.keys(cour).forEach(function (k) {
+      var j = JSON.stringify(cour[k]);
+      if (vu[k] === j) return;
+      /* Première fois : une valeur par défaut ne doit pas écraser le vrai réglage d'un autre appareil. */
+      t[k] = premier ? (k.slice(0, 2) === 'r:' && JSON.stringify(def[k.slice(2)]) === j ? 1 : 2) : now;
+      vu[k] = j;
+    });
+    Object.keys(vu).forEach(function (k) { if (!(k in cour)) { t[k] = now; delete vu[k]; } });
+    try { localStorage.setItem(SYNC_VU, JSON.stringify(vu)); } catch (e) { /* plein */ }
+  }
+  function syncElements() {
+    syncMarquer();
+    var cour = syncCourant(), t = state.syncT || {}, e = {};
+    Object.keys(t).forEach(function (k) { e[k] = { t: t[k], v: k in cour ? cour[k] : null }; });
+    return e;
+  }
+  function syncAppliquer(srv) {
+    var t = state.syncT || (state.syncT = {}), aFaire = Object.keys(srv).filter(function (k) { return srv[k].t > (t[k] || 0); });
+    if (!aFaire.length) return;
+    copieAvant('Avant une synchro');
+    var parH = {};
+    (state.sons || []).forEach(function (x) { if (x.h) parH[x.h] = x; });
+    aFaire.forEach(function (k) {
+      var v = srv[k].v, id = k.slice(2);
+      t[k] = srv[k].t;
+      if (k.slice(0, 2) === 'r:') { if (v !== null && REGLAGES.indexOf(id) >= 0) state[id] = v; }
+      else if (k === 'radioFav') state.radioFav = Array.isArray(v) ? v : [];
+      else if (k.slice(0, 2) === 'p:') { state.passages = (state.passages || []).filter(function (p) { return p.id !== id; }); if (v) state.passages.push(v); }
+      else if (k === 'ordre:passages' && Array.isArray(v)) state.passages = (state.passages || []).slice().sort(function (a, b) { var i = v.indexOf(a.id), j = v.indexOf(b.id); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
+      else if (k.slice(0, 2) === 'a:') {
+        state.albums = (state.albums || []).filter(function (a) { return a.id !== id; });
+        if (v) {
+          var pistes = [], ph = [];
+          (v.ph || []).forEach(function (h) { if (parH[h]) pistes.push(parH[h].id); else ph.push(h); });
+          state.albums.push({ id: id, nom: String(v.nom || 'Album').slice(0, 40), ajout: v.ajout || 0, pistes: pistes, ph: ph });
+        }
+      } else if (k.slice(0, 2) === 'm:' && v && parH[id]) {
+        var x = parH[id];
+        if (v.titre) x.titre = v.titre; if (v.artiste) x.artiste = v.artiste; if (v.nom) x.nom = v.nom; if (v.sourate) x.sourate = v.sourate;
+      }
+    });
+    /* Un morceau accepté plus tard retrouve sa place dans ses albums. */
+    (state.albums || []).forEach(function (a) { if (a.ph && a.ph.length) { a.ph = a.ph.filter(function (h) { if (parH[h]) { a.pistes.push(parH[h].id); return false; } return true; }); } });
+    save();
+    var vu = {}, cour = syncCourant();
+    Object.keys(cour).forEach(function (k) { vu[k] = JSON.stringify(cour[k]); });
+    try { localStorage.setItem(SYNC_VU, JSON.stringify(vu)); } catch (e) { /* plein */ }
+  }
+  function optsSync() {
+    if (!state.sons) state.sons = [];
+    return { base: FACTEUR, acc: accesPF(), sons: state.sons, lire: Sons.lire, garder: Sons.garder, sauver: save, appareil: typeAppareil(),
+      pochette: function (id) { return Sons.lire('pochette:' + id).catch(function () { return null; }); }, poserPochette: poserPochette,
+      elements: syncElements, appliquer: syncAppliquer, refuses: state.refuses || {},
+      ajouter: function (x) { state.sons.push(x); (state.albums || []).forEach(function (a) { if (a.ph && a.ph.indexOf(x.h) >= 0) { a.ph = a.ph.filter(function (h) { return h !== x.h; }); a.pistes.push(x.id); } }); save(); } };
   }
   function synchroMusique(force) {
-    var acc = accesPF();
-    if (!FACTEUR || !acc || Synchro.enCours()) return;
+    if (!FACTEUR || !accesPF() || Synchro.enCours()) return;
     if (!force && Date.now() - (Synchro.etat().at || 0) < 10 * 60000) return;
-    if (!state.sons) state.sons = [];
-    Synchro.lancer({ base: FACTEUR, acc: acc, sons: state.sons, lire: Sons.lire, garder: Sons.garder,
-      pochette: function (id) { return Sons.lire('pochette:' + id).catch(function () { return null; }); },
-      poserPochette: poserPochette, sauver: save,
-      album: function (id) { var a = (state.albums || []).find(function (x) { return x.pistes.indexOf(id) >= 0; }); return a ? a.nom : ''; },
-      retirer: function (id) {
-        Sons.retirer(id);
-        state.sons.splice(0, state.sons.length, ...state.sons.filter(function (s) { return s.id !== id; }));
-        (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
-        Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {}); save();
-      },
-      ajouter: function (x, nomAlbum) {
-        Object.keys(x).forEach(function (k) { if (x[k] === undefined) delete x[k]; });
-        state.sons.push(x);
-        if (nomAlbum) {
-          if (!state.albums) state.albums = [];
-          var a = state.albums.find(function (y) { return y.nom === nomAlbum; });
-          if (!a) { a = { id: 'alb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: nomAlbum.slice(0, 40), pistes: [], ajout: Date.now() }; state.albums.push(a); }
-          if (x.genre === 'musique') a.pistes.push(x.id);
-        }
-        save();
-      } }).then(function () { if (/^(musique|coran|album)$/.test(ui.view)) render(); });
+    Synchro.lancer(optsSync()).then(function () { if (/^(musique|coran|album|plus|reglages)$/.test(ui.view)) render(); });
+  }
+  /* Après une sauvegarde : on note les changements 3 s plus tard et on synchronise 60 s plus tard (pas à chaque sauvegarde). */
+  var syncMinuteur = null;
+  function apresSauvegarde() {
+    if (!FACTEUR || !accesPF()) return;
+    clearTimeout(syncMarqueAt); syncMarqueAt = setTimeout(syncMarquer, 3000);
+    clearTimeout(syncMinuteur); syncMinuteur = setTimeout(function () { synchroMusique(true); }, 60000);
+  }
+  function barreSynchro() {
+    var e = Synchro.etat(), acc = accesPF();
+    var txt = !acc ? 'Synchro PC ↔ iPhone : relie cet appareil dans Réglages > Mes portefeuilles (même mot de passe sur le PC).' : (e.texte || 'Synchro prête.') + (e.at && e.phase !== 'envoi' && e.phase !== 'reception' ? ' Dernière : ' + (L.dayKey(new Date(e.at)) === L.dayKey(new Date()) ? '' : dateCourte(L.dayKey(new Date(e.at))) + ' ') + hhmm(new Date(e.at)) + '.' : '');
+    var ico = Synchro.enCours() ? '⟳' : e.phase === 'erreur' ? '⚠' : e.phase === 'ok' ? '☁︎✓' : '☁︎';
+    var prop = Synchro.proposes().filter(function (d) { return ui.view === 'coran' ? d.g === 'coran' : d.g !== 'coran'; });
+    return '<div class="synchro sy-' + esc(e.phase) + '" role="status"><span class="sy-ico" aria-hidden="true">' + ico + '</span><small id="sy-txt">' + esc(txt) + '</small>' +
+      (acc && !Synchro.enCours() ? '<button class="puce compacte" data-act="synchro" aria-label="Synchroniser maintenant">Synchro</button>' : '') + '</div>' +
+      (prop.length ? '<div class="sy-recu"><b>' + plural(prop.length, 'fichier') + ' proposé' + (prop.length > 1 ? 's' : '') + ' par ' + (prop[0].src ? 'ton ' + esc(prop[0].src) : 'un autre appareil') + '</b><small>Rien n’est importé sans ton accord.</small>' +
+        prop.map(function (d) {
+          return '<div class="sy-l"><span><b dir="auto">' + esc(d.t || d.n || 'Sans titre') + '</b>' + (d.a ? ' · <span dir="auto">' + esc(d.a) + '</span>' : '') + '<small>' + esc((d.ty || '').replace(/^audio\//, '').toUpperCase() || 'son') + ' · ' + taillePlace(d.o || 0) + (d.d ? ' · envoyé ' + hhmm(new Date(d.d)) : '') + '</small></span>' +
+            '<button class="puce compacte" data-act="syrefus" data-arg="' + esc(d.h) + '">Refuser</button><button class="puce compacte verte" data-act="syaccepte" data-arg="' + esc(d.h) + '">Accepter</button></div>';
+        }).join('') + (prop.length > 1 ? '<div class="rang"><button class="puce compacte verte" data-act="syaccepte" data-arg="tout">Tout accepter</button></div>' : '') + '</div>' : '');
   }
   Synchro.ecouter(function (e) {
     var t = document.getElementById('sy-txt');
@@ -1684,7 +1833,6 @@
     }, Promise.resolve()).then(function () {
       ui.msg = { text: (ok ? plural(ok, 'fichier') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (video ? ' Vidéo : seul le son est joué.' : '') + (pochettes ? ' ' + plural(pochettes, 'pochette') + ' trouvée' + (pochettes > 1 ? 's' : '') + '.' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni son ni vidéo, ou mémoire pleine).' : '') + (gros ? ' ' + plural(gros, 'fichier') + ' trop gros (plus de 900 Mo).' : '') };
       render();
-      if (ok) synchroMusique(true);
     });
   }
 
@@ -2595,7 +2743,11 @@
       '<h2>Sauvegarde</h2>' +
       '<button class="principalb petit-bouton" data-act="sauvegarder">Envoyer une copie dans Fichiers</button>' +
       '<small>Choisis « Enregistrer dans Fichiers » puis iCloud Drive. C’est cette copie qui te protège si l’icône est supprimée.</small>' +
+      '<details class="aide-verrou"' + (ui.fichierPret ? ' open' : '') + '><summary>Copie chiffrée (avec mot de passe)</summary><form class="rang" data-act="sauvechiffre"><input id="sv-mdp" type="password" autocomplete="new-password" placeholder="Mot de passe (6 caractères au moins)"><button class="puce" type="submit">Chiffrer</button></form>' +
+        (ui.fichierPret ? '<button class="principalb petit-bouton" data-act="sauvepret">Envoyer la copie chiffrée</button>' : '') +
+        '<small>Sans ce mot de passe, personne ne peut lire la copie, même toi : il n’est gardé nulle part.</small></details>' +
       '<div class="rang"><label class="puce fichier">Restaurer depuis un fichier<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
+      (ui.aDechiffrer ? '<form class="rang" data-act="dechiffrer"><input id="dc-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe de la copie"><button class="puce" type="submit">Ouvrir</button></form>' : '') +
       (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
       '<h2>Copies gardées dans l’app</h2>' +
       (copies.length ? copies.slice().reverse().slice(0, 7).map(function (c) {
@@ -2603,6 +2755,11 @@
       }).join('') : '<div class="boite large">La première copie se fait toute seule dès que tu notes une prise.</div>') +
       (ui.restaurerCopie ? '<div class="note">Remplacer tout ce qui est noté par la copie du ' + dateCourte(ui.restaurerCopie) + ' ?</div><button class="puce danger" data-act="remplacercopie">Oui, remplacer</button>' : '') +
       '<small>Une copie par jour, les 14 dernières. Elles protègent d’une erreur ou d’un fichier abîmé.</small>' +
+      '<h2>Copies avant changement</h2>' + (COPIESAV.length ? COPIESAV.map(function (c) {
+        return '<button class="ligne" data-act="copieav" data-arg="' + esc(c.k) + '" aria-pressed="' + (ui.restaurerAv === c.k) + '"><span>' + esc(c.raison) + '<small>' + dateCourte(L.dayKey(new Date(c.at))) + ' ' + hhmm(new Date(c.at)) + ' · ' + plural(c.prises, 'prise') + ' · ' + plural(c.meds, 'médicament') + '</small></span><b>' + (ui.restaurerAv === c.k ? '✓' : 'Restaurer') + '</b></button>';
+      }).join('') : '<div class="boite large">Aucune pour le moment.</div>') +
+      (ui.restaurerAv ? '<div class="note">Revenir à cette copie ? Ce qui est noté maintenant sera d’abord gardé en copie.</div><button class="puce danger" data-act="remplacerav">Oui, revenir</button>' : '') +
+      '<small>Faites toutes seules avant une mise à jour de BLESS, une restauration ou une synchro (les 5 dernières).</small>' +
       '<h2>Outils</h2><div class="rang">' +
         (n && n.on ? '<button class="puce" data-act="essainotif">Notification d’essai</button>' : '') +
         '<button class="puce" data-act="majcheck">Chercher une mise à jour</button></div>' +
@@ -2873,7 +3030,7 @@
       avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) { state.seen.avis.push(a.id); vus = true; } });
       if (vus) save();
     }
-    if (v === 'sante' || v === 'plus') { lireVersion(); lireStockage(); }
+    if (v === 'sante' || v === 'plus') { lireVersion(); lireStockage(); if (v === 'sante') lireCopiesAvant(); }
     ui.anim = true; ui.restaurerCopie = null;
     ui.editTache = null;
     if (v !== 'qibla') { window.removeEventListener('deviceorientation', ecouterBoussole); window.removeEventListener('deviceorientationabsolute', ecouterBoussole); ui.capOk = false; ui.capVu = false; ui.capDemande = false; clearTimeout(ui.capAttente); }
@@ -2881,7 +3038,7 @@
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
-    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -2992,12 +3149,26 @@
     sonsuiv: function () { Sons.suivant(); },
     sonstop: function () { Sons.arreter(); render(); },
     synchro: function () { synchroMusique(true); render(); },
+    sonenvoyer: function (id) {
+      var x = (state.sons || []).find(function (s) { return s.id === id; });
+      if (!x || x.envoi === 2) return;
+      if (x.taille > 300 * 1048576) { ui.msg = { text: 'Trop gros pour l’envoi gratuit (300 Mo au plus). Utilise LocalSend ou iCloud Drive.' }; return render(); }
+      x.envoi = 1; save(); synchroMusique(true); render();
+    },
+    syaccepte: function (h) {
+      var l = Synchro.proposes().filter(function (d) { return h === 'tout' ? (ui.view === 'coran' ? d.g === 'coran' : d.g !== 'coran') : d.h === h; });
+      var o = optsSync();
+      l.reduce(function (ch, d) { return ch.then(function () { return Synchro.accepter(o, d); }); }, Promise.resolve())
+        .catch(function () {}).then(function () { render(); });
+      render();
+    },
+    syrefus: function (h) { if (!state.refuses) state.refuses = {}; state.refuses[h] = Date.now(); Synchro.oublier(h); save(); render(); },
     utilmaj: function () { chargerUtil(true); },
     sonretirer: function (id) {
       if (ui.sure !== 'son:' + id) { ui.sure = 'son:' + id; return render(); }
       ui.sure = null;
       var sx = (state.sons || []).find(function (s) { return s.id === id; });
-      if (sx && sx.h && FACTEUR) Synchro.retirerPartout(FACTEUR, accesPF(), sx.h);
+      if (sx && sx.h && sx.envoi && FACTEUR && accesPF()) Synchro.retirerPartout(optsSync(), sx.h);
       Sons.retirer(id);
       state.sons = (state.sons || []).filter(function (s) { return s.id !== id; });
       (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
@@ -3030,6 +3201,7 @@
     remplacercopie: function () {
       var c = lireCopies().filter(function (x) { return x.day === ui.restaurerCopie; })[0];
       if (!c) return;
+      copieAvant('Avant de restaurer la copie du ' + dateCourte(c.day));
       state = depuis(JSON.parse(JSON.stringify(c.data)));
       ui.restaurerCopie = null; save(); ui.msg = { text: 'Copie du ' + dateCourte(c.day) + ' restaurée.' }; render();
     },
@@ -3053,6 +3225,8 @@
       if (c) return c.aller();
       ui.notifOuverte = ui.notifOuverte === Number(id) ? null : Number(id); render();
     },
+    notifmasquer: function (id) { masquerNotifs([id]); render(); },
+    notiftout: function () { masquerNotifs(JOURNAL.map(function (x) { return x.id; })); render(); },
     notifeffacer: function () { if (confirm('Effacer toutes les notifications de la liste ?')) { effacerJournal(); render(); } },
     cible: function (arg) {
       var p = arg.split(':'), c = { day: p[0], slot: p[1] };
@@ -3153,8 +3327,25 @@
       });
     },
     sauvegarder: sauvegarder,
+    sauvechiffre: sauvegarderChiffre,
+    sauvepret: envoyerPret,
+    dechiffrer: function () {
+      var el = document.getElementById('dc-mdp'), x = ui.aDechiffrer;
+      if (!x || !el || !el.value) return;
+      dechiffrer(x, el.value).then(function (t) { ui.restaurer = verifierSauvegarde(JSON.parse(t)); ui.aDechiffrer = null; ui.msg = { text: 'Copie ouverte.' }; render(); })
+        .catch(function () { ui.msg = { text: 'Mot de passe faux, ou fichier abîmé.' }; render(); });
+    },
+    copieav: function (k) { ui.restaurerAv = ui.restaurerAv === k ? null : k; render(); },
+    remplacerav: function () {
+      var k = ui.restaurerAv; if (!k) return;
+      Sons.lire(k).then(function (b) { return b.text(); }).then(function (t) {
+        var x = JSON.parse(t);
+        return copieAvant('Avant de revenir à une copie').then(function () { state = depuis(x.data); ui.restaurerAv = null; save(); ui.msg = { text: 'Copie restaurée.' }; render(); });
+      }).catch(function () { ui.msg = { text: 'Cette copie n’a pas pu être lue.' }; render(); });
+    },
     remplacer: function () {
       if (!ui.restaurer) return;
+      copieAvant('Avant de restaurer un fichier');
       state = depuis(ui.restaurer);
       ui.restaurer = null; save(); ui.msg = { text: 'Sauvegarde restaurée.' }; render();
     },
@@ -3647,6 +3838,21 @@
   app.addEventListener('mousedown', function (ev) { if (ev.button === 0) debutGlisse(ev); });
   window.addEventListener('mousemove', bougeGlisse);
   window.addEventListener('mouseup', finGlisse);
+  var gN = null;
+  app.addEventListener('touchstart', function (ev) { var w = ev.target.closest('.notif-w'); if (!w || ev.touches.length !== 1) return; gN = { w: w, x: ev.touches[0].clientX, y: ev.touches[0].clientY, dx: 0, actif: false }; }, { passive: true });
+  app.addEventListener('touchmove', function (ev) {
+    if (!gN) return;
+    var dx = ev.touches[0].clientX - gN.x, dy = ev.touches[0].clientY - gN.y;
+    if (!gN.actif && Math.abs(dy) > Math.abs(dx)) { gN = null; return; }
+    if (dx < -8) { gN.actif = true; gN.dx = dx; gN.w.classList.add('glisse'); gN.w.firstElementChild.nextElementSibling.style.transform = 'translateX(' + Math.max(dx, -160) + 'px)'; }
+  }, { passive: true });
+  app.addEventListener('touchend', function (ev) {
+    if (!gN) return;
+    var g = gN; gN = null;
+    var el = g.w.firstElementChild.nextElementSibling;
+    if (g.dx < -80) { if (ev.cancelable) ev.preventDefault(); el.style.transform = 'translateX(-110%)'; setTimeout(function () { masquerNotifs([g.w.dataset.nid]); render(); }, 180); }
+    else { el.style.transform = ''; g.w.classList.remove('glisse'); if (g.actif && ev.cancelable) ev.preventDefault(); }
+  });
   app.addEventListener('contextmenu', function (ev) { if (ev.target.closest('[data-glisse]')) ev.preventDefault(); });
 
   setInterval(function () {
@@ -3669,6 +3875,7 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
   window.addEventListener('online', function () { if (/^(musique|coran)$/.test(ui.view)) synchroMusique(true); });
   setTimeout(signalerVisite, 4000);
+  setTimeout(function () { synchroMusique(false); }, 6000);
   window.addEventListener('storage', function (ev) {
     if (ev.key === KEY) { state = load(); render(); }
   });
@@ -3686,6 +3893,8 @@
     if (ev.data && ev.data.journal) chargerJournal();
   });
   lireVersion();
+  if (localStorage.getItem('bless-appv') !== APPV) copieAvant('Avant la mise à jour ' + APPV).then(function () { try { localStorage.setItem('bless-appv', APPV); } catch (e) { /* plein */ } });
+  else lireCopiesAvant();
   Live.son().then(function (u) { monAdhan = u; }).catch(function () {});
   Live.photos.toutes().then(function (p) { mesPhotos = p; }).catch(function () { /* pas de photos ajoutées */ }).then(function () {
     render();

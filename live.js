@@ -55,7 +55,7 @@ window.Live = (function () {
     if (!cache || cache.cle !== cle) return null;
     var age = Date.now() - cache.at;
     if (age > 3 * 3600000 || new Date(cache.at).toDateString() !== new Date().toDateString()) return null;
-    return { nom: cache.nom, t: cache.t, min: cache.min, max: cache.max, temps: temps(cache.code) };
+    return { nom: cache.nom, t: cache.t, min: cache.min, max: cache.max, temps: temps(cache.code), code: cache.code, jour: cache.jour };
   }
   /* Coordonnées trouvées pour la ville demandée. */
   function trouve(cle) {
@@ -70,8 +70,8 @@ window.Live = (function () {
     encoursCle = cle;
     encours = ou.then(function (l) {
       return json('https://api.open-meteo.com/v1/forecast?latitude=' + l.latitude + '&longitude=' + l.longitude +
-        '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1').then(function (d) {
-        cache = { cle: cle, nom: l.name, lat: l.latitude, lon: l.longitude, pays: l.country_code || null, t: Math.round(d.current.temperature_2m), code: d.current.weather_code,
+        '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1').then(function (d) {
+        cache = { cle: cle, nom: l.name, lat: l.latitude, lon: l.longitude, pays: l.country_code || null, t: Math.round(d.current.temperature_2m), code: d.current.weather_code, jour: d.current.is_day,
           min: Math.round(d.daily.temperature_2m_min[0]), max: Math.round(d.daily.temperature_2m_max[0]), at: Date.now() };
         try { localStorage.setItem(MKEY, JSON.stringify(cache)); } catch (e) { /* plein */ }
         return 'neuf';

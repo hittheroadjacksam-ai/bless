@@ -1026,3 +1026,37 @@ a.r-lien { display: block; text-align: center; text-decoration: none; margin-top
 .synchro.sy-envoi .sy-ico, .synchro.sy-reception .sy-ico, .synchro.sy-attente .sy-ico { animation: sy-tourne 1.2s linear infinite; display: inline-block; }
 @keyframes sy-tourne { to { transform: rotate(360deg); } }
 b.util-n { display: block; font-size: 28px; }
+/* v2 : fichiers proposés (accord avant import) et bouton envoyer */
+.sy-recu { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid #c9a33b; background: var(--boite); }
+.sy-recu small { opacity: .8; }
+.sy-l { display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--bord); font-size: 13.5px; }
+.sy-l > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sy-l small { display: block; }
+.piste-env { font-size: 17px; font-weight: 700; }
+.piste-env.fait { opacity: .55; }
+/* v2 : météo en fond de la case de la date (voile pour garder le texte lisible) */
+.ligne-date .titre.voilee .fond-meteo { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.ligne-date .titre.voilee .fond-meteo svg { width: 100%; height: 100%; display: block; filter: blur(1.5px); transform: scale(1.04); }
+.ligne-date .titre.voilee .fond-meteo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .42)); }
+.ligne-date .titre.voilee:has(.fond-meteo) > :not(.fond-meteo) { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 5px rgba(0, 0, 0, .55); }
+/* v2 : cloche, glisser à gauche pour retirer, ✕ discret */
+.notif-w { position: relative; overflow: hidden; border-radius: 14px; }
+.notif-w > .notif { position: relative; z-index: 1; transition: transform .18s ease; width: 100%; }
+.notif-w.glisse > .notif { transition: none; }
+.notif-retirer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; background: #9b3b2a; color: #fff; font-size: 13px; font-weight: 700; border-radius: 14px; }
+.notif-x { position: absolute; z-index: 2; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .28); color: #fff; font-size: 11px; opacity: 0; transition: opacity .15s; }
+.notif-w:hover .notif-x, .notif-x:focus-visible { opacity: 1; }
+@media (hover: none) { .notif-x { display: none; } }
+.notif-tout { margin-left: auto; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--bord); background: none; color: inherit; font-size: 12px; }
+/* v2 étape F : sur ordinateur, plus d'espace (le téléphone ne change pas) */
+@media (min-width: 1000px) and (hover: hover) {
+  #racine { max-width: 880px; }
+  #racine:has(.principal) { max-width: 520px; }
+  .ecran { padding-left: 28px; padding-right: 28px; }
+  .ecran .pistes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+  .ecran .albums { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .lecteur.compact { max-width: none; }
+  .groupe .ligne.menu:hover, .piste-jouer:hover, .notif:hover { filter: brightness(1.08); }
+  .panneau.cloche { max-width: 460px; }
+}
+button, .puce, .ligne, .notif, .album { transition: transform .12s ease, filter .15s ease, background-color .15s ease; }
