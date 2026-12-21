@@ -669,17 +669,30 @@
       return '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
         '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
         (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') + '</span></button>';
-    }).join('') + '</div>';
+    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>';
   }
-  var coursAt = 0;
+  var coursAt = 0, coursRequete = null;
   function chargerCours(force) {
-    if (!FACTEUR || !coursVisibles().length || (!force && Date.now() - coursAt < delaiBourse())) return;
+    if (coursRequete) return coursRequete;
+    if (!FACTEUR || !coursVisibles().length || (!force && Date.now() - coursAt < delaiBourse())) return Promise.resolve(false);
     coursAt = Date.now();
-    fetch(FACTEUR + 'cours', { cache: force ? 'no-store' : 'default' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
-      if (!r) return;
+    coursRequete = fetch(FACTEUR + 'cours', { cache: force ? 'no-store' : 'default' }).then(function (r) {
+      if (!r.ok) throw new Error('cours http ' + r.status);
+      return r.json();
+    }).then(function (r) {
+      if (!r) throw new Error('cours indisponibles');
+      r._recu = Date.now();
       try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'main' || ui.view === 'marches') redessiner();
-    }).catch(function () { coursAt = Date.now() - delaiBourse() / 2; });
+      return true;
+    }).catch(function () {
+      coursAt = Date.now() - delaiBourse() / 2;
+      return false;
+    }).then(function (ok) {
+      coursRequete = null;
+      return ok;
+    });
+    return coursRequete;
   }
   /* v2 étape D : fond de la case de la date selon la météo déjà lue (aucun appel en plus). Dessins en SVG, rien à télécharger. */
   function fondMeteo() {
@@ -3879,13 +3892,35 @@
     }
   });
   /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ Historique ↔ Marchés ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
-  var tx = null, tirerCours = null, tirerCoursAt = 0;
+  var tx = null, tirerCours = null, tirerCoursAt = 0, indicateurCours = null, indicateurCoursTimer = null;
+  function montrerIndicateurCours(texte, charge) {
+    if (!indicateurCours) {
+      indicateurCours = document.createElement('div');
+      indicateurCours.className = 'cours-refresh';
+      indicateurCours.setAttribute('role', 'status');
+      indicateurCours.setAttribute('aria-live', 'polite');
+      document.body.appendChild(indicateurCours);
+    }
+    clearTimeout(indicateurCoursTimer);
+    indicateurCours.textContent = texte;
+    indicateurCours.classList.toggle('charge', !!charge);
+    indicateurCours.classList.add('visible');
+  }
+  function cacherIndicateurCours() {
+    if (indicateurCours) indicateurCours.classList.remove('visible', 'charge');
+  }
   document.addEventListener('touchstart', function (ev) {
     var t = ev.touches[0], c = ev.target;
     var ignorerTirage = c.closest && c.closest('button:not(.touche), a, input, textarea, select, form, .panneau, .roue, iframe, [data-glisse]');
     tirerCours = ev.touches.length === 1 && app.contains(c) && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0 && !ignorerTirage
       ? { x: t.clientX, y: t.clientY } : null;
     tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    if (!tirerCours || ev.touches.length !== 1 || window.scrollY > 0) return;
+    var t = ev.touches[0], dy = t.clientY - tirerCours.y, dx = t.clientX - tirerCours.x;
+    if (dy < 12 || dy < Math.abs(dx) * 1.5) return;
+    montrerIndicateurCours(dy >= 80 ? 'Relâche pour actualiser les cours' : 'Tire vers le bas pour actualiser', false);
   }, { passive: true });
   document.addEventListener('touchend', function (ev) {
     var departCours = tirerCours; tirerCours = null;
@@ -3894,9 +3929,19 @@
       if (dyCours >= 80 && dyCours > Math.abs(dxCours) * 1.5 && Date.now() - tirerCoursAt > 5000) {
         tirerCoursAt = Date.now(); sansClic = true;
         setTimeout(function () { sansClic = false; }, 400);
-        chargerCours(true);
-      }
-    }
+        montrerIndicateurCours('Actualisation des cours…', true);
+        chargerCours(true).then(function (ok) {
+          var texte = 'Actualisation impossible. Vérifie la connexion.';
+          if (ok) {
+            var c = lireCache('bless-cours') || {}, or = c.or, t = or && (or.t || c.at);
+            texte = 'Réponse reçue à ' + heureSec(c._recu || Date.now());
+            if (t) texte += ' · cotation datée ' + age(t);
+          }
+          montrerIndicateurCours(texte, false);
+          indicateurCoursTimer = setTimeout(cacherIndicateurCours, 3500);
+        });
+      } else cacherIndicateurCours();
+    } else cacherIndicateurCours();
     if (!tx || glisse) { tx = null; return; }
     var t = ev.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y;
     tx = null;
@@ -3910,6 +3955,7 @@
     }
     if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else if (TOP[ui.view] || ui.view === 'apres') ouvrir('main'); else ACT.retour(); }
   }, { passive: true });
+  document.addEventListener('touchcancel', function () { tirerCours = null; cacherIndicateurCours(); }, { passive: true });
 
   /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ----------
      L'élément se soulève et suit le doigt ; une place vide montre où il ira ; les autres glissent pour lui faire de la place. */

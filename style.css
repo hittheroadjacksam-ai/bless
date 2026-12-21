@@ -563,6 +563,14 @@ small.centre { text-align: center; }
 .ferie .plus { flex: none; padding: 0 5px; border-radius: 999px; background: #c0392b; color: #fff; font-size: 10px; }
 /* cours : une touche bombée par cours, % en gros */
 .cours3d { display: flex; flex-direction: column; gap: 5px; }
+.cours-recu { text-align: right; font-size: 9px; }
+.cours-refresh { position: fixed; z-index: 2000; top: calc(env(safe-area-inset-top) + 8px); left: 50%; display: flex; align-items: center; gap: 8px;
+  max-width: calc(100vw - 24px); padding: 10px 14px; border: 1px solid var(--bord); border-radius: 999px; background: var(--fond); color: var(--texte);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .2); font-size: 13px; white-space: nowrap; opacity: 0; transform: translate(-50%, -160%); transition: transform .18s ease, opacity .18s ease; pointer-events: none; }
+.cours-refresh.visible { opacity: 1; transform: translate(-50%, 0); }
+.cours-refresh::before { content: ""; width: 14px; height: 14px; flex: none; border: 2px solid var(--bord); border-top-color: var(--bleu); border-radius: 50%; }
+.cours-refresh.charge::before { animation: rotation-cours .7s linear infinite; }
+@keyframes rotation-cours { to { transform: rotate(360deg); } }
 .cours3d .touche { display: grid; grid-template-columns: 30px auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px 7px; border-radius: 12px; color: #fff;
   background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(25, 40, 6, .72) 50%); border: 1px solid rgba(255, 255, 255, .4);
   box-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 8px 12px rgba(0, 0, 0, .3);
