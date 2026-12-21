@@ -258,9 +258,15 @@ var Sons = (function () {
     /* Un direct repris après une pause : on repart du direct (pas d'un son vieux de plusieurs minutes). */
     if (f && (f.direct || !a.src)) { reveiller(); return poserFlux(f); }
     if (!url && !f) { reveiller(); return aller(Math.max(0, pos)); }
-    var p = a.play(); if (p && p.catch) p.catch(function () {});
+        pauseVoulue = false;
+    var t = a.currentTime;
+    var p = a.play(); if (p && p.catch) p.catch(function () { aller(pos); setTimeout(function () { try { audio().currentTime = t; } catch (e) {} }, 800); });
   }
-  function pause() { if (el) el.pause(); }
+    var pauseVoulue = false;
+  function pause() { pauseVoulue = true; if (el) el.pause(); }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && el && el.paused && el.src && !pauseVoulue) jouer();
+  });
   /* L'iPhone ne laisse jouer un son qu'à la suite d'un toucher. Le fichier vient de la mémoire (un peu plus tard) :
      on « réveille » donc le lecteur tout de suite avec un silence, dans le toucher même. */
   var reveille = false;
