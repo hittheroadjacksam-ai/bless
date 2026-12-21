@@ -672,7 +672,7 @@
       { proName: 'OANDA:XAUUSD', title: 'Or' }, { proName: 'TVC:UKOIL', title: 'Brent' },
       { proName: 'OANDA:XAGUSD', title: 'Argent' }, { proName: 'FX_IDC:USDMAD', title: 'USD/MAD' },
       { proName: 'FX_IDC:EURMAD', title: 'EUR/MAD' }],
-      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', ?rdisplayMode: 'regular' };
+      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', displayMode: 'regular' };
     var tag = 'ifr' + 'ame';
         return '<div style="margin:10px 0;padding:6px 8px;border-radius:18px;' +
       'background:rgba(10,18,45,.82);' +
