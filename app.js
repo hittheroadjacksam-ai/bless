@@ -1829,8 +1829,19 @@
     }).join('') + '</div>';
   }
   function vMatieres() {
-    return page('Matières premières', 'Agriculture, énergie et métaux.',
-      '<div class="boite large">Bientôt ici : blé, maïs, sucre, pétrole, gaz, cuivre, phosphate.</div>');
+    var G = [
+      ['🌾 Agriculture', ['Blé', 'Maïs', 'Orge', 'Sucre', 'Huile de soja', 'Café']],
+      ['⚡ Énergie', ['Pétrole Brent', 'Gaz naturel', 'Charbon']],
+      ['⛏️ Métaux', ['Or', 'Argent', 'Cuivre', 'Aluminium']],
+      ['🇲🇦 Maroc', ['Phosphate', 'Engrais DAP']]
+    ];
+    var html = G.map(function (g) {
+      return '<h2>' + g[0] + '</h2><div class="boite large">' +
+        g[1].map(function (n) { return '<div class="ligne"><span>' + n + '</span> <b>—</b></div>'; }).join('') +
+        '</div>';
+    }).join('');
+    return page('Matières premières', 'Agriculture, énergie et métaux.', html +
+      '<small>Prix bientôt disponibles.</small>');
   }
   
   function vLivres() {
