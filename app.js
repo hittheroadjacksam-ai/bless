@@ -1828,20 +1828,34 @@
         '<button class="lv-meta" data-act="livrefiche" data-arg="' + esc(x.id) + '" aria-label="Fiche de ' + esc(x.titre) + '"><b dir="auto">' + esc(x.titre) + '</b><small dir="auto">' + (x.auteur ? esc(x.auteur) : '✏️ à compléter') + '</small></button></div>';
     }).join('') + '</div>';
   }
+  function chargerMatieres() {
+    if (ui.matCharge) return; ui.matCharge = true;
+    fetch(FACTEUR + 'matieres').then(function (r) { return r.json(); })
+      .then(function (d) { ui.mat = d; if (ui.view === 'matieres') render(); })
+      .catch(function () { ui.matCharge = false; });
+  }
   function vMatieres() {
+    chargerMatieres();
+    var M = (ui.mat && ui.mat.m) || {};
     var G = [
-      ['🌾 Agriculture', ['Blé', 'Maïs', 'Orge', 'Sucre', 'Huile de soja', 'Café']],
-      ['⚡ Énergie', ['Pétrole Brent', 'Gaz naturel', 'Charbon']],
-      ['⛏️ Métaux', ['Or', 'Argent', 'Cuivre', 'Aluminium']],
-      ['🇲🇦 Maroc', ['Phosphate', 'Engrais DAP']]
+      ['🌾 Agriculture', [['Blé', 'ble', '¢/boisseau'], ['Maïs', 'mais', '¢/boisseau'], ['Sucre', 'sucre', '¢/livre'], ['Huile de soja', 'soja', '¢/livre'], ['Café', 'cafe', '¢/livre'], ['Orge', '', '']]],
+      ['⚡ Énergie', [['Pétrole Brent', 'brent', '$/baril'], ['Gaz naturel', 'gaz', '$/MMBtu']]],
+      ['⛏️ Métaux', [['Or', 'or', '$/once'], ['Argent', 'argent', '$/once'], ['Cuivre', 'cuivre', '$/livre'], ['Aluminium', 'alu', '$/tonne']]],
+      ['🇲🇦 Maroc', [['Phosphate', '', ''], ['Engrais DAP', '', '']]]
     ];
     var html = G.map(function (g) {
-      return '<h2>' + g[0] + '</h2><div class="boite large">' +
-        g[1].map(function (n) { return '<div class="ligne"><span>' + n + '</span> <b>—</b></div>'; }).join('') +
-        '</div>';
+      return '<h2>' + g[0] + '</h2><div class="boite large">' + g[1].map(function (p) {
+        var d = M[p[1]], v = '—', c = '';
+        if (d && d.prix) {
+          var pc = d.veille ? (d.prix / d.veille - 1) * 100 : 0;
+          c = pc >= 0 ? 'haut' : 'bas';
+          v = d.prix.toLocaleString('fr-FR') + ' <small>' + p[2] + '</small> <span class="' + c + '">' + (pc >= 0 ? '▲ +' : '▼ ') + pc.toFixed(2) + ' %</span>';
+        }
+        return '<div class="ligne"><span>' + p[0] + '</span> <b>' + v + '</b></div>';
+      }).join('') + '</div>';
     }).join('');
     return page('Matières premières', 'Agriculture, énergie et métaux.', html +
-      '<small>Prix bientôt disponibles.</small>');
+      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible.' + (ui.mat ? '' : ' Chargement…') + '</small>');
   }
   
   function vLivres() {
