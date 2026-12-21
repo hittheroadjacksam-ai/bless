@@ -667,6 +667,7 @@
   }
   /* Touche d'un cours : MASI, or, Brent. La toucher ouvre ses news. grand = version de l'onglet Marchés. */
   var NEWSC = { masi: 'MASI', or: 'OR', brent: 'BRENT' };
+  var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
   function caseCours(grand) {
     var ids = coursVisibles();
     if (!ids.length) return '';
@@ -674,9 +675,9 @@
     return '<div class="cours3d' + (grand ? ' grand' : '') + '" aria-label="Cours du jour">' + ids.map(function (id) {
       var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null;
       var t = ok ? (x.t || c.at) : 0, vieux = t && Date.now() - t > 3 * 3600000;
-      return '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
+     return (LIVE[id] ? '<a class="touche" href="' + LIVE[id] + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit" aria-label="En direct : ' + NOMC[id] + '">' : '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">') + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
         '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
-        (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') + '</span></button>';
+        (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') +  '</span>' + (LIVE[id] ? '</a>' : '</button>');
     }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>';
   }
   var coursAt = 0, coursRequete = null;
