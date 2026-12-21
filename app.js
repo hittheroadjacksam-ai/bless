@@ -668,18 +668,15 @@
   /* Touche d'un cours : MASI, or, Brent. La toucher ouvre ses news. grand = version de l'onglet Marchés. */
   var NEWSC = { masi: 'MASI', or: 'OR', brent: 'BRENT' };
   function widgetTV() {
-    var cfg = { symbols: [
-      { proName: 'OANDA:XAUUSD', title: 'Or' }, { proName: 'TVC:UKOIL', title: 'Brent' },
-      { proName: 'OANDA:XAGUSD', title: 'Argent' }, { proName: 'FX_IDC:USDMAD', title: 'USD/MAD' },
-      { proName: 'FX_IDC:EURMAD', title: 'EUR/MAD' }],
-      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', displayMode: 'regular' };
+    var S = [['OANDA:XAUUSD', 'Or'], ['TVC:UKOIL', 'Brent'], ['OANDA:XAGUSD', 'Argent'], ['FX_IDC:USDMAD', 'USD/MAD'], ['FX_IDC:EURMAD', 'EUR/MAD']];
     var tag = 'ifr' + 'ame';
-        return '<div style="margin:10px 0;padding:6px 8px;border-radius:18px;' +
-      'background:rgba(10,18,45,.82);' +
-      'border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);' +
-      'box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.25);overflow:hidden">' +
-      '<' + tag + ' title="Cours en direct" allowtransparency="true" src="https://s.tradingview.com/embed-widget/ticker-tape/?locale=fr#' +
-      encodeURIComponent(JSON.stringify(cfg)) + '" style="width:100%;height:46px;border:0;background:transparent;color-scheme:normal"></' + tag + '></div>';
+    var cartes = S.map(function (s) {
+      var cfg = { symbol: s[0], width: '100%', colorTheme: 'dark', isTransparent: true, locale: 'fr' };
+      return '<div style="border-radius:12px;background:rgba(10,18,45,.82);border:1px solid rgba(255,255,255,.18);overflow:hidden;height:54px">' +
+        '<' + tag + ' title="' + s[1] + '" allowtransparency="true" scrolling="no" src="https://s.tradingview.com/embed-widget/single-quote/?locale=fr#' +
+        encodeURIComponent(JSON.stringify(cfg)) + '" style="width:143%;height:143%;transform:scale(.7);transform-origin:0 0;border:0;background:transparent;color-scheme:normal;pointer-events:none"></' + tag + '></div>';
+    }).join('');
+    return '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0">' + cartes + '</div>';
   }
   var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
   function caseCours(grand) {
