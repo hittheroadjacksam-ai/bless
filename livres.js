@@ -50,12 +50,18 @@ var Livres = (function () {
     }
     return chargerEpub().then(function () { return blob.arrayBuffer(); }).then(function (b) {
       var book = window.ePub(b);
-      return book.loaded.metadata.then(function (md) {
-        return book.coverUrl().then(function (u) { return u ? fetch(u).then(function (r) { return r.blob(); }) : null; }).catch(function () { return null; }).then(function (couv) {
-          var r = { titre: String(md.title || '').trim(), auteur: auteurPropre(md.creator), couverture: couv };
-          try { book.destroy(); } catch (e) { /* rien */ }
-          return r;
+      return book.ready.then(function () {
+        return book.loaded.metadata.then(function (md) {
+          return book.coverUrl().then(function (u) { return u ? fetch(u).then(function (r) { return r.blob(); }) : null; }).catch(function () { return null; }).then(function (couv) {
+            return { titre: String(md.title || '').trim(), auteur: auteurPropre(md.creator), couverture: couv };
+          });
         });
+      }).then(function (r) {
+        try { book.destroy(); } catch (e) { /* rien */ }
+        return r;
+      }, function (e) {
+        try { book.destroy(); } catch (err) { /* rien */ }
+        throw e;
       });
     });
   }
