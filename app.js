@@ -1837,25 +1837,27 @@
   function vMatieres() {
     chargerMatieres();
     var M = (ui.mat && ui.mat.m) || {};
+    var Y = 'https://finance.yahoo.com/quote/', BM = 'https://www.worldbank.org/en/research/commodity-markets';
     var G = [
-      ['🌾 Agriculture', [['Blé', 'ble', '¢/boisseau'], ['Maïs', 'mais', '¢/boisseau'], ['Sucre', 'sucre', '¢/livre'], ['Huile de soja', 'soja', '¢/livre'], ['Café', 'cafe', '¢/livre'], ['Orge', '', '']]],
-      ['⚡ Énergie', [['Pétrole Brent', 'brent', '$/baril'], ['Gaz naturel', 'gaz', '$/MMBtu']]],
-      ['⛏️ Métaux', [['Or', 'or', '$/once'], ['Argent', 'argent', '$/once'], ['Cuivre', 'cuivre', '$/livre'], ['Aluminium', 'alu', '$/tonne']]],
-      ['🇲🇦 Maroc', [['Phosphate', '', ''], ['Engrais DAP', '', '']]]
+      ['🌾 Agriculture', [['Blé', 'ble', '¢/boisseau', 'ZW=F'], ['Maïs', 'mais', '¢/boisseau', 'ZC=F'], ['Sucre', 'sucre', '¢/livre', 'SB=F'], ['Huile de soja', 'soja', '¢/livre', 'ZL=F'], ['Café', 'cafe', '¢/livre', 'KC=F'], ['Orge', '', 'prix mensuel', '']]],
+      ['⚡ Énergie', [['Pétrole Brent', 'brent', '$/baril', 'BZ=F'], ['Gaz naturel', 'gaz', '$/MMBtu', 'NG=F']]],
+      ['⛏️ Métaux', [['Or', 'or', '$/once', 'GC=F'], ['Argent', 'argent', '$/once', 'SI=F'], ['Cuivre', 'cuivre', '$/livre', 'HG=F'], ['Aluminium', 'alu', '$/tonne', 'ALI=F']]],
+      ['🇲🇦 Maroc', [['Phosphate', '', 'prix mensuel', ''], ['Engrais DAP', '', 'prix mensuel', '']]]
     ];
     var html = G.map(function (g) {
       return '<h2>' + g[0] + '</h2><div class="boite large">' + g[1].map(function (p) {
-        var d = M[p[1]], v = '—', c = '';
+        var d = M[p[1]], v = '<small>' + p[2] + ' ↗</small>';
         if (d && d.prix) {
           var pc = d.veille ? (d.prix / d.veille - 1) * 100 : 0;
-          c = pc >= 0 ? 'haut' : 'bas';
-          v = d.prix.toLocaleString('fr-FR') + ' <small>' + p[2] + '</small> <span class="' + c + '">' + (pc >= 0 ? '▲ +' : '▼ ') + pc.toFixed(2) + ' %</span>';
+          var coul = pc >= 0 ? '#3ecf8e' : '#ff7a6b';
+          v = d.prix.toLocaleString('fr-FR') + ' <small>' + p[2] + '</small> <span style="color:' + coul + '">' + (pc >= 0 ? '▲ +' : '▼ ') + pc.toFixed(2) + ' %</span>';
         }
-        return '<div class="ligne"><span>' + p[0] + '</span> <b>' + v + '</b></div>';
+        var lien = p[3] ? Y + encodeURIComponent(p[3]) : BM;
+        return '<a class="ligne" href="' + lien + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span>' + p[0] + '</span> <b>' + v + '</b></a>';
       }).join('') + '</div>';
     }).join('');
-    return page('Matières premières', 'Agriculture, énergie et métaux.', html +
-      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible.' + (ui.mat ? '' : ' Chargement…') + '</small>');
+    return page('Matières premières', 'Touche un produit pour voir son graphique.', html +
+      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible. Orge, phosphate, DAP : Banque mondiale (mensuel).' + (ui.mat ? '' : ' Chargement…') + '</small>');
   }
   
   function vLivres() {
