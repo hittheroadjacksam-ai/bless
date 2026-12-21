@@ -675,7 +675,7 @@
   function chargerCours(force) {
     if (!FACTEUR || !coursVisibles().length || (!force && Date.now() - coursAt < delaiBourse())) return;
     coursAt = Date.now();
-    fetch(FACTEUR + 'cours').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+    fetch(FACTEUR + 'cours', { cache: force ? 'no-store' : 'default' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r) return;
       try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'main' || ui.view === 'marches') redessiner();
