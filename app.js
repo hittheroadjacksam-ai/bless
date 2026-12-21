@@ -672,10 +672,10 @@
       { proName: 'OANDA:XAUUSD', title: 'Or' }, { proName: 'TVC:UKOIL', title: 'Brent' },
       { proName: 'OANDA:XAGUSD', title: 'Argent' }, { proName: 'FX_IDC:USDMAD', title: 'USD/MAD' },
       { proName: 'FX_IDC:EURMAD', title: 'EUR/MAD' }],
-      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', displayMode: 'adaptive' };
+      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', ?rdisplayMode: 'regular' };
     var tag = 'ifr' + 'ame';
         return '<div style="margin:10px 0;padding:6px 8px;border-radius:18px;' +
-      'background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.03));' +
+      'background:rgba(10,18,45,.82);' +
       'border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);' +
       'box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.25);overflow:hidden">' +
       '<' + tag + ' title="Cours en direct" allowtransparency="true" src="https://s.tradingview.com/embed-widget/ticker-tape/?locale=fr#' +
