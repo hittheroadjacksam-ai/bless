@@ -672,16 +672,16 @@
     var tag = 'ifr' + 'ame';
     var cartes = S.map(function (s) {
       var cfg = { symbol: s[0], width: '100%', colorTheme: 'dark', isTransparent: true, locale: 'fr' };
-      return '<div style="border-radius:12px;background:rgba(10,18,45,.82);border:1px solid rgba(255,255,255,.18);overflow:hidden;height:54px">' +
+      return '<div style="border-radius:12px;background:rgba(10,18,45,.82);border:1px solid rgba(255,255,255,.18);overflow:hidden;height:64px">' +
         '<' + tag + ' title="' + s[1] + '" allowtransparency="true" scrolling="no" src="https://s.tradingview.com/embed-widget/single-quote/?locale=fr#' +
-        encodeURIComponent(JSON.stringify(cfg)) + '" style="width:143%;height:143%;transform:scale(.7);transform-origin:0 0;border:0;background:transparent;color-scheme:normal;pointer-events:none"></' + tag + '></div>';
+        encodeURIComponent(JSON.stringify(cfg)) + '" style="width:200%;height:200%;transform:scale(.5);transform-origin:0 0;border:0;background:transparent;color-scheme:normal;pointer-events:none"></' + tag + '></div>';
     }).join('');
     return '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0">' + cartes + '</div>';
   }
   var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
   function caseCours(grand) {
     var ids = coursVisibles().filter(function (id) { return id !== 'or' && id !== 'brent'; });
-    var tv = grand ? '' : widgetTV();
+    var tv = '';
     if (!ids.length) return tv;
     var c = lireCache('bless-cours') || {};
     return '<div class="cours3d' + (grand ? ' grand' : '') + '" aria-label="Cours du jour">' + ids.map(function (id) {
@@ -690,7 +690,7 @@
      return (LIVE[id] ? '<a class="touche" href="' + LIVE[id] + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit" aria-label="En direct : ' + NOMC[id] + '">' : '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">') + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
         '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
         (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') +  '</span>' + (LIVE[id] ? '</a>' : '</button>');
-    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>' + tv;
+    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>';
   }
   var coursAt = 0, coursRequete = null;
   function chargerCours(force) {
@@ -1040,7 +1040,7 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal avec-onglets">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
+    return '<div class="ecran principal avec-onglets">' + fond() + entete() + widgetTV() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
