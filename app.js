@@ -667,10 +667,25 @@
   }
   /* Touche d'un cours : MASI, or, Brent. La toucher ouvre ses news. grand = version de l'onglet Marchés. */
   var NEWSC = { masi: 'MASI', or: 'OR', brent: 'BRENT' };
+  function widgetTV() {
+    var cfg = { symbols: [
+      { proName: 'OANDA:XAUUSD', title: 'Or' }, { proName: 'TVC:UKOIL', title: 'Brent' },
+      { proName: 'OANDA:XAGUSD', title: 'Argent' }, { proName: 'FX_IDC:USDMAD', title: 'USD/MAD' },
+      { proName: 'FX_IDC:EURMAD', title: 'EUR/MAD' }],
+      colorTheme: 'dark', isTransparent: true, showSymbolLogo: true, locale: 'fr', displayMode: 'adaptive' };
+    var tag = 'ifr' + 'ame';
+        return '<div style="margin:10px 0;padding:6px 8px;border-radius:18px;' +
+      'background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,.03));' +
+      'border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);' +
+      'box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 8px 24px rgba(0,0,0,.25);overflow:hidden">' +
+      '<' + tag + ' title="Cours en direct" allowtransparency="true" src="https://s.tradingview.com/embed-widget/ticker-tape/?locale=fr#' +
+      encodeURIComponent(JSON.stringify(cfg)) + '" style="width:100%;height:46px;border:0;background:transparent;color-scheme:normal"></' + tag + '></div>';
+  }
   var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
   function caseCours(grand) {
-    var ids = coursVisibles();
-    if (!ids.length) return '';
+    var ids = coursVisibles().filter(function (id) { return id !== 'or' && id !== 'brent'; });
+    var tv = grand ? '' : widgetTV();
+    if (!ids.length) return tv;
     var c = lireCache('bless-cours') || {};
     return '<div class="cours3d' + (grand ? ' grand' : '') + '" aria-label="Cours du jour">' + ids.map(function (id) {
       var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null;
@@ -678,7 +693,7 @@
      return (LIVE[id] ? '<a class="touche" href="' + LIVE[id] + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit" aria-label="En direct : ' + NOMC[id] + '">' : '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">') + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
         '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
         (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') +  '</span>' + (LIVE[id] ? '</a>' : '</button>');
-    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>';
+    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>' + tv;
   }
   var coursAt = 0, coursRequete = null;
   function chargerCours(force) {
