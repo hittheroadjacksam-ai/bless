@@ -3879,12 +3879,24 @@
     }
   });
   /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ Historique ↔ Marchés ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
-  var tx = null;
+  var tx = null, tirerCours = null, tirerCoursAt = 0;
   document.addEventListener('touchstart', function (ev) {
     var t = ev.touches[0], c = ev.target;
+    var ignorerTirage = c.closest && c.closest('button:not(.touche), a, input, textarea, select, form, .panneau, .roue, iframe, [data-glisse]');
+    tirerCours = ev.touches.length === 1 && app.contains(c) && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0 && !ignorerTirage
+      ? { x: t.clientX, y: t.clientY } : null;
     tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
   }, { passive: true });
   document.addEventListener('touchend', function (ev) {
+    var departCours = tirerCours; tirerCours = null;
+    if (departCours && ev.changedTouches.length === 1 && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0) {
+      var fin = ev.changedTouches[0], dxCours = fin.clientX - departCours.x, dyCours = fin.clientY - departCours.y;
+      if (dyCours >= 80 && dyCours > Math.abs(dxCours) * 1.5 && Date.now() - tirerCoursAt > 5000) {
+        tirerCoursAt = Date.now(); sansClic = true;
+        setTimeout(function () { sansClic = false; }, 400);
+        chargerCours(true);
+      }
+    }
     if (!tx || glisse) { tx = null; return; }
     var t = ev.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y;
     tx = null;
