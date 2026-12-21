@@ -1828,6 +1828,36 @@
         '<button class="lv-meta" data-act="livrefiche" data-arg="' + esc(x.id) + '" aria-label="Fiche de ' + esc(x.titre) + '"><b dir="auto">' + esc(x.titre) + '</b><small dir="auto">' + (x.auteur ? esc(x.auteur) : '✏️ à compléter') + '</small></button></div>';
     }).join('') + '</div>';
   }
+  function chargerMatieres() {
+    if (ui.matCharge) return; ui.matCharge = true;
+    fetch(FACTEUR + 'matieres').then(function (r) { return r.json(); })
+      .then(function (d) { ui.mat = d; if (ui.view === 'matieres') render(); })
+      .catch(function () { ui.matCharge = false; });
+  }
+  function vMatieres() {
+    chargerMatieres();
+    var M = (ui.mat && ui.mat.m) || {};
+    var G = [
+      ['🌾 Agriculture', [['Blé', 'ble', '¢/boisseau'], ['Maïs', 'mais', '¢/boisseau'], ['Sucre', 'sucre', '¢/livre'], ['Huile de soja', 'soja', '¢/livre'], ['Café', 'cafe', '¢/livre'], ['Orge', '', '']]],
+      ['⚡ Énergie', [['Pétrole Brent', 'brent', '$/baril'], ['Gaz naturel', 'gaz', '$/MMBtu']]],
+      ['⛏️ Métaux', [['Or', 'or', '$/once'], ['Argent', 'argent', '$/once'], ['Cuivre', 'cuivre', '$/livre'], ['Aluminium', 'alu', '$/tonne']]],
+      ['🇲🇦 Maroc', [['Phosphate', '', ''], ['Engrais DAP', '', '']]]
+    ];
+    var html = G.map(function (g) {
+      return '<h2>' + g[0] + '</h2><div class="boite large">' + g[1].map(function (p) {
+        var d = M[p[1]], v = '—', c = '';
+        if (d && d.prix) {
+          var pc = d.veille ? (d.prix / d.veille - 1) * 100 : 0;
+          c = pc >= 0 ? 'haut' : 'bas';
+          v = d.prix.toLocaleString('fr-FR') + ' <small>' + p[2] + '</small> <span class="' + c + '">' + (pc >= 0 ? '▲ +' : '▼ ') + pc.toFixed(2) + ' %</span>';
+        }
+        return '<div class="ligne"><span>' + p[0] + '</span> <b>' + v + '</b></div>';
+      }).join('') + '</div>';
+    }).join('');
+    return page('Matières premières', 'Agriculture, énergie et métaux.', html +
+      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible.' + (ui.mat ? '' : ' Chargement…') + '</small>');
+  }
+  
   function vLivres() {
     var dern = (state.livres || []).filter(function (x) { return x.lu && x.pos; }).sort(function (a, b) { return b.lu - a.lu; })[0];
     var colls = state.collections || [], tri = ui.livreTri || 'lu';
@@ -2618,6 +2648,7 @@
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
+            '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="matieres">🌾 Matières premières</button></div>' +
       blocMarcheNews() +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
@@ -3115,7 +3146,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = { main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre };
+  var VUES = {matieres: vMatieres, main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre };
   /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
   function placerCours() {
     Live.cours.placer(null, []);
