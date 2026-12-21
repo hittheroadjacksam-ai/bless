@@ -99,6 +99,8 @@
   var TOP = { main: 1, recap: 1, historique: 1, marches: 1, pluie: 1, plus: 1 };
 
   /* ---------- petites aides ---------- */
+  /* Un lien reçu de l'extérieur n'est suivi que s'il est en http(s) : jamais de javascript: ni data:. */
+  function lienSur(u) { return /^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '#'; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pad(n) { return String(n).padStart(2, '0'); }
   function hhmm(d) { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -286,7 +288,7 @@
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
-  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
     ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
@@ -325,14 +327,20 @@
       if (r.getHours() < 6) r = new Date(r.getFullYear(), r.getMonth(), r.getDate(), 6);
       items.push({ t: r.getTime(), titre: 'Rappel BLESS', texte: '9 h depuis ta dernière prise (' + hhmm(new Date(der)) + '). Pense à noter la suivante.', tag: 'medoc' });
     }
-    actifs().forEach(function (m) {
-      var st = L.stock(state, m, now);
-      if (!st || st.jours === null || st.jours > 7) return;
-      for (var k = 0; k < 2; k++) {
-        var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, 10).getTime();
-        items.push({ t: t, titre: 'Boîte presque vide', texte: m.name + ' : environ ' + plural(Math.max(0, st.jours - k), 'jour') + '. Pense à racheter.', tag: 'stock' });
+    /* Stock bas : ces textes partent au facteur, donc jamais de nom de médicament, seulement un compte.
+       Envoyé uniquement si « Boîte presque vide » est choisi. */
+    if (c.stock !== false) {
+      var bas = actifs().map(function (m) { return L.stock(state, m, now); })
+        .filter(function (st) { return st && st.jours !== null && st.jours <= 7; });
+      if (bas.length) {
+        var mini = Math.min.apply(null, bas.map(function (st) { return st.jours; }));
+        for (var k2 = 0; k2 < 2; k2++) {
+          var t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k2, 10).getTime();
+          items.push({ t: t, titre: 'Boîte presque vide', texte: (bas.length > 1 ? bas.length + ' médicaments arrivent' : 'Un médicament arrive') +
+            ' bientôt en fin de boîte (environ ' + plural(Math.max(0, mini - k2), 'jour') + '). Ouvre BLESS pour voir lequel.', tag: 'stock' });
+        }
       }
-    });
+    }
     return items.filter(function (i) { return i.t > now.getTime(); });
   }
   /* Pour les 3 tapotements : le facteur doit savoir quels créneaux sont déjà notés (hier et aujourd'hui),
@@ -608,7 +616,7 @@
       '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
       '<div class="boite large news">' + (l.length ? l.map(function (x) {
         var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
-        return '<a class="nouv" href="' + esc(x.lien) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + ' (' + ilya(x.d) + ')' : ' · date inconnue') + '</small></a>';
+        return '<a class="nouv" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + ' (' + ilya(x.d) + ')' : ' · date inconnue') + '</small></a>';
       }).join('') : '<small>Aucune news trouvée ' + periode.replace(/^des /, 'ces ') + (f !== 'tout' ? ' dans cette langue' : '') + '.</small>') + '</div>' +
       '<small>Sources consultées à ' + hhmm(r.at) + ' : ' + esc(Object.keys(r.sources || {}).map(function (k) { var v = r.sources[k]; return k + (typeof v === 'number' ? '' : ' (indisponible)'); }).join(', ')) + '. ' +
       'Médias24, L’Économiste, Le Matin, Boursenews, MAP Business, CasaStocks, Borsalia, AlphaBourse et FNH bloquent les robots ou n’ont pas de flux : leurs articles arrivent par Google News. ' +
@@ -809,9 +817,9 @@
       var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
       /* mc-33 : toucher une notification ouvre l'article, ou l'écran qui va avec ; sinon elle s'ouvre en entier. */
       var el;
-      if (x.lien) el = '<a class="' + cls + '" href="' + esc(x.lien) + '" target="_blank" rel="noopener">' + haut + '</a>';
+      if (x.lien) el = '<a class="' + cls + '" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener">' + haut + '</a>';
       else if (x.liens && x.liens.length) el = '<div class="' + cls + ' avec-liens">' + haut + '<div class="notif-liens">' + x.liens.map(function (l) {
-        return '<a href="' + esc(l.lien) + '" target="_blank" rel="noopener">' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div></div>';
+        return '<a href="' + esc(lienSur(l.lien)) + '" target="_blank" rel="noopener">' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div></div>';
       else el = '<button class="' + cls + '" data-act="notifvoir" data-arg="' + x.id + '">' + haut + '</button>';
       return '<div class="notif-w" data-nid="' + x.id + '"><span class="notif-retirer" aria-hidden="true">Retirer</span>' + el + '<button class="notif-x" data-act="notifmasquer" data-arg="' + x.id + '" aria-label="Retirer cette notification">✕</button></div>';
     }).join('') + '</div>';
@@ -828,7 +836,9 @@
   /* L'indice FAO : le dernier relevé du facteur, sinon celui gardé dans l'app. */
   function ficheFao() {
     var f = D.releves.fao, fx = lireCache('bless-fao');
-    if (fx && fx.mois) {
+    /* Relevé venu du facteur : on n'accepte que des nombres et un mois AAAA-MM. */
+    if (fx && typeof fx.mois === 'string' && /^\d{4}-\d{2}$/.test(fx.mois) && isFinite(fx.v) && isFinite(fx.varm)) {
+      fx.v = Number(fx.v); fx.varm = Number(fx.varm);
       var MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
       f = { titre: 'FAO aliments · ' + MC[Number(fx.mois.slice(5)) - 1], valeur: fx.v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
         variation: (fx.varm < 0 ? '▼ −' : '▲ +') + Math.abs(fx.varm).toLocaleString('fr-FR', { minimumFractionDigits: 1 }) + ' %' };
@@ -888,7 +898,7 @@
           '<button class="rond" data-act="panneau" data-arg="avis" aria-expanded="' + (ui.panel === 'avis') + '" aria-label="Notifications et marchés : ' + neufs + ' nouveau">' + ICO3D.cloche + (neufs ? '<span class="pastille rouge">' + (neufs > 99 ? '99+' : neufs) + '</span>' : '') + '</button>' +
         '</div>' +
         caseCours() +
-        (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b></div>' : '') +
+        (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + esc(f.titre) + '</small><b>' + esc(f.valeur) + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + esc(f.variation) + '</span></b></div>' : '') +
         casePF() +
       '</div>' +
     '</header>' + raccourcis();
@@ -902,7 +912,7 @@
   /* Les avis ouverts, avec les liens vers le portail (cloche de l'écran principal et onglet Marchés). */
   function corpsAvis() {
     var o = avisOuverts();
-    return (o.length ? o.map(function (a) { return '<div class="avis"><small><b>' + a.type + '</b> · ' + esc(a.id) + '</small><div>' + esc(a.nom) + '</div><strong>' + a.date + '</strong></div>'; }).join('') : '<p>Aucun BC ouvert dans ce relevé.</p>') +
+    return (o.length ? o.map(function (a) { return '<div class="avis"><small><b>' + esc(a.type) + '</b> · ' + esc(a.id) + '</small><div>' + esc(a.nom) + '</div><strong>' + esc(a.date) + '</strong></div>'; }).join('') : '<p>Aucun BC ouvert dans ce relevé.</p>') +
       (function () {
         var r = lireCache('bless-avis');
         return r && r.at ? '<small>Marchés vérifiés automatiquement 4 fois par jour · dernière fois ' + dateCourte(L.dayKey(new Date(r.at))) + ' à ' + hhmm(r.at) + '.' + (o.some(function (a) { return a.type === 'Marché'; }) ? '' : ' Aucun marché INDH de Sefrou ouvert.') + '</small>'
@@ -2628,7 +2638,7 @@
   }
   function ligneNewsMarche(x) {
     var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
-    return '<a class="nouv" href="' + esc(x.lien) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + ilya(x.d) : '') + '</small></a>';
+    return '<a class="nouv" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + ilya(x.d) : '') + '</small></a>';
   }
   var MN_MONTRE = 6;
   function blocMarcheNews() {
