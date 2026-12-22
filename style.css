@@ -1158,11 +1158,4 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 #cours { display: flex; flex-direction: column; gap: 4px; overflow: visible; border-radius: 0; }
 #cours .tv-case { position: relative; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 12px; background: rgba(10, 18, 45, .82); border: 1px solid rgba(255, 255, 255, .22); }
 #cours iframe { position: absolute; height: 90px; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; pointer-events: none; }
-/* la case Portefeuilles prend la même hauteur que les cours, en plus grand */
-.principal header:has(#tv-place) { align-items: stretch; margin-bottom: 4px; }
-.principal header:has(#tv-place) .pf-multi { flex: 1; }
-.principal header:has(#tv-place) .pf-multi > small:first-child { font-size: 13px; font-weight: 600; }
-.principal header:has(#tv-place) .pf-multi .pf-g { flex: 1; align-content: space-evenly; font-size: 19px; }
-.principal header:has(#tv-place) .pf-multi .pf-g i { font-size: 12px; text-align: right; }
-.principal header:has(#tv-place) .pf-multi .age { font-size: 11px; }
-.principal header:has(#tv-place) .pf-multi .pf-g span { font-size: 18px; font-weight: 600; }
+.principal header:has(#tv-place) { margin-bottom: 4px; }
