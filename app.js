@@ -1496,6 +1496,80 @@
     var m = /(?:^|[^\d])(\d{1,3})(?:[^\d]|$)/.exec(x.nomFichier || x.nom || '');
     return m && +m[1] >= 1 && +m[1] <= 114 ? +m[1] : 0;
   }
+  /* ---------- mc-49 : reconnaître tout seul les versets d'une récitation (versets.js + facteur). x.versets = [[seconde, sourate, verset], …] ---------- */
+  var VER = { file: [], id: null, txt: '', montre: '' };
+  function sonId(id) { return (state.sons || []).filter(function (s) { return s.id === id; })[0]; }
+  function versetsRendre() {
+    var a = document.activeElement;
+    if (ui.view === 'coran' && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render();
+  }
+  function versetsLancer(id) {
+    if (!FACTEUR || !accesPF() || VER.id === id || VER.file.indexOf(id) >= 0) return;
+    var x = sonId(id); if (x) delete x.versetsErr;
+    VER.file.push(id); versetsSuivant();
+  }
+  function versetsSuivant() {
+    if (VER.id || !VER.file.length) return;
+    var x = sonId(VER.file.shift()), cleTxt, verrou = null;
+    if (!x) return versetsSuivant();
+    VER.id = x.id; VER.txt = 'Préparation du son…'; cleTxt = 'versets:' + x.id; versetsRendre();
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (v) { if (VER.id === x.id) verrou = v; else v.release(); }).catch(function () {}); } catch (e) { /* ancien iPhone */ }
+    coranCharger();
+    var coran = CORAN ? Promise.resolve(CORAN) : fetch('coran/coran.json').then(function (r) { return r.json(); });
+    Promise.all([coran, Sons.lire(x.id), Sons.lire(cleTxt).catch(function () { return null; })]).then(function (l) {
+      if (!l[1]) { var e = new Error('absent'); e.code = 'absent'; throw e; }
+      return Versets.reconnaitre({ blob: l[1], duree: x.duree || 0, coran: l[0], cache: l[2] || {},
+        envoyer: versetsEnvoyer, garder: function (c) { Sons.garder(cleTxt, c).catch(function () {}); },
+        progres: function (n, tot) { VER.txt = 'Reconnaissance des versets… ' + Math.round(100 * n / tot) + ' %'; var p = document.getElementById('vp-' + x.id); if (p) p.textContent = VER.txt; } });
+    }).then(function (v) {
+      var y = sonId(x.id);
+      if (y) { y.versets = v; delete y.versetsErr; save(); }
+      Sons.effacer(cleTxt).catch(function () {});
+    }).catch(function (e) {
+      var y = sonId(x.id), c = e && e.code; if (!y) return;
+      y.versetsErr = c === 'quota' ? 'Quota gratuit du jour atteint. Reprends demain : ce qui est fait est gardé.' : c === 403 ? 'Relie d’abord cet appareil (Réglages).' :
+        c === 'long' ? 'Récitation trop longue dans ce format : importe-la en MP3 ou M4A.' : c === 'reseau' ? 'Pas de réponse d’internet. Ce qui est fait est gardé.' : c === 503 || c === 404 ? 'La reconnaissance n’est pas disponible pour le moment.' : 'Ce son n’a pas pu être analysé.';
+      save();
+    }).then(function () { if (verrou) verrou.release().catch(function () {}); VER.id = null; VER.montre = ''; versetsRendre(); versetsSuivant(); });
+  }
+  function versetsEnvoyer(b64) {
+    var a = accesPF();
+    return fetch(FACTEUR + 'versets?id=' + encodeURIComponent(a.id) + '&cle=' + encodeURIComponent(a.cle), { method: 'POST', body: b64 }).then(function (r) {
+      if (r.ok) return r.json().then(function (d) { if (!d || !Array.isArray(d.m)) { var e = new Error('réponse'); e.code = 404; e.definitif = true; throw e; } return d.m; });
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        var e = new Error(d.erreur || r.status); e.code = d.erreur === 'quota' ? 'quota' : r.status >= 500 && r.status !== 503 ? 'reseau' : r.status; e.definitif = [403, 404, 413, 429, 503].indexOf(r.status) >= 0; throw e;
+      });
+    }, function () { var e = new Error('réseau'); e.code = 'reseau'; throw e; });
+  }
+  function versetsLigne(x) {
+    if (VER.id === x.id) return '<span class="versets-etat" id="vp-' + esc(x.id) + '" role="status">' + esc(VER.txt) + '</span><small class="versets-aide">Garde BLESS ouverte jusqu’à la fin.</small>';
+    if (VER.file.indexOf(x.id) >= 0) return '<span class="versets-etat">Versets : en attente…</span>';
+    if (x.versets) {
+      var l = Versets.passages(x.versets);
+      if (!l.length) return '<span class="versets-etat">Aucun verset reconnu.</span><button class="puce" data-act="versets" data-arg="' + esc(x.id) + '">↻ Réessayer</button>';
+      return l.map(function (p) { var c = CORAN && CORAN[p.s - 1]; return '<button class="puce verte" data-act="sourateVoir" data-arg="' + p.s + '">📖 ' + (c ? esc(c[1]) : 'Sourate') + ' ' + p.s + ':' + p.a + (p.b > p.a ? '-' + p.b : '') + '</button>'; }).join('');
+    }
+    if (!FACTEUR || !accesPF()) return '';
+    return (x.versetsErr ? '<span class="versets-etat">' + esc(x.versetsErr) + '</span>' : '') + '<button class="puce" data-act="versets" data-arg="' + esc(x.id) + '">' + (x.versetsErr ? '↻ Reprendre' : '🔎 Reconnaître les versets') + '</button>';
+  }
+  /* Le verset en cours, sous le lecteur. */
+  function versetCadre() {
+    var e = Sons.etat(), x = e.genre === 'coran' && sonId(e.id);
+    if (!x || !x.versets || !Versets.passages(x.versets).length) return '';
+    return '<div class="boite large verset-direct" id="verset-direct">' + versetTexte(Versets.actuel(x.versets, e.t)) + '</div>';
+  }
+  function versetTexte(v) {
+    VER.montre = v ? v[1] + ':' + v[2] : '-';
+    var c = v && CORAN && CORAN[v[1] - 1], w = c && c[3][v[2] - 1];
+    if (!w) return '<small>Le verset récité s’affichera ici.</small>';
+    return '<small><b>' + esc(c[1]) + ' · ' + c[0] + '</b> · verset ' + v[2] + '</small><p class="ar" dir="rtl" lang="ar" style="font-size:' + (state.coranTaille || 26) + 'px">' + esc(w[0]) + ' <span class="num">﴿' + chiffresArabes(v[2]) + '﴾</span></p>' +
+      (state.coranFr !== false ? '<p class="fr">' + esc(w[1]) + '</p>' : '') + '<small class="versets-aide">Reconnu automatiquement : une erreur est possible.</small>';
+  }
+  function versetMaj(e) {
+    var d = document.getElementById('verset-direct'); if (!d || e.genre !== 'coran') return;
+    var x = sonId(e.id), v = x && Versets.actuel(x.versets, e.t), k = v ? v[1] + ':' + v[2] : '-';
+    if (k !== VER.montre) d.innerHTML = versetTexte(v);
+  }
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
@@ -1512,6 +1586,7 @@
     var e = Sons.etat(), t = document.getElementById('lect-t'), r = document.getElementById('lect-r');
     if (t) t.textContent = minSec(e.t) + ' / ' + minSec(e.d);
     if (r && document.activeElement !== r) r.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
+    versetMaj(e);
   }
   function lecteurBarre(g) {
     var e = Sons.etat();
@@ -1548,6 +1623,8 @@
         if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + esc(x.id) + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
         else sour = '<div class="sourate-liens">' + (x.sourate && CORAN ? '<button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' : '') +
           '<button class="puce" data-act="sourateChoisir" data-arg="' + esc(x.id) + '">' + (x.sourate ? '✏️' : '📖 Quelle sourate ?') + '</button></div>';
+        if (x.versets && Versets.passages(x.versets).length && ui.choixSourate !== x.id) sour = '';   /* les passages reconnus remplacent la sourate devinée d'après le nom */
+        var lv = versetsLigne(x); if (lv) sour += '<div class="sourate-liens">' + lv + '</div>';
       }
       return '<div class="piste' + (enCours ? ' en-cours' : '') + (g === 'coran' ? ' avec-sourate' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
         (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (enCours && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span>') +
@@ -1571,7 +1648,7 @@
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
       '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button></div>';
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
-    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + barreSynchro() + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
+    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + versetCadre() + barreSynchro() + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
     var liste = (state.passages || []).map(function (p) {
       var apercu = '';
       if (p.texte != null) apercu = p.texte.split('\n')[0];
@@ -2009,6 +2086,7 @@
           if (t.album) x.albumTag = t.album.slice(0, 60);
           if (g === 'coran') { var sv = devinerSourate(x); if (sv !== undefined) x.sourate = sv; }
           state.sons.push(x); save(); ok++;
+          if (g === 'coran') versetsLancer(x.id);
           if (t.image) return poserPochette(id, t.image).then(function () { if (t.image) pochettes++; }).catch(function () {});
         }).catch(function () { ko++; });
       });
@@ -3302,6 +3380,7 @@
       if (e.id === id) { if (e.joue) Sons.pause(); else Sons.jouer(); return; }
       ui.msg = null; Sons.lancer('musique', a.pistes.slice(), id); render();
     },
+    versets: function (id) { versetsLancer(id); render(); },
     sourateVoir: function (n) { ui.passageId = 'sourate:' + n; ouvrir('passage'); },
     sourateChoisir: function (id) { ui.choixSourate = id; render(); },
     radiodirect: function (id) {
@@ -3391,7 +3470,7 @@
       state.sons = (state.sons || []).filter(function (s) { return s.id !== id; });
       (state.albums || []).forEach(function (a) { a.pistes = a.pistes.filter(function (p) { return p !== id; }); });
       save();
-      Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {});
+      Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {}); Sons.effacer('versets:' + id).catch(function () {});
       render();
     },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
