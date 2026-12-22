@@ -29,7 +29,11 @@ var Sons = (function () {
     });
   }
   function garder(id, blob) { return op('readwrite', function (s) { return s.put(blob, id); }); }
-  function lire(id) { return op('readonly', function (s) { return s.get(id); }); }
+  /* Après une longue mise en veille, l'iPhone peut avoir coupé la base : on réessaie une fois. */
+  function lire(id) {
+    function f() { return op('readonly', function (s) { return s.get(id); }); }
+    return f().catch(function () { return new Promise(function (oui) { setTimeout(oui, 300); }).then(f); });
+  }
   function effacer(id) { return op('readwrite', function (s) { return s.delete(id); }); }
   function cles() { return op('readonly', function (s) { return s.getAllKeys(); }); }
 
@@ -166,29 +170,122 @@ var Sons = (function () {
   var el = null, file = [], pos = -1, genre = null, url = null, suivantPret = null, monSaut = false, dernierT = 0, ecouteurs = [];
   var infos = function () { return null; };   /* l'app donne le nom d'une piste à partir de son id */
 
+  /* mc-52 : reprise après un appel (ou Siri, une alarme, une autre app qui prend le son).
+     L'iPhone coupe alors le lecteur, et ensuite play() peut répondre « oui » sans qu'aucun son ne sorte, ou ne jamais répondre
+     (bugs WebKit 295518 et 243258). On ne lui fait donc pas confiance : on rebranche le morceau (même fichier, même seconde),
+     puis on vérifie que le temps avance vraiment. Sinon, on refait un lecteur tout neuf. */
+  var blobCourant = null;      /* le fichier en cours, gardé pour rebrancher tout de suite, dans le toucher même */
+  var repere = 0;              /* dernière seconde vraiment entendue */
+  var reprise = null;          /* seconde à retrouver pendant qu'on rebranche */
+  var coupe = false;           /* le son a été coupé par l'iPhone, pas par l'utilisateur */
+  var coupeLe = 0;
+  var suspect = false;         /* le lecteur a pu être débranché : rebrancher avant de rejouer */
+  var neuf = false;            /* le rebranchement simple n'a pas suffi : lecteur neuf au prochain essai */
+  var pauseVoulue = false;
+  var essai = 0;               /* numéro de l'essai en cours : un essai plus récent annule les anciens */
+  var enEssai = false;
+  var REPRISE_AUTO = 30 * 60000;   /* au-delà, on ne relance pas tout seul à l'ouverture de l'app */
+
   function audio() {
     if (el) return el;
-    el = document.createElement('audio');
-    el.id = 'lecteur-bless';
-    el.setAttribute('playsinline', '');
-    el.preload = 'auto';
-    el.loop = true;   /* voir plus haut : ne jamais atteindre « fin » */
-    el.style.display = 'none';
-    document.body.appendChild(el);
-    el.addEventListener('timeupdate', function () {
-      var t = el.currentTime, d = el.duration;
+    var a = el = document.createElement('audio');
+    a.id = 'lecteur-bless';
+    a.setAttribute('playsinline', '');
+    a.preload = 'auto';
+    a.loop = true;   /* voir plus haut : ne jamais atteindre « fin » */
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    /* Un ancien lecteur remplacé ne doit plus rien dire. */
+    function sur(nom, f) { a.addEventListener(nom, function () { if (a === el) f(); }); }
+    sur('timeupdate', function () {
+      var t = a.currentTime, d = a.duration;
+      if (reprise !== null || (coupe && a.paused) || !a.readyState) return;   /* débranché : ce 0:00 n'est pas une vraie position */
       /* Retour à 0:00 alors qu'on était tout au bout : le morceau est fini. */
       if (!monSaut && file.length > 1 && dernierT > 1.5 && t < 1 && isFinite(d) && dernierT > d - 2.5) { dernierT = 0; aller(pos + 1, true); return; }
-      monSaut = false; dernierT = t; prevenir('temps');
+      monSaut = false; dernierT = t; repere = t; prevenir('temps');
     });
-    el.addEventListener('playing', function () { actions(); prevenir('etat'); });
-    el.addEventListener('pause', function () { prevenir('etat'); });
-    el.addEventListener('waiting', function () { if (flux()) prevenir('etat'); });
-    el.addEventListener('canplay', function () { if (flux()) prevenir('etat'); });
-    el.addEventListener('ended', function () { if (flux()) { prevenir('etat'); return; } aller(pos + 1, true); });
-    el.addEventListener('error', function () { prevenir('erreur'); });
-    return el;
+    sur('playing', function () { if (!enEssai) coupe = false; actions(); prevenir('etat'); });
+    sur('pause', function () {
+      if (a.paused && !pauseVoulue && !a.ended && a.src && pos >= 0 && !enEssai) noterCoupure();
+      etatEcran(); prevenir('etat');
+    });
+    sur('waiting', function () { if (flux()) prevenir('etat'); });
+    sur('canplay', function () { if (flux()) prevenir('etat'); });
+    sur('ended', function () { if (flux()) { prevenir('etat'); return; } aller(pos + 1, true); });
+    sur('error', function () {
+      if (enEssai || !a.getAttribute('src')) return;   /* l'essai en cours s'en occupe */
+      if (flux() || !blobCourant) { prevenir('erreur'); return; }
+      var t = repere; noterCoupure(); neuf = true; relire(t, false, 'erreur');
+    });
+    return a;
   }
+  function noterCoupure() { if (!coupe) coupeLe = Date.now(); coupe = true; suspect = true; }
+  function nouveauLecteur() {
+    var vieux = el, v = 1;
+    el = null;
+    if (vieux) { v = vieux.volume; try { vieux.pause(); vieux.removeAttribute('src'); vieux.load(); } catch (e) { /* déjà mort */ } vieux.remove(); }
+    try { audio().volume = v; } catch (e) { /* iPhone */ }
+  }
+  /* Remet le morceau en cours à la seconde t et joue. Tout se fait sans attendre, pour rester dans le toucher (l'iPhone l'exige). */
+  function rebrancher(t, touche, dernier, message) {
+    var f = flux(), n = ++essai, source;
+    if (!f && !blobCourant) { relire(t, touche, message); return; }
+    if (neuf) { nouveauLecteur(); neuf = false; }
+    var a = audio();
+    enEssai = true; pauseVoulue = false; monSaut = true; dernierT = 0; repere = t; reprise = t;
+    a.pause();
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    source = f ? f.url : (url = URL.createObjectURL(blobCourant));
+    a.loop = !f;
+    a.addEventListener('loadedmetadata', function () {
+      if (n !== essai || a !== el) return;
+      monSaut = true;
+      if (t > 0.5) { try { a.currentTime = t; } catch (e) { /* on repart du début */ } }
+      reprise = null;
+    }, { once: true });
+    a.src = source;
+    var fini = false, depart = null, debut = Date.now(), limite = f ? 12000 : 3000;
+    function fin(ok, refuse) {
+      if (fini || n !== essai) return;
+      fini = true; clearInterval(minuteur); a.removeEventListener('error', surErreur);
+      if (ok) { enEssai = false; coupe = false; suspect = false; reprise = null; actions(); prevenir('etat'); return; }
+      /* Refus de l'iPhone (il veut un toucher, ou l'appel dure encore) : inutile d'insister. */
+      if (refuse || dernier || f) { abandonner(t, touche, refuse, message); return; }
+      neuf = true; relire(t, touche, message);
+    }
+    function surErreur() { fin(false, false); }
+    a.addEventListener('error', surErreur);
+    /* La seule preuve que le son est revenu : le temps avance. */
+    var minuteur = setInterval(function () {
+      if (n !== essai) { clearInterval(minuteur); return; }
+      if (reprise === null && !a.paused && !a.seeking) {
+        if (depart === null || a.currentTime < depart) depart = a.currentTime;
+        else if (a.currentTime > depart + 0.15) { fin(true); return; }
+      }
+      if (Date.now() - debut > limite) fin(false, false);
+    }, 150);
+    var p = a.play();
+    if (p && p.catch) p.catch(function (e) { fin(false, !!e && e.name === 'NotAllowedError'); });
+    prevenir('etat');
+  }
+  /* Deuxième chance : le fichier est relu dans la mémoire de l'iPhone, et le lecteur refait à neuf. */
+  function relire(t, touche, message) {
+    var n = ++essai, id = file[pos];
+    enEssai = true; reprise = t;
+    lire(id).then(function (b) {
+      if (n !== essai) return;
+      if (!b) { abandonner(t, touche, true, 'absent'); return; }
+      blobCourant = b; rebrancher(t, touche, true, message);
+    }).catch(function () { if (n === essai) abandonner(t, touche, false, message); });
+  }
+  function abandonner(t, touche, refuse, message) {
+    essai++; enEssai = false; reprise = null; repere = t; noterCoupure(); neuf = !refuse;
+    if (el && !el.paused) el.pause();
+    etatEcran(); prevenir('etat');
+    if (message) prevenir(message); else if (touche) prevenir('coupe');
+  }
+  /* Un autre morceau, une pause ou un arrêt : on oublie l'essai et la coupure. */
+  function oublier() { essai++; enEssai = false; reprise = null; coupe = false; suspect = false; }
   /* mc-35 : une radio en direct ou un épisode de podcast (une adresse sur internet), pas un fichier gardé sur l'iPhone. */
   function flux() { var x = file[pos]; return x && typeof x === 'object' ? x : null; }
   function cle(x) { return x && typeof x === 'object' ? x.id : x; }
@@ -203,9 +300,14 @@ var Sons = (function () {
         artwork: x.image ? [{ src: x.image, sizes: '300x300' }, { src: COPIE, sizes: '512x512', type: 'image/png' }] : [{ src: COPIE, sizes: '512x512', type: 'image/png' }] });
     } catch (e) { /* ancien iPhone */ }
     var h = { play: function () { jouer(); }, pause: function () { pause(); }, nexttrack: function () { aller(pos + 1); }, previoustrack: function () { precedent(); },
-      seekto: f && f.direct ? null : function (d) { if (d && d.seekTime != null) { monSaut = true; el.currentTime = d.seekTime; } }, seekbackward: null, seekforward: null, stop: function () { pause(); } };
+      seekto: f && f.direct ? null : function (d) { if (d && d.seekTime != null) sauter(d.seekTime); }, seekbackward: null, seekforward: null, stop: function () { pause(); } };
     Object.keys(h).forEach(function (k) { try { ms.setActionHandler(k, h[k]); } catch (e) { /* action inconnue */ } });
-    try { ms.playbackState = el.paused ? 'paused' : 'playing'; } catch (e) { /* rien */ }
+    etatEcran();
+  }
+  /* Sans cela, l'écran verrouillé croit que ça joue encore après un appel, et son bouton envoie « pause » au lieu de « lecture ». */
+  function etatEcran() {
+    if (!('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.playbackState = pos < 0 ? 'none' : !el || el.paused ? 'paused' : 'playing'; } catch (e) { /* rien */ }
   }
 
   function preparerSuivant() {
@@ -215,9 +317,12 @@ var Sons = (function () {
     lire(id).then(function (b) { if (b) suivantPret = { id: id, blob: b }; }).catch(function () {});
   }
   function poser(blob) {
+    oublier(); pauseVoulue = false;
+    if (neuf) { neuf = false; nouveauLecteur(); }
     var a = audio();
     a.pause();
     if (url) URL.revokeObjectURL(url);
+    blobCourant = blob; repere = 0;
     url = URL.createObjectURL(blob);
     monSaut = true; dernierT = 0;
     a.src = url;
@@ -229,9 +334,12 @@ var Sons = (function () {
   }
   /* Joue la piste n° i de la file (fait le tour). auto = passage tout seul à la fin d'un morceau. */
   function poserFlux(x) {
+    oublier(); pauseVoulue = false;
+    if (neuf) { neuf = false; nouveauLecteur(); }
     var a = audio();
     a.pause();
     if (url) { URL.revokeObjectURL(url); url = null; }
+    blobCourant = null; repere = 0;
     monSaut = true; dernierT = 0;
     a.loop = false;
     a.src = x.url;
@@ -250,7 +358,7 @@ var Sons = (function () {
   }
   function precedent() {
     var a = audio();
-    if (a.currentTime > 4) { monSaut = true; a.currentTime = 0; return; }
+    if (a.currentTime > 4) { sauter(0); return; }
     aller(pos - 1);
   }
   function jouer() {
@@ -258,15 +366,38 @@ var Sons = (function () {
     /* Un direct repris après une pause : on repart du direct (pas d'un son vieux de plusieurs minutes). */
     if (f && (f.direct || !a.src)) { reveiller(); return poserFlux(f); }
     if (!url && !f) { reveiller(); return aller(Math.max(0, pos)); }
-        pauseVoulue = false;
-    var t = a.currentTime;
-    var p = a.play(); if (p && p.catch) p.catch(function () { aller(pos); setTimeout(function () { try { audio().currentTime = t; } catch (e) {} }, 800); });
+    pauseVoulue = false;
+    /* Simple pause reprise depuis l'écran verrouillé : lecture normale d'abord (elle est surveillée juste après). */
+    if (coupe || neuf || a.error || (suspect && document.visibilityState === 'visible')) { rebrancher(repere, true); return; }
+    var n = ++essai, p = a.play();
+    if (p && p.catch) p.catch(function () { if (n === essai && !pauseVoulue) rebrancher(repere, true); });
+    if (!f) surveiller(n, true);
   }
-    var pauseVoulue = false;
-  function pause() { pauseVoulue = true; if (el) el.pause(); }
+  /* Le lecteur dit qu'il joue : on vérifie que le temps avance. Sinon, on rebranche. */
+  function surveiller(n, touche) {
+    var a = el, t = a.currentTime;
+    setTimeout(function () {
+      if (n !== essai || a !== el || pauseVoulue || enEssai || a.paused || a.seeking || a.currentTime !== t) return;
+      noterCoupure(); rebrancher(repere, touche);
+    }, 1500);
+  }
+  function pause() { pauseVoulue = true; essai++; enEssai = false; if (reprise !== null) { repere = reprise; reprise = null; suspect = true; } coupe = false; if (el) el.pause(); etatEcran(); }
+  /* Retour dans l'app (fin de l'appel) : on reprend là où ça s'est arrêté, sauf si l'utilisateur avait mis pause. */
+  function retour() {
+    if (document.visibilityState !== 'visible' || !el || pos < 0 || pauseVoulue || enEssai) return;
+    if (el.paused) {
+      if (!coupe || Date.now() - coupeLe > REPRISE_AUTO) return;
+      var f = flux();
+      if (f && f.direct) poserFlux(f); else rebrancher(repere, false);
+    } else if (!flux()) surveiller(essai, false);
+  }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && el && el.paused && el.src && !pauseVoulue) jouer();
+    /* Passé en arrière-plan : au prochain « Lecture » dans l'app, on rebranche par sécurité (le son peut être muet sans le dire). */
+    if (document.visibilityState === 'hidden') { if (pos >= 0 && !(flux() && flux().direct)) suspect = true; return; }
+    retour();
   });
+  window.addEventListener('pageshow', retour);
+  window.addEventListener('focus', retour);
   /* L'iPhone ne laisse jouer un son qu'à la suite d'un toucher. Le fichier vient de la mémoire (un peu plus tard) :
      on « réveille » donc le lecteur tout de suite avec un silence, dans le toucher même. */
   var reveille = false;
@@ -309,11 +440,12 @@ var Sons = (function () {
   function etat() {
     var a = el;
     var f = flux();
-    return { genre: genre, id: cle(file[pos]) || null, joue: !!(a && a.src && !a.paused), t: a ? a.currentTime : 0, d: a && isFinite(a.duration) ? a.duration : 0, n: file.length,
+    return { genre: genre, id: cle(file[pos]) || null, joue: !!(a && a.src && !a.paused) || enEssai, t: reprise !== null ? reprise : coupe ? repere : a ? a.currentTime : 0, d: a && isFinite(a.duration) ? a.duration : 0, n: file.length,
       direct: !!(f && f.direct), flux: f, attente: !!(a && f && !a.paused && a.readyState < 3) };
   }
-  function avancer(frac) { if (el && isFinite(el.duration)) { monSaut = true; el.currentTime = Math.max(0, Math.min(el.duration - 0.5, el.duration * frac)); } }
-  function arreter() { if (el) { el.pause(); el.removeAttribute('src'); el.load(); } if (url) { URL.revokeObjectURL(url); url = null; } file = []; pos = -1; genre = null; prevenir('etat'); }
+  function avancer(frac) { if (el && isFinite(el.duration)) sauter(Math.max(0, Math.min(el.duration - 0.5, el.duration * frac))); }
+  function sauter(t) { monSaut = true; repere = t; el.currentTime = t; }
+  function arreter() { oublier(); neuf = false; pauseVoulue = true; blobCourant = null; repere = 0; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } if (url) { URL.revokeObjectURL(url); url = null; } file = []; pos = -1; genre = null; etatEcran(); prevenir('etat'); }
   /* Une piste retirée de la liste pendant qu'elle joue. */
   function retirer(id) {
     var i = -1; file.forEach(function (x, k) { if (cle(x) === id) i = k; });

@@ -1663,6 +1663,7 @@
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
+    if (quoi === 'coupe') { ui.msg = { text: 'L’iPhone n’a pas encore rendu le son (appel, autre app). Touche Lecture encore une fois.' }; }
     if (quoi === 'erreur') {
       var ef = Sons.etat().flux, es = ef && RADIO.source(ef.src);
       ui.msg = { text: ef ? (ef.direct ? 'Le direct de ' + (es ? es.nom : 'cette radio') + ' ne répond pas pour le moment. Réessaie, ou ouvre son site officiel (fiche de la radio).' : 'Cet épisode ne se lit pas pour le moment (pas d’internet ?).') : 'Ce fichier ne peut pas être lu par l’iPhone (format non pris en charge ?).' };
