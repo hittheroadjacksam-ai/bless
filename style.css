@@ -1171,8 +1171,9 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 #par-texte.tout { max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; gap: 4px; }
 #par-texte.tout p { color: var(--texte); font-size: 17px; }
 .par-outils { display: flex; flex-wrap: wrap; gap: 8px; }
-.par-outils .puce, .par-un { min-height: 36px; font-size: 13px; color: var(--texte); }
-.par-un { align-self: flex-start; }
+.par-outils .puce { min-height: 36px; font-size: 13px; color: var(--texte); }
+.par-un { display: flex; flex-direction: column; gap: 6px; }
+.paroles .par-ligne { padding: 0; }
 .par-choix, .par-form { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .par-version { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); min-height: 48px; }
 .par-version small { color: var(--second); }

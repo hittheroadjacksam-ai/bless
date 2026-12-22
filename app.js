@@ -1586,20 +1586,18 @@
     }
     return null;
   }
-  function parolesReste() { return mesSons('musique').filter(function (x) { return !x.par && PAR.id !== x.id && PAR.file.indexOf(x.id) < 0; }); }
-  function parolesBouton() {
-    if (PAR.id || PAR.file.length) return '<button class="secondaire par-bouton" data-act="parolesstop">Arrêter la recherche des paroles' + (PAR.file.length ? ' (' + PAR.file.length + ' en attente)' : '') + '</button><small>Garde BLESS ouverte jusqu’à la fin.</small>';
-    var n = parolesReste().length;
-    if (!n) return '';
-    return '<button class="secondaire par-bouton" data-act="parolestout">🔎 Trouver les paroles (' + plural(n, 'morceau').replace('morceaus', 'morceaux') + ')</button>' +
-      '<small>BLESS envoie le titre et l’artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small>';
+  /* mc-55 : la recherche ne concerne que le morceau ouvert dans le lecteur. */
+  function parolesBouton(x) {
+    return '<div class="par-un"><button class="secondaire par-bouton" data-act="paroles" data-arg="' + esc(x.id) + '">' + (x.parErr ? '↻ Réessayer' : '🔎 Trouver les paroles') + '</button>' +
+      '<small>' + (x.parErr ? esc(x.parErr) + ' ' : '') + 'Seulement pour ce morceau. BLESS envoie son titre et son artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small></div>';
   }
   /* L'état, sous chaque morceau de la liste. */
-  function parolesLigne(x) {
+  function parolesLigne(x, cadre) {
+    if (!cadre && Sons.etat().id === x.id && !parolesALire(x)) return '';   /* morceau ouvert : la case sous le lecteur le dit déjà */
     var id = esc(x.id), etat = function (t) { return '<span class="versets-etat">' + t + '</span>'; }, puce = function (act, t, c) { return '<button class="puce' + (c || '') + '" data-act="' + act + '" data-arg="' + id + '">' + t + '</button>'; }, h = '';
     if (PAR.id === x.id) h = '<span class="versets-etat par-prog" role="status">' + esc(PAR.txt) + '</span>';
     else if (PAR.file.indexOf(x.id) >= 0) h = etat('Paroles : en attente…');
-    else if (ui.parChoix === x.id && !(parolesALire(x) && Sons.etat().id === x.id)) h = parolesChoix(x);
+    else if (ui.parChoix === x.id && (cadre || Sons.etat().id !== x.id)) h = parolesChoix(x);
     else if (x.par === 'ok' || x.par === 'choisi') h = puce('paroleslire', '✓ Paroles', ' verte');
     else if (x.par === 'titre') h = puce('paroleslire', 'Paroles') + etat(x.parErr ? esc(x.parErr) : 'Trouvées par le titre, non vérifiées à l’écoute.');
     else if (x.par === 'doute') h = etat('Titre trouvé, mais pas sûr :') + puce('paroleschoix', 'Choisir la bonne version');
@@ -1621,8 +1619,8 @@
   /* La case « Paroles », sous le lecteur. */
   function parolesCadre() {
     var e = Sons.etat(), x = e.genre === 'musique' && sonId(e.id), id = x && esc(x.id);
-    if (!x || PAR.id === x.id || PAR.file.indexOf(x.id) >= 0) return x ? '<div class="boite large paroles"><b>Paroles</b><span class="versets-etat' + (PAR.id === x.id ? ' par-prog' : '') + '">' + esc(PAR.id === x.id ? PAR.txt : 'En attente…') + '</span></div>' : '';
-    if (!parolesALire(x)) return x.par ? '' : '<button class="puce par-un" data-act="paroles" data-arg="' + id + '">🔎 Trouver les paroles de ce morceau</button>';
+    if (!x || PAR.id === x.id || PAR.file.indexOf(x.id) >= 0) return x ? '<div class="boite large paroles"><b>Paroles</b><span class="versets-etat' + (PAR.id === x.id ? ' par-prog' : '') + '">' + esc(PAR.id === x.id ? PAR.txt : 'En attente…') + '</span><small>Garde BLESS ouverte jusqu’à la fin.</small></div>' : '';
+    if (!parolesALire(x)) return x.par ? '<div class="boite large paroles"><b>Paroles</b>' + parolesLigne(x, true) + '</div>' : parolesBouton(x);
     var r = parolesLues(x), f = r && r.choix[r.i];
     if (!f) return '';
     return '<div class="boite large paroles"><div class="par-tete"><b>Paroles</b><span class="par-etat' + (x.par === 'titre' ? '' : ' sure') + '">' + (x.par === 'ok' ? '✓ Confirmées à l’écoute' : x.par === 'choisi' ? '✓ Choisies par toi' : 'Non vérifiées à l’écoute') + '</span></div>' +
@@ -2126,7 +2124,7 @@
       '<button class="choix' + (onglet === 'albums' ? ' actif' : '') + '" data-act="musonglet" data-arg="albums">💿 Albums ' + (state.albums || []).length + '</button></div>';
     if (onglet === 'albums') return page('Musique', 'Tes albums et dossiers.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurBarre('musique') + grilleAlbums() + retour());
     return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      lecteurBarre('musique') + parolesCadre() + barreSynchro() + importerSons('musique') + parolesBouton() + listeSons('musique') +
+      lecteurBarre('musique') + parolesCadre() + barreSynchro() + importerSons('musique') + listeSons('musique') +
       (mesSons('musique').length ? '<small>' + plural(mesSons('musique').length, 'morceau').replace('morceaus', 'morceaux') + ' · ' + taillePlace(mesSons('musique').reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur l’iPhone.</small>' : '') +
       aidePC() + noteVerrou() + retour());
   }
@@ -3498,8 +3496,6 @@
     },
     versets: function (id) { versetsLancer(id); render(); },
     paroles: function (id) { parolesLancer([id]); render(); },
-    parolestout: function () { parolesLancer(parolesReste().map(function (x) { return x.id; })); render(); },
-    parolesstop: function () { PAR.file = []; render(); },
     parolesvue: function () { ui.parTout = !ui.parTout; render(); },
     paroleschoix: function (id) { ui.parChoix = id && ui.parChoix !== id ? id : null; render(); },
     paroleslire: function (id) {
