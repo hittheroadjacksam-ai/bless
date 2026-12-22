@@ -580,7 +580,6 @@ small.centre { text-align: center; }
 .cours3d .n small { font-size: 10px; font-weight: 400; color: rgba(255, 255, 255, .85); white-space: nowrap; }
 .cours3d .p { text-align: right; white-space: nowrap; font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cours3d .p.haut { color: #7dff8a; } .cours3d .p.bas { color: #ff7b6b; font-size: 17px; }
-#cours { display: none; }
 
 .principal header .col:not(.droite) .rang { flex-wrap: nowrap; gap: 6px; }
 .principal header .col:not(.droite) .pilule { padding: 0 12px; }
@@ -1153,3 +1152,17 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 .verset-direct .ar { font-family: "Amiri Quran", "Geeza Pro", serif; line-height: 2.05; text-align: right; }
 .verset-direct .num { color: var(--bleu); font-size: .8em; white-space: nowrap; }
 .verset-direct .fr { font-size: 15px; line-height: 1.5; color: var(--second); }
+
+/* ---------- cours TradingView à gauche des portefeuilles ---------- */
+#tv-place { width: 100%; height: 214px; }
+#cours { display: flex; flex-direction: column; gap: 4px; overflow: visible; border-radius: 0; }
+#cours .tv-case { position: relative; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 12px; background: rgba(10, 18, 45, .82); border: 1px solid rgba(255, 255, 255, .22); }
+#cours iframe { position: absolute; height: 90px; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; pointer-events: none; }
+/* la case Portefeuilles prend la même hauteur que les cours, en plus grand */
+.principal header:has(#tv-place) { align-items: stretch; margin-bottom: 4px; }
+.principal header:has(#tv-place) .pf-multi { flex: 1; }
+.principal header:has(#tv-place) .pf-multi > small:first-child { font-size: 13px; font-weight: 600; }
+.principal header:has(#tv-place) .pf-multi .pf-g { flex: 1; align-content: space-evenly; font-size: 19px; }
+.principal header:has(#tv-place) .pf-multi .pf-g i { font-size: 12px; text-align: right; }
+.principal header:has(#tv-place) .pf-multi .age { font-size: 11px; }
+.principal header:has(#tv-place) .pf-multi .pf-g span { font-size: 18px; font-weight: 600; }

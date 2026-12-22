@@ -667,17 +667,12 @@
   }
   /* Touche d'un cours : MASI, or, Brent. La toucher ouvre ses news. grand = version de l'onglet Marchés. */
   var NEWSC = { masi: 'MASI', or: 'OR', brent: 'BRENT' };
-  function widgetTV() {
-    var S = [['OANDA:XAUUSD', 'Or'], ['TVC:UKOIL', 'Brent'], ['OANDA:XAGUSD', 'Argent'], ['FX_IDC:USDMAD', 'USD/MAD'], ['FX_IDC:EURMAD', 'EUR/MAD']];
-    var tag = 'ifr' + 'ame';
-    var cartes = S.map(function (s) {
-      var cfg = { symbol: s[0], width: '100%', colorTheme: 'dark', isTransparent: true, locale: 'fr' };
-      return '<div style="border-radius:12px;background:rgba(10,18,45,.82);border:1px solid rgba(255,255,255,.18);overflow:hidden;height:36px">' +
-        '<' + tag + ' title="' + s[1] + '" allowtransparency="true" scrolling="no" src="https://s.tradingview.com/embed-widget/single-quote/?locale=fr#' +
-        encodeURIComponent(JSON.stringify(cfg)) + '" style="width:125%;height:125%;transform:scale(.8);transform-origin:0 0;border:0;background:transparent;color-scheme:normal;pointer-events:none"></' + tag + '></div>';
-    }).join('');
-    return '<div style="display:flex;flex-direction:column;gap:4px;width:100%;align-self:stretch">' + cartes + '</div>';
-  }
+  /* Cours TradingView de l'accueil. L'écran ne contient qu'une place vide (#tv-place) ; les cadres vivent dans #cours,
+     hors de l'écran redessiné : sinon chaque mise à jour les rechargerait. */
+  var TV = [['OANDA:XAUUSD', 'Or'], ['TVC:UKOIL', 'Brent'], ['OANDA:XAGUSD', 'Argent'], ['FX_IDC:USDMAD', 'Dollar en dirhams'], ['FX_IDC:EURMAD', 'Euro en dirhams']];
+  /* Mesures du cadre TradingView, en px avant réduction : largeur utile pour lire « XAUUSD » en entier, haut coupé, hauteur gardée, marge coupée de chaque côté, écart entre deux cases. */
+  var TVM = { large: 250, haut: 4, h: 55, marge: 9, ecart: 4 };
+  function widgetTV() { return marchesOn() ? '<div id="tv-place" aria-hidden="true"></div>' : ''; }
   var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
   function caseCours(grand) {
     var ids = coursVisibles().filter(function (id) { return id !== 'or' && id !== 'brent'; });
@@ -3240,9 +3235,33 @@
 
   /* ---------- affichage et actions ---------- */
   var VUES = {matieres: vMatieres, main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre };
-  /* Les anciennes cases TradingView ne sont plus posées : les cours sont dessinés par l'app (caseCours). */
+  /* Pose les cadres TradingView sur leur place : taille réglée sur la largeur, pour que rien ne soit coupé. */
   function placerCours() {
-    Live.cours.placer(null, []);
+    var b = document.getElementById('cours'), place = document.getElementById('tv-place');
+    if (!b) return;
+    if (!marchesOn()) b.textContent = '';
+    if (!place || !place.offsetWidth) { b.style.visibility = 'hidden'; return; }
+    var w = place.offsetWidth, k = Math.max(0.6, Math.min(0.9, (w - 2) / TVM.large)), h = Math.round(TVM.h * k) + 2;
+    place.style.height = (TV.length * (h + TVM.ecart) - TVM.ecart) + 'px';
+    if (!b.children.length) {
+      b.innerHTML = TV.map(function (s) {
+        var cfg = { symbol: s[0], width: '100%', colorTheme: 'dark', isTransparent: true, locale: 'fr' };
+        return '<div class="tv-case"><iframe title="' + s[1] + ', TradingView" allowtransparency="true" scrolling="no" src="https://s.tradingview.com/embed-widget/single-quote/?locale=fr#' +
+          encodeURIComponent(JSON.stringify(cfg)) + '"></iframe></div>';
+      }).join('');
+    }
+    var r = place.getBoundingClientRect(), base = b.parentNode.getBoundingClientRect(), cle = w + '|' + h;
+    b.style.left = (r.left - base.left) + 'px'; b.style.top = (r.top - base.top) + 'px'; b.style.width = w + 'px';
+    if (b.getAttribute('data-taille') !== cle) {
+      b.setAttribute('data-taille', cle);
+      Array.prototype.forEach.call(b.children, function (c) {
+        c.style.height = h + 'px';
+        var f = c.firstChild.style;
+        f.width = ((w - 2) / k + 2 * TVM.marge) + 'px'; f.transform = 'scale(' + k + ')';
+        f.left = (-TVM.marge * k) + 'px'; f.top = (-TVM.haut * k) + 'px';
+      });
+    }
+    b.style.visibility = 'visible';
   }
   /* Si un écran plante, on montre « Oups » au lieu d'un écran vide : les données ne sont pas touchées. */
   function render() {
@@ -4207,7 +4226,6 @@
     else if (hhmm(new Date()) !== ui.minute && !(document.activeElement && document.activeElement.tagName === 'INPUT')) reprendre();
     else placerCours();
   }, 1000);
-  setInterval(Live.cours.tourner, 3000);
   /* Position : vérifiée toutes les 5 minutes tant que l'app est ouverte. */
   setInterval(function () { if (!document.hidden) actualiserPosition(); }, 5 * 60000);
   setInterval(function () { if (!document.hidden && /^(main|pf|marches)$/.test(ui.view)) chargerPF(); }, 10000);
