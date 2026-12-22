@@ -1159,3 +1159,21 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 #cours .tv-case { position: relative; flex: none; box-sizing: border-box; overflow: hidden; border-radius: 12px; background: rgba(10, 18, 45, .82); border: 1px solid rgba(255, 255, 255, .22); }
 #cours iframe { position: absolute; height: 90px; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; pointer-events: none; }
 .principal header:has(#tv-place) { margin-bottom: 4px; }
+
+/* ---------- mc-53 : paroles des morceaux ---------- */
+.paroles { display: flex; flex-direction: column; gap: 10px; }
+.par-tete { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.par-etat { font-size: 13px; font-weight: 700; color: var(--second); }
+.par-etat.sure { color: var(--vert); }
+#par-texte { display: flex; flex-direction: column; gap: 8px; min-height: 150px; }
+#par-texte p { margin: 0; font-size: 18px; line-height: 1.4; color: var(--second); overflow-wrap: anywhere; }
+#par-texte p.on { font-size: 22px; font-weight: 700; color: var(--texte); }
+#par-texte.tout { max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch; gap: 4px; }
+#par-texte.tout p { color: var(--texte); font-size: 17px; }
+.par-outils { display: flex; flex-wrap: wrap; gap: 8px; }
+.par-outils .puce, .par-un { min-height: 36px; font-size: 13px; color: var(--texte); }
+.par-un { align-self: flex-start; }
+.par-choix, .par-form { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.par-version { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); min-height: 48px; }
+.par-version small { color: var(--second); }
+.par-form input { min-height: 44px; font-size: 16px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); width: 100%; box-sizing: border-box; }
