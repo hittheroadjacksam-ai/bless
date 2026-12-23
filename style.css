@@ -1324,6 +1324,24 @@ select.choix { width: auto; max-width: 100%; appearance: auto; font-size: 13px; 
 .lv-calque button:focus-visible, .cv-calque button:focus-visible, .cv-calque select:focus-visible, .lv-calque input:not([type=range]):focus-visible, .lv-calque input[type=range]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .lv-paroles p { transition: none; } }
 
+/* mc-68 : sur téléphone et tablette, le livre prend tout l'écran ; les commandes passent par-dessus */
+.lv-calque:not(.lv-tact) .lv-pied, .lv-voir, .lv-tact .lv-sortie { display: none; } .lv-bulle, .lv-copier { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); } .lv-bulle[hidden], .lv-copier[hidden] { display: none; }
+.lv-bulle { top: 45%; padding: 11px 22px; border-radius: 26px; background: var(--c-fond); color: #fff; font-size: 20px; font-weight: 700; pointer-events: none; } .lv-calque .lv-copier { bottom: calc(60px + env(safe-area-inset-bottom)); min-height: 48px; padding: 0 26px; border-radius: 24px; background: var(--c-fond); color: #fff; font-size: 16px; }
+.lv-tact { padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .lv-tact input { -webkit-user-select: text; user-select: text; }
+.lv-tact .lv-zone { position: absolute; z-index: 0; isolation: isolate; flex: none; top: calc(10px + env(safe-area-inset-top)); bottom: calc(max(30px, env(safe-area-inset-bottom) + 6px)); left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+.lv-tact .lv-epub { top: 0; } .lv-geste { position: absolute; inset: 0; z-index: 2; touch-action: none; }
+.lv-pied { position: absolute; z-index: 0; left: 0; right: 0; bottom: max(8px, env(safe-area-inset-bottom) - 14px); text-align: center; font-size: 12px; color: var(--lv-2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.lv-tact .lv-pdf { padding: 0; background: var(--lv-f); touch-action: pan-y; display: flex; } .lv-tact .lv-pdf.lv-large { touch-action: pan-x pan-y; } .lv-tact .lv-feuille { margin: auto; } .lv-tact .lv-pdf canvas { box-shadow: 0 0 0 1px rgba(127,127,127,.18); }
+.lv-voisine { position: absolute; inset: 0; z-index: 1; display: flex; overflow: hidden; } .lv-voisine canvas { margin: auto; display: block; background: #fff; box-shadow: 0 0 0 1px rgba(127,127,127,.18); flex: none; }
+.lv-calque[data-theme=sepia] .lv-voisine canvas { filter: sepia(.45) brightness(.97); } .lv-calque[data-theme=sombre] .lv-voisine canvas { filter: invert(.9) hue-rotate(180deg); }
+.lv-tact .lv-haut, .lv-tact .lv-socle { position: absolute; left: 0; right: 0; z-index: 2; background: var(--c-fond); color: #fff; transition: transform .24s ease, visibility 0s; }
+.lv-tact .lv-haut { top: 0; padding: calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 8px calc(2px + env(safe-area-inset-left)); } .lv-tact .lv-titre small { color: var(--c-doux); }
+.lv-tact .lv-socle { bottom: 0; padding: 4px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } .lv-tact .lv-bas { color: var(--c-doux); } .lv-tact .lv-prog .lv-barre { background: var(--c-trait); } .lv-tact .lv-prog .lv-barre b { background: var(--c-vif); } .lv-tact .lv-mini { margin-bottom: 4px; }
+.lv-tact.lv-nu .lv-haut { transform: translateY(-102%); visibility: hidden; transition: transform .24s ease, visibility 0s .24s; } .lv-tact.lv-nu .lv-socle { transform: translateY(102%); visibility: hidden; transition: transform .24s ease, visibility 0s .24s; }
+.lv-tact.lv-nu .lv-voir { display: block; position: absolute; top: 0; left: 0; width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; opacity: 0; } .lv-tact.lv-nu .lv-voir:focus-visible { width: auto; height: 44px; padding: 0 16px; opacity: 1; z-index: 6; background: var(--c-fond); color: #fff; }
+.lv-tact.lv-nu .lv-msg { bottom: calc(56px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) { .lv-tact .lv-haut, .lv-tact .lv-socle { transition: none !important; } }
+
 html.cv-ouvert, html.cv-ouvert body { overflow: hidden; }
 .cv-calque { position: fixed; inset: 0; z-index: 1100; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: var(--fond); color: var(--texte); padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
 .cv-page { max-width: 640px; margin: 0 auto; } .cv-calque button, .cv-calque select { color: inherit; font: inherit; cursor: pointer; }

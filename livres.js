@@ -102,8 +102,62 @@ var Livres = (function () {
   }
   /* Sortie par le navigateur (Échap, geste) : les barres du lecteur reviennent aussi. */
   document.addEventListener('fullscreenchange', function () { if (cal && !document.fullscreenElement) cal.classList.remove('lv-plein'); });
+  /* Sur un écran tactile, le livre occupe tout l'écran : les commandes passent par-dessus, le temps d'un toucher. */
+  function tactile() { return !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); }
+  var tNu = 0;
+  function barres(oui, puisCacher) {
+    if (!cal || !cal.classList.contains('lv-tact')) return;
+    clearTimeout(tNu); cal.classList.toggle('lv-nu', !oui);
+    if (oui && puisCacher) tNu = setTimeout(function () { if (cal && cal._pan.hidden && !cache && !Voix.vue() && !cal.querySelector('.lv-haut :focus-visible, .lv-bas :focus-visible, .lv-mini :focus-visible')) barres(false); }, 3500);
+  }
+  function calme() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  /* Va de a à b en douceur ; finir() saute tout de suite à l'arrivée. */
+  function animer(a, b, ms, pose) {
+    var fin, t0 = 0, id = 0, clos = false, p = new Promise(function (oui) { fin = function () { if (clos) return; clos = true; cancelAnimationFrame(id); clearTimeout(garde); pose(b); oui(); }; }), garde = setTimeout(function () { fin(); }, ms + 250);
+    if (calme() || Math.abs(a - b) < 1) fin();
+    else id = requestAnimationFrame(function pas(t) { if (clos) return; t0 = t0 || t; var k = Math.min(1, (t - t0) / ms); if (k >= 1) return fin(); pose(a + (b - a) * (1 - Math.pow(1 - k, 3))); id = requestAnimationFrame(pas); });
+    p.finir = fin; return p;
+  }
+  /* Les doigts : glisser, pincer, toucher, toucher deux fois, appuyer longtemps. Tout est écouté sur « sur », jamais dans la page du livre :
+     l'iPhone ignore les touchers écoutés à l'intérieur d'une page protégée (WebKit 218086). */
+  function gestes(sur, h) {
+    var d = null, pi = null, tape = null, tl = 0;
+    function centre(e) { var b = sur.getBoundingClientRect(), a = e.touches; return { x: (a[0].clientX + a[1].clientX) / 2 - b.left, y: (a[0].clientY + a[1].clientY) / 2 - b.top, e: Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY) }; }
+    function lacher(annule) { clearTimeout(tl); var x = d; d = null; if (x && x.mode === 'x') h.lache(annule ? 0 : x.dx, annule ? 0 : x.v); return x; }
+    sur.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) { lacher(true); clearTimeout(tape && tape.t); tape = null; var c = centre(e); pi = { e: c.e || 1, x: c.x, y: c.y, k: 1 }; h.pinceDebut(pi); return; }
+      if (e.touches.length > 1 || pi) return;
+      var t = e.touches[0]; d = { x: t.clientX, y: t.clientY, dx: 0, v: 0, tt: e.timeStamp, lx: t.clientX, mode: '' };
+      if (h.pose) h.pose();
+      clearTimeout(tl); if (h.long) tl = setTimeout(function () { if (d && !d.mode && h.long(d.x, d.y)) d.mode = 'long'; }, 480);
+    }, { passive: true });
+    sur.addEventListener('touchmove', function (e) {
+      if (pi) { if (e.touches.length < 2) return; if (e.cancelable) e.preventDefault(); var c = centre(e); pi.k = c.e / pi.e; h.pince(pi); return; }
+      if (!d) return; var t = e.touches[0], dx = t.clientX - d.x, dy = t.clientY - d.y;
+      if (!d.mode && Math.hypot(dx, dy) > 9) { clearTimeout(tl); d.mode = Math.abs(dx) > Math.abs(dy) * 1.2 && h.prend(dx < 0 ? 1 : -1) ? 'x' : 'y'; if (d.mode === 'x') d.x0 = t.clientX; }
+      if (d.mode === 'long') { if (e.cancelable) e.preventDefault(); h.etend(t.clientX, t.clientY); }
+      if (d.mode !== 'x') return;
+      if (e.cancelable) e.preventDefault();
+      var dt = Math.max(1, e.timeStamp - d.tt); d.v = d.v * 0.4 + (t.clientX - d.lx) / dt * 0.6; d.lx = t.clientX; d.tt = e.timeStamp; d.dx = t.clientX - d.x0; h.suit(d.dx);
+    }, { passive: false });
+    sur.addEventListener('touchend', function (e) {
+      if (pi) { if (e.touches.length < 2) { var p = pi; pi = null; d = null; h.pinceFin(p); } return; }
+      if (d && e.timeStamp - d.tt > 90) d.v = 0;
+      var x = lacher(false); if (!x) return;
+      if (x.mode === 'long') { if (e.cancelable) e.preventDefault(); return h.longFin(); }
+      if (x.mode || e.timeStamp - x.tt > 480) return;
+      if (e.cancelable) e.preventDefault();   /* pas de clic fantôme derrière */
+      var b = sur.getBoundingClientRect(), px = x.x - b.left, py = x.y - b.top;
+      if (tape && Math.hypot(tape.x - px, tape.y - py) < 40) { clearTimeout(tape.t); tape = null; return h.double(px, py); }
+      if (h.touche(x.x, x.y, px / b.width)) return;
+      if (tape) clearTimeout(tape.t);
+      tape = { x: px, y: py, t: setTimeout(function () { tape = null; if (cal) barres(cal.classList.contains('lv-nu')); }, 270) };
+    });
+    sur.addEventListener('touchcancel', function () { if (pi) { var p = pi; pi = null; p.k = 1; h.pinceFin(p); } lacher(true); });
+  }
+  function bulle(t) { var b = cal && cal.querySelector('.lv-bulle'); if (b) { b.hidden = !t; b.textContent = t; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function message(t) { var m = cal && cal.querySelector('.lv-msg'); if (!m) return; m.textContent = t; m.hidden = !t; clearTimeout(m._t); if (t) m._t = setTimeout(function () { m.hidden = true; }, 3500); }
+  function message(t, ms) { var m = cal && cal.querySelector('.lv-msg'); if (!m) return; m.textContent = t; m.hidden = !t; clearTimeout(m._t); if (t) m._t = setTimeout(function () { m.hidden = true; }, ms || 3500); }
 
   /* Couleurs du lecteur : la teinte la plus présente de la couverture pour le fond, une autre bien visible pour les boutons. */
   function habit(url, secours) {
@@ -137,21 +191,27 @@ var Livres = (function () {
   /* o = { livre, blob, couv, teinte, reglages, regle(), suivi(pos, pct, total), marque(pos, label), marques() -> [{pos,label}], fermer() } */
   function ouvrir(o) {
     fermer();
-    cal = el('div', 'lv-calque'); cal.id = 'livre-calque'; cal.setAttribute('role', 'dialog'); cal.setAttribute('aria-label', o.livre.titre);
+    cal = el('div', 'lv-calque'); cal.id = 'livre-calque'; if (tactile()) cal.classList.add('lv-tact'); cal.setAttribute('role', 'dialog'); cal.setAttribute('aria-label', o.livre.titre);
     document.body.appendChild(cal); document.documentElement.classList.add('lv-ouvert');
     ferme = o.fermer; reduit = o.reduit || null;
     var haut = el('div', 'lv-haut'), zone = el('div', 'lv-zone'), bas = el('div', 'lv-bas'), pan = el('div', 'lv-panneau'), voile = el('div', 'lv-voile'), msg = el('div', 'lv-msg'), mini = el('div', 'lv-mini');
     pan.hidden = true; msg.hidden = true; msg.setAttribute('role', 'status'); cal._pan = pan;
     voile.addEventListener('click', function () { pan.hidden = true; });
     var sortie = bouton('✕', 'Quitter le plein écran', function () { plein(false); }); sortie.classList.add('lv-sortie');
-    cal.append(haut, zone, bas, mini, pan, voile, msg, sortie);
+    var socle = el('div', 'lv-socle'), pied = el('div', 'lv-pied'), voir = bouton('Commandes', 'Afficher les commandes du livre', function () { barres(true); haut.querySelector('button').focus(); }); voir.classList.add('lv-voir');
+    var bul = el('div', 'lv-bulle'); bul.hidden = true; socle.append(bas, mini);
+    cal.append(voir, haut, zone, socle, pied, pan, voile, msg, bul, sortie);
+    /* un glissé dans le livre ne doit pas faire changer d'onglet l'app qui est derrière */
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) { cal.addEventListener(t, function (e) { e.stopPropagation(); }, { passive: true }); });
+    cal.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     var titre = el('span', 'lv-titre', '<b dir="auto"></b><small dir="auto"></small>'), info = titre.firstChild, info2 = el('span', 'lv-info'), prog = el('button', 'lv-prog', '<span class="lv-barre"><b></b></span>'), pct = el('span', 'lv-pct');
     prog.type = 'button'; prog.setAttribute('aria-label', 'Aller à un endroit du livre'); info.textContent = titre.lastChild.textContent = o.livre.titre; titre.lastChild.hidden = true;
     var K = { o: o, r: o.reglages, zone: zone, pan: pan,
       /* t = chapitre (EPUB) ou page (PDF) */
-      montrer: function (t, p) {
+      montrer: function (t, p, ou) {
         var pdf = o.livre.type === 'pdf'; info.textContent = !pdf && t ? t : o.livre.titre; titre.lastChild.hidden = pdf || !t || t === o.livre.titre;
         info2.textContent = pdf ? t : ''; pct.textContent = p + ' %'; prog.querySelector('b').style.width = p + '%'; cal.dataset.theme = K.r.theme || 'clair';
+        pied.textContent = pdf ? t.replace('p. ', 'Page ').replace(' / ', ' sur ') : (ou ? ou + ' · ' : '') + p + ' %';
       } };
     cal.dataset.theme = K.r.theme || 'clair';
     document.addEventListener('keydown', clavier);
@@ -175,8 +235,10 @@ var Livres = (function () {
       else if (b.dataset.n === 'voir') Voix.vue('paroles');
       else if (Voix.etat().joue) Voix.pause(); else Voix.jouer();
     });
+    var vueAvant = '';
     majMini = function () {
       if (!mini.isConnected) return;
+      var vu = Voix.vue(); if (vueAvant && !vu) barres(true, true); vueAvant = vu;
       var e = Voix.etat(), v = K.r.vitesses || {}, lg = o.livre.langue, b = mini.querySelector('.lv-m-t b'), j = mini.querySelector('.lv-m-j');
       function voix(n, vit) { return (n ? n + ', vitesse ' : 'Vitesse ') + String(vit).replace('.', ',') + '×'; }
       b.textContent = !e ? 'Écouter d’ici' : e.joue ? 'Lecture en cours' : 'En pause';
@@ -187,6 +249,8 @@ var Livres = (function () {
     if (!suivie) { suivie = true; Voix.ecouter(function () { if (cal && majMini) majMini(); }); }
     majMini();
     if (o.livre.langue) CataVoix.installees().then(function (l) { K.voixNom = (CataVoix.courante(K.r, o.livre.langue, l) || {}).nom; majMini(); }).catch(function () {});
+    barres(true, true);
+    if (tactile() && (K.r.gestes || 0) < 3) { K.r.gestes = (K.r.gestes || 0) + 1; o.regle(); x.pret.then(function () { setTimeout(function () { message('Glisse pour tourner. Pince pour agrandir. Touche le milieu pour les réglages.', 6000); }, 400); }); }
     prog.addEventListener('click', function (ev) {
       var b = prog.getBoundingClientRect(); if (!b.width || !ev.clientX) return;
       x.fraction(Math.max(0, Math.min(1, (ev.clientX - b.left) / b.width)));
@@ -202,6 +266,7 @@ var Livres = (function () {
         else if (ev.key === 'ArrowRight') Voix.sauter(1); else if (ev.key === 'ArrowLeft') Voix.sauter(-1);
         return;
       }
+      if (ev.key === 'Tab') barres(true);
       if (ev.key === 'Escape') { if (!pan.hidden) pan.hidden = true; else if (cal.classList.contains('lv-plein')) plein(false); else quitter(); return; }
       if (/INPUT|SELECT/.test((ev.target || {}).tagName || '')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') x.suivant();
@@ -272,7 +337,7 @@ var Livres = (function () {
   /* ---------- PDF ---------- */
   var SURFACE = 12e6;   /* points par image de page : au-delà, l'iPhone affiche une page blanche */
   function lecteurPdf(K) {
-    var o = K.o, r = K.r, zone = K.zone, doc = null, page = 1, zoom = 1, total = 0, jeton = 0, posee = 0, vue = null, lu = null, plan = null;
+    var o = K.o, r = K.r, zone = K.zone, doc = null, page = 1, zoom = 1, total = 0, jeton = 0, posee = 0, vue = null, lu = null, plan = null, apres = null, bord = tactile() ? 0 : 16;
     var cadre = el('div', 'lv-pdf'), feuille = el('div', 'lv-feuille'), calqueLu = el('div', 'lv-lu-c'), gardees = {}, taches = {};
     feuille.append(calqueLu); cadre.append(feuille); zone.append(cadre);
     function ajuste() { return r.pdfAjuste || (zone.clientWidth > 700 ? 'page' : 'largeur'); }
@@ -360,7 +425,7 @@ var Livres = (function () {
     function situer() { var p = Math.round(page / total * 100); K.montrer('p. ' + page + ' / ' + total, p); o.suivi(page, p, total); }
     function image(n) {
       return doc.getPage(n).then(function (pg) {
-        var v0 = pg.getViewport({ scale: 1 }), W = Math.max(200, zone.clientWidth - 16), H = Math.max(200, zone.clientHeight - 16);
+        var v0 = pg.getViewport({ scale: 1 }), W = Math.max(200, zone.clientWidth - bord), H = Math.max(200, zone.clientHeight - bord);
         var ech = (ajuste() === 'page' ? Math.min(W / v0.width, H / v0.height) : Math.min(W, 1000) / v0.width) * zoom, v = pg.getViewport({ scale: ech });
         var dpr = Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(SURFACE / (v.width * v.height))), cle = ech.toFixed(4) + '@' + dpr.toFixed(2), g = gardees[n];
         if (g && g.cle === cle) return g.fait;
@@ -372,7 +437,7 @@ var Livres = (function () {
         return t.promise.then(function () {
           if (taches[n] === t) delete taches[n];
           var x = { toile: c, vue: v, cle: cle }; x.fait = x;
-          if (gardees[n] && gardees[n].toile !== feuille.firstChild) vider(gardees[n]);
+          if (gardees[n] && gardees[n].toile !== feuille.firstChild && !(vois && vois.contains(gardees[n].toile))) vider(gardees[n]);
           gardees[n] = x; return x;
         }, function (e) { if (taches[n] === t) delete taches[n]; c.width = 0; throw e; });
       });
@@ -386,6 +451,7 @@ var Livres = (function () {
         if (j !== jeton) return;
         var a = feuille.firstChild; vue = x.vue; posee = n;
         if (a !== x.toile) { if (a !== calqueLu) { a.remove(); if (!Object.keys(gardees).some(function (k) { return gardees[k].toile === a; })) a.width = 0; } feuille.insertBefore(x.toile, calqueLu); }
+        if (apres) { apres(); apres = null; }
         surligner();
         Object.keys(gardees).forEach(function (k) { if (Math.abs(k - n) > 1 || (zoom > 1.6 && +k !== n)) { vider(gardees[k]); delete gardees[k]; } });
         if (zoom > 1.6 || cache) return;
@@ -394,28 +460,43 @@ var Livres = (function () {
     }
     function aller(n) { if (!doc) return false; n = Math.max(1, Math.min(total, n)); if (n === page && posee) return false; page = n; cadre.scrollTop = 0; calqueLu.innerHTML = ''; situer(); dessiner(); return true; }
     function tourner(n) { if (aller(n)) Voix.page(); }
-    function zoomer(z) {
+    /* le point (cx, cy) de l'écran reste sous le doigt */
+    function zoomer(z, cx, cy) {
       z = Math.max(0.5, Math.min(5, z)); if (Math.abs(z - zoom) < 0.01) return;
-      var k = z / zoom, x = (cadre.scrollLeft + cadre.clientWidth / 2) * k - cadre.clientWidth / 2, y = (cadre.scrollTop + cadre.clientHeight / 2) * k - cadre.clientHeight / 2;
-      zoom = z; dessiner(); setTimeout(function () { cadre.scrollLeft = x; cadre.scrollTop = y; }, 30);
+      if (cx == null) { cx = cadre.clientWidth / 2; cy = cadre.clientHeight / 2; }
+      var k = z / zoom, t = feuille.firstChild, a = feuille.getBoundingClientRect(), b = cadre.getBoundingClientRect(), x = (cx - (a.left - b.left)) * k, y = (cy - (a.top - b.top)) * k;
+      if (t !== calqueLu) { t.style.width = parseFloat(t.style.width) * k + 'px'; t.style.height = parseFloat(t.style.height) * k + 'px'; calqueLu.innerHTML = ''; }
+      zoom = z; large(); a = feuille.getBoundingClientRect(); cadre.scrollLeft += a.left - b.left + x - cx; cadre.scrollTop += a.top - b.top + y - cy; dessiner();
     }
-    /* glisser pour tourner la page (si elle tient en largeur), pincer ou toucher deux fois pour zoomer */
-    var tx = null, pince = null, tape = 0;
-    function ecart(e) { return Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
-    cadre.addEventListener('touchstart', function (e) {
-      if (e.touches.length === 2) { pince = { d: ecart(e), k: 1 }; tx = null; }
-      else tx = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
-    }, { passive: true });
-    cadre.addEventListener('touchmove', function (e) {
-      if (!pince || e.touches.length !== 2) return; e.preventDefault();
-      pince.k = Math.max(0.5 / zoom, Math.min(5 / zoom, ecart(e) / pince.d)); feuille.style.transform = 'scale(' + pince.k + ')';
-    }, { passive: false });
-    cadre.addEventListener('touchend', function (e) {
-      if (pince) { if (e.touches.length < 2) { var k = pince.k; pince = null; feuille.style.transform = ''; zoomer(zoom * k); } return; }
-      if (!tx) return; var t = e.changedTouches[0], dx = t.clientX - tx.x, dy = t.clientY - tx.y; tx = null;
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) { var m = Date.now(); if (m - tape < 320) { tape = 0; zoomer(zoom > 1.05 ? 1 : 2); } else tape = m; return; }
-      if (cadre.scrollWidth > cadre.clientWidth + 2) return;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) tourner(page + (dx < 0 ? 1 : -1));
+    /* page plus large que l'écran : le doigt la déplace ; sinon, il la tourne */
+    function large() { cadre.classList.toggle('lv-large', zoom > 1.01); }
+    var vois = null, anim = null, pris = 0;
+    function poseX(x) { feuille.style.transform = x ? 'translate3d(' + x + 'px,0,0)' : ''; if (vois) vois.style.transform = 'translate3d(' + (x + pris * (cadre.clientWidth + 14)) + 'px,0,0)'; }
+    function ranger() { poseX(0); if (vois) { vois.remove(); vois = null; } }
+    function tournerDoux(sens, dep) {
+      var n = page + sens, W = cadre.clientWidth + 14;
+      if (n < 1 || n > total || !vois) { anim = animer(dep, 0, 200, poseX); return anim.then(function () { anim = null; ranger(); if (n >= 1 && n <= total && !vois && Math.abs(dep) > 40) tourner(n); }); }
+      anim = animer(dep, -sens * W, 230, poseX);
+      return anim.then(function () { anim = null; if (page + sens !== n) return ranger(); apres = ranger; if (aller(n)) Voix.page(); else ranger(); });
+    }
+    gestes(cadre, {
+      pose: function () { if (anim) anim.finir(); },
+      prend: function (sens) {
+        if (anim || !doc || !posee) return false;
+        var max = cadre.scrollWidth - cadre.clientWidth;
+        if (max > 2 && (sens > 0 ? cadre.scrollLeft < max - 2 : cadre.scrollLeft > 2)) return false;
+        barres(false); pris = sens; ranger();
+        var g = gardees[page + sens];
+        if (g) { vois = el('div', 'lv-voisine'); vois.append(g.toile); zone.append(vois); vois.scrollTop = 0; poseX(0); }
+        return true;
+      },
+      suit: function (dx) { if (dx * pris > 0) dx = 0; poseX(vois ? dx : dx / 4); },
+      lache: function (dx, v) { var W = cadre.clientWidth; if (dx * pris > 0) dx = 0; if (-dx * pris > W * 0.28 || -v * pris > 0.35) tournerDoux(pris, vois ? dx : -41 * pris); else { anim = animer(vois ? dx : dx / 4, 0, 200, poseX); anim.then(function () { anim = null; ranger(); }); } },
+      pinceDebut: function (p) { ranger(); var a = feuille.getBoundingClientRect(), b = cadre.getBoundingClientRect(); feuille.style.transformOrigin = (p.x - a.left + b.left) + 'px ' + (p.y - a.top + b.top) + 'px'; barres(false); },
+      pince: function (p) { p.k = Math.max(0.7 / zoom, Math.min(5 / zoom, p.k)); feuille.style.transform = 'scale(' + p.k + ')'; bulle(Math.round(Math.max(1, zoom * p.k) * 100) + ' %'); },
+      pinceFin: function (p) { feuille.style.transform = feuille.style.transformOrigin = ''; bulle(''); zoomer(Math.max(1, zoom * p.k), p.x, p.y); },
+      double: function (x, y) { if (zoom > 1.05) zoomer(1, x, y); else zoomer(2.2, x, y); },
+      touche: function (X, Y, f) { if (zoom > 1.01 || anim || (f > 0.16 && f < 0.84)) return false; pris = f > 0.5 ? 1 : -1; if (page + pris < 1 || page + pris > total) return true; ranger(); var g = gardees[page + pris]; if (!g) { tourner(page + pris); return true; } vois = el('div', 'lv-voisine'); vois.append(g.toile); zone.append(vois); poseX(0); tournerDoux(pris, 0); return true; }
     });
     cadre.addEventListener('wheel', function (e) { if (!e.ctrlKey) return; e.preventDefault(); zoomer(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 
@@ -446,14 +527,14 @@ var Livres = (function () {
     return { pret: pret, lecture: lecture, suivant: function () { tourner(page + 1); }, precedent: function () { tourner(page - 1); },
       fraction: function (f) { tourner(Math.max(1, Math.round(f * total))); }, total: function () { return total; },
       affichage: function () {
-        return curseur('zoom', 'Zoom', 50, 400, 10, Math.round(zoom * 100), Math.round(zoom * 100) + ' %') + choix('pdfAjuste', [['largeur', 'Largeur'], ['page', 'Page entière']], ajuste()) + choix('theme', COULEURS, r.theme || 'clair') + PLEIN +
-          '<small>Un PDF garde la mise en page de son éditeur : la taille du texte se règle avec le zoom. Tu peux aussi pincer la page.</small>';
+        return curseur('zoom', 'Zoom', 50, 400, 10, Math.round(zoom * 100), Math.round(zoom * 100) + ' %') + choix('pdfAjuste', [['largeur', 'Largeur'], ['page', 'Page entière']], ajuste()) + choix('theme', COULEURS, r.theme || 'clair') + (tactile() ? '' : PLEIN) +
+          '<small>Un PDF garde la mise en page de son éditeur : la taille du texte se règle avec le zoom. Tu peux aussi pincer la page, ou la toucher deux fois.</small>';
       },
       texteReglage: function (k, v) { return v + ' %'; },
       changer: function (k, v) {
         if (k === 'zoom') return zoomer(v / 100);
         r[k] = v; o.regle(); situer();
-        if (k === 'pdfAjuste') { zoom = 1; dessiner(); }
+        if (k === 'pdfAjuste') { zoom = 1; large(); dessiner(); }
       },
       chapitres: chapitres, chapitreIci: function (l) { var k = -1; l.forEach(function (c, i) { if (c.p <= page) k = i; }); return k; },
       allerChapitre: function (c) { tourner(c.p); }, allerMarque: function (p) { tourner(Number(p)); }, endroit: function () { return { pos: page, label: 'Page ' + page }; },
@@ -485,21 +566,22 @@ var Livres = (function () {
   function lecteurEpub(K) {
     var o = K.o, r = K.r, zone = K.zone, book = null, rend = null, pctNow = o.livre.pct || 0, cfiNow = o.livre.pos || null, ancre = cfiNow, bouge = true, chapNow = '', fini = false;
     if (r.marge == null) r.marge = 1;
-    var boite = el('div', 'lv-epub'); zone.append(boite);
+    var tact = tactile(), boite = el('div', 'lv-epub'), boite2 = el('div', 'lv-epub lv-a-cote'), doigt = el('div', 'lv-geste'); boite2.setAttribute('aria-hidden', 'true'); zone.append(boite); if (tact) zone.append(boite2, doigt);
     function dims() {
       var m = MARGES[r.marge] || MARGES[1], W = zone.clientWidth, w = Math.max(200, Math.min(W - 2 * m[1], m[2])); w -= w % 2;
-      return { w: w, h: Math.max(120, zone.clientHeight - 12), x: Math.floor((W - w) / 2) };
+      return { w: w, h: Math.max(120, zone.clientHeight - (tact ? 0 : 12)), x: Math.floor((W - w) / 2) };
     }
-    function placer() { var d = dims(); boite.style.left = d.x + 'px'; boite.style.width = d.w + 'px'; boite.style.height = d.h + 'px'; return d; }
+    function placer() { var d = dims(); boite.style.left = d.x + 'px'; boite.style.width = d.w + 'px'; boite.style.height = d.h + 'px'; boite2.style.cssText = boite.style.cssText; boite2.style.transform = 'translateX(-300vw)'; return d; }
     var derniere = '';
-    function retailler() { if (!rend || !cal) return; var d = placer(), k = d.w + 'x' + d.h; if (k === derniere) return; derniere = k; rend.resize(d.w, d.h, ancre || undefined); }
-    function habiller() {
+    function retailler() { if (!rend || !cal) return; var d = placer(), k = d.w + 'x' + d.h; if (k === derniere) return; derniere = k; oublierCote(); rend.resize(d.w, d.h, ancre || undefined); }
+    function habiller(re) {
+      re = re || rend;
       var t = THEMES[r.theme] || THEMES.clair;
       cal.dataset.theme = r.theme || 'clair';
-      rend.themes.override('color', t.txt); rend.themes.override('background', t.fond);
-      rend.themes.fontSize(r.taille + '%');
-      rend.themes.override('font-family', r.police === 'sans' ? '-apple-system, "Segoe UI", Roboto, sans-serif' : 'Literata, Georgia, "Times New Roman", serif');
-      rend.themes.override('line-height', String(r.interligne));
+      re.themes.override('color', t.txt); rend.themes.override('background', t.fond);
+      re.themes.fontSize(r.taille + '%');
+      re.themes.override('font-family', r.police === 'sans' ? '-apple-system, "Segoe UI", Roboto, sans-serif' : 'Literata, Georgia, "Times New Roman", serif');
+      re.themes.override('line-height', String(r.interligne));
     }
 
     /* ----- images et styles : seulement ceux du chapitre ouvert (avant, tout le livre était préparé d'abord) ----- */
@@ -619,8 +701,109 @@ var Livres = (function () {
       langue: function () { return pret.then(function () { return book.loaded.metadata; }).then(function (m) { return m.language || ''; }); }
     };
     function nav(p) { bouge = true; Promise.resolve(p).then(function () { setTimeout(Voix.page, 60); }, function () { message('Cet endroit n’a pas pu être ouvert.'); }); }
-    function suivant() { if (rend) { bouge = true; nav(rend.next()); } }
-    function precedent() { if (rend) { bouge = true; nav(rend.prev()); } }
+    function suivant() { if (rend && !(tact && depuisBouton(1))) nav(rend.next()); }
+    function precedent() { if (rend && !(tact && depuisBouton(-1))) nav(rend.prev()); }
+
+    /* ----- mc-68 : la page suit le doigt -----
+       Dans un chapitre, les pages sont déjà côte à côte : on fait défiler. Au bord du chapitre, le voisin est préparé à côté. */
+    var ouPage = '', cote = {}, anim = null, pris = null, taille0 = 0;
+    function boiteDe() { return rend && rend.manager && rend.manager.container; }
+    function pasDe() { return (rend.manager.layout && rend.manager.layout.delta) || boite.clientWidth; }
+    function droiteAGauche() { return !!(book && book.package && book.package.metadata.direction === 'rtl'); }
+    /* phys : 1 = vers la droite du livre, -1 = vers la gauche */
+    function peut(c, phys) { var s = c.scrollLeft, v = s + phys * pasDe(); c.scrollLeft = v; var ok = Math.abs(c.scrollLeft - v) < 3; c.scrollLeft = s; return ok; }
+    function oublierCote() { clearTimeout(cote.t); if (cote.r) { try { cote.r.destroy(); } catch (e) { /* rien */ } } boite2.innerHTML = ''; boite2.style.transform = 'translateX(-300vw)'; cote = {}; }
+    function preparerCote() {
+      if (!tact || fini || cache || anim) return; clearTimeout(cote.t);
+      var c = boiteDe(), sec = rend.location && book.spine.get(rend.location.start.index); if (!c || !sec) return;
+      var g = droiteAGauche() ? -1 : 1, sens = !peut(c, g) ? 1 : !peut(c, -g) ? -1 : 0, but = sens && (sens > 0 ? sec.next() : sec.prev());
+      if (!but) return; if (cote.i === but.index && cote.sens === sens) return;
+      cote.t = setTimeout(function () {
+        if (fini || !rend || cache || anim) return; oublierCote();
+        var d = dims(), x = cote = { i: but.index, sens: sens, pret: false };
+        x.r = book.renderTo(boite2, { width: d.w, height: d.h, flow: 'paginated', spread: 'none', allowScriptedContent: false }); book.rendition = rend;
+        habiller(x.r);
+        x.r.display(but.href).then(function () { return attendre(80); }).then(function () {
+          if (cote !== x) return; var k = x.r.manager.container;
+          if (sens < 0) k.scrollLeft = droiteAGauche() ? -k.scrollWidth : k.scrollWidth - pasDe();
+          x.pret = true;
+        }).catch(function () { if (cote === x) oublierCote(); });
+      }, 250);
+    }
+    /* ce qui se passera si on tourne vers « phys » */
+    function viser(phys) {
+      var c = boiteDe(); if (!c || !rend.location) return null;
+      var sens = phys * (droiteAGauche() ? -1 : 1), ici0 = book.spine.get(rend.location.start.index), t = { phys: phys, sens: sens, c: c, s0: c.scrollLeft, w: pasDe() };
+      if (peut(c, phys)) t.mode = 'dedans';
+      else if (!(sens > 0 ? ici0.next() : ici0.prev())) t.mode = 'bout';
+      else if (cote.pret && cote.sens === sens) { t.mode = 'cote'; t.w = zone.clientWidth; }
+      else t.mode = 'charge';
+      return t;
+    }
+    function poseX(t, x) {
+      if (t.mode === 'dedans') t.c.scrollLeft = t.s0 - x;
+      else { var y = t.mode === 'cote' ? x : x / 4; boite.style.transform = y ? 'translate3d(' + y + 'px,0,0)' : ''; if (t.mode === 'cote') boite2.style.transform = 'translate3d(' + (x + t.phys * t.w) + 'px,0,0)'; }
+    }
+    function finTour(t) {
+      if (t.mode === 'dedans') { bouge = true; rend.reportLocation(); setTimeout(Voix.page, 60); return Promise.resolve(); }
+      var p = t.sens > 0 ? rend.next() : rend.prev(); nav(p);
+      return Promise.resolve(p).then(function () { return attendre(t.mode === 'cote' ? 90 : 0); }).catch(function () {}).then(function () { boite.style.transform = ''; if (t.mode === 'cote') oublierCote(); });
+    }
+    function tourner(t, x) {
+      if (t.mode === 'bout' || t.mode === 'charge') { anim = animer(x, 0, 180, function (v) { poseX(t, v); }); return anim.then(function () { anim = null; if (t.mode === 'charge') return finTour(t); message(t.sens > 0 ? 'C’est la fin du livre.' : 'C’est le début du livre.'); }); }
+      anim = animer(x, -t.phys * t.w, 230, function (v) { poseX(t, v); });
+      if (t.mode === 'cote') { var a = anim, z = a.then(function () { if (rend) return finTour(t); }); z.then(function () { anim = null; preparerCote(); }); z.finir = function () {}; anim = z; return z; }
+      return anim.then(function () { anim = null; if (rend) finTour(t); });
+    }
+    function depuisBouton(sens) { if (anim) { anim.finir(); if (anim) return true; } var t = viser(sens * (droiteAGauche() ? -1 : 1)); if (!t || t.mode === 'charge') return false; tourner(t, 0); return true; }
+    function reglerTaille(v) { v = Math.round(Math.max(70, Math.min(300, v)) / 5) * 5; if (v !== r.taille) api.changer('taille', v); }
+
+    /* appui long : choisir un passage à copier */
+    var choisi = null;
+    function cadreLu() { var f = boite.querySelector('iframe'); return f && f.contentDocument ? f : null; }
+    function pointe(X, Y) {
+      var f = cadreLu(); if (!f) return null; var b = f.getBoundingClientRect(), d = f.contentDocument, x = X - b.left, y = Y - b.top;
+      if (d.caretRangeFromPoint) return d.caretRangeFromPoint(x, y);
+      var p = d.caretPositionFromPoint && d.caretPositionFromPoint(x, y); if (!p) return null; var g = d.createRange(); g.setStart(p.offsetNode, p.offset); return g;
+    }
+    function deselect() { if (!choisi) return; choisi = null; var f = cadreLu(); try { f.contentWindow.getSelection().removeAllRanges(); } catch (e) { /* rien */ } copier.hidden = true; }
+    var copier = bouton('Copier', 'Copier le passage choisi', function () {
+      var t = choisi ? String(choisi) : ''; deselect();
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { message('Passage copié.'); }, function () { message('Ce passage n’a pas pu être copié.'); });
+    }); copier.classList.add('lv-copier'); copier.hidden = true; if (tact) cal.append(copier);
+    function etendre(X, Y) {
+      var g = pointe(X, Y), f = cadreLu(); if (!g || !choisi || !f) return;
+      var a = choisi.mot, n = f.contentDocument.createRange();
+      if (a.comparePoint(g.startContainer, g.startOffset) < 0) { n.setStart(g.startContainer, g.startOffset); n.setEnd(a.endContainer, a.endOffset); } else { n.setStart(a.startContainer, a.startOffset); n.setEnd(g.startContainer, g.startOffset); if (n.compareBoundaryPoints(2, a) < 0) n.setEnd(a.endContainer, a.endOffset); }
+      n.mot = a; choisi = n; var q = f.contentWindow.getSelection(); q.removeAllRanges(); q.addRange(n);
+    }
+    if (tact) gestes(doigt, {
+      pose: function () { if (anim) anim.finir(); if (choisi) deselect(); },
+      prend: function (phys) { if (anim || !rend) return false; pris = viser(phys); if (!pris) return false; barres(false); return true; },
+      suit: function (dx) { if (dx * pris.phys > 0) dx = 0; poseX(pris, dx); },
+      lache: function (dx, v) {
+        var t = pris; if (!t || !rend) return; if (dx * t.phys > 0) dx = 0;
+        if (-dx * t.phys > zone.clientWidth * 0.28 || -v * t.phys > 0.35) tourner(t, dx);
+        else { anim = animer(dx, 0, 200, function (x) { poseX(t, x); }); anim.then(function () { anim = null; if (t.mode === 'cote') boite2.style.transform = 'translateX(-300vw)'; }); }
+      },
+      pinceDebut: function (p) { taille0 = r.taille; boite.style.transformOrigin = p.x + 'px ' + p.y + 'px'; barres(false); },
+      pince: function (p) { p.k = Math.max(70 / taille0, Math.min(300 / taille0, p.k)); boite.style.transform = 'scale(' + p.k + ')'; bulle(Math.round(taille0 * p.k / 5) * 5 + ' %'); },
+      pinceFin: function (p) { boite.style.transform = boite.style.transformOrigin = ''; bulle(''); reglerTaille(taille0 * p.k); },
+      double: function () { if (r.tailleAvant) { var v = r.tailleAvant; r.tailleAvant = 0; reglerTaille(v); } else { var a = r.taille; reglerTaille(a * 1.5); r.tailleAvant = a; o.regle(); } bulle(r.taille + ' %'); setTimeout(function () { bulle(''); }, 700); },
+      touche: function (X, Y, f) {
+        var c = cadreLu(); if (!c || !rend) return true;
+        var b = c.getBoundingClientRect(), e = c.contentDocument.elementFromPoint(X - b.left, Y - b.top), a = e && e.closest && e.closest('a[href]');
+        if (a) { var u = a.getAttribute('href') || ''; if (/^(https?|mailto):/i.test(u)) window.open(u, '_blank', 'noopener'); else if (a.onclick) { bouge = true; a.onclick(); } return true; }
+        if (f > 0.16 && f < 0.84) return false;
+        if (f > 0.5 !== droiteAGauche()) suivant(); else precedent(); return true;
+      },
+      long: function (X, Y) {
+        var g = pointe(X, Y), f = cadreLu(); if (!g || !f || g.startContainer.nodeType !== 3) return false;
+        var n = g.startContainer, t = n.data, a = g.startOffset, z = a; while (a > 0 && !/\s/.test(t[a - 1])) a--; while (z < t.length && !/\s/.test(t[z])) z++; if (z <= a) return false;
+        var m = f.contentDocument.createRange(); m.setStart(n, a); m.setEnd(n, z); choisi = m.cloneRange(); choisi.mot = m; var q = f.contentWindow.getSelection(); q.removeAllRanges(); q.addRange(choisi); return true;
+      },
+      etend: etendre, longFin: function () { copier.hidden = !choisi; }
+    });
 
     /* ----- table des matières ----- */
     var plan = null;
@@ -638,12 +821,14 @@ var Livres = (function () {
     var pret = chargerEpub().then(function () { return o.blob.arrayBuffer(); }).then(function (b) {
       if (!cal) throw new Error('ferme');
       book = window.ePub(b, { replacements: 'none' });
+      /* beaucoup de livres arabes oublient de dire qu'ils se lisent de droite à gauche */
+      book.opened.then(function () { var m = book.package && book.package.metadata; if (m && !m.direction && /^(ar|he|fa|ur)\b/i.test(m.language || '')) m.direction = 'rtl'; });
       var d = placer(); derniere = d.w + 'x' + d.h;
       rend = book.renderTo(boite, { width: d.w, height: d.h, flow: 'paginated', spread: 'none', allowScriptedContent: false });
       var ro = window.ResizeObserver && new ResizeObserver(function () { clearTimeout(ro.t); ro.t = setTimeout(retailler, 120); });
       ferme = (function (f) { return function () {
         fini = true; if (ro) { ro.disconnect(); clearTimeout(ro.t); }
-        var bl = book, ls = liens, fs = feuilles; rend = null; docs = {};
+        var bl = book, ls = liens, fs = feuilles; oublierCote(); rend = null; docs = {};
         [ls, fs].forEach(function (x) { Object.keys(x).forEach(function (k) { x[k].then(function (u) { if (u) URL.revokeObjectURL(u); }); }); });
         try { bl.destroy(); } catch (e) { /* rien */ } f();
       }; })(ferme);
@@ -651,16 +836,16 @@ var Livres = (function () {
       rend.on('relocated', function (loc) {
         if (fini || !rend) return;
         cfiNow = loc.start.cfi; if (bouge) { ancre = cfiNow; bouge = false; }
-        ici = loc.start.index; var p = loc.start.displayed || { page: 1, total: 1 };
+        ici = loc.start.index; var p = loc.start.displayed || { page: 1, total: 1 }; ouPage = 'Page ' + p.page + ' sur ' + p.total;
         pctNow = loc.atEnd ? 100 : pctDe(ici, (p.page - 1) / Math.max(1, p.total));
-        o.suivi(cfiNow, pctNow); K.montrer(chapNow, pctNow);
-        chapitres().then(function (l) { var k = chapitreDe(l, ici); chapNow = k < 0 ? '' : l[k].label.slice(0, 60); if (!fini) K.montrer(chapNow, pctNow); });
+        o.suivi(cfiNow, pctNow); K.montrer(chapNow, pctNow, ouPage); preparerCote();
+        chapitres().then(function (l) { var k = chapitreDe(l, ici); chapNow = k < 0 ? '' : l[k].label.slice(0, 60); if (!fini) K.montrer(chapNow, pctNow, ouPage); });
       });
       /* glisser, ou toucher le bord de la page, pour tourner */
       var tx = null, glisse = 0;
-      rend.on('touchstart', function (e) { tx = e.changedTouches && e.touches.length === 1 ? { x: e.changedTouches[0].screenX, y: e.changedTouches[0].screenY } : null; });
-      rend.on('touchend', function (e) { if (!tx || !e.changedTouches) return; var dx = e.changedTouches[0].screenX - tx.x, dy = e.changedTouches[0].screenY - tx.y; tx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { glisse = Date.now(); if (dx < 0) suivant(); else precedent(); } });
-      rend.on('click', function (e) {
+      if (!tact) rend.on('touchstart', function (e) { tx = e.changedTouches && e.touches.length === 1 ? { x: e.changedTouches[0].screenX, y: e.changedTouches[0].screenY } : null; });
+      if (!tact) rend.on('touchend', function (e) { if (!tx || !e.changedTouches) return; var dx = e.changedTouches[0].screenX - tx.x, dy = e.changedTouches[0].screenY - tx.y; tx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { glisse = Date.now(); if (dx < 0) suivant(); else precedent(); } });
+      if (!tact) rend.on('click', function (e) {
         if (Date.now() - glisse < 500 || !e.view || !e.view.frameElement || (e.target.closest && e.target.closest('a,button,input,audio,video')) || String(e.view.getSelection() || '')) return;
         var x = e.view.frameElement.getBoundingClientRect().left + e.clientX, w = zone.clientWidth;
         if (x < w * 0.2) precedent(); else if (x > w * 0.8) suivant();
@@ -675,7 +860,7 @@ var Livres = (function () {
     pret.catch(function () { /* dit à l'écran */ });
 
     function mot(k, v) { return k === 'taille' ? v + ' %' : k === 'marge' ? MARGES[v][0] : String(v).replace('.', ','); }
-    return { pret: pret.catch(function () {}), lecture: lecture, suivant: suivant, precedent: precedent,
+    var api = { pret: pret.catch(function () {}), lecture: lecture, suivant: suivant, precedent: precedent,
       fraction: function (f) {
         if (!rend) return; var but = f * lourd, i = 0; while (i + 1 < cumul.length && cumul[i + 1] <= but) i++;
         var part = Math.min(0.999, (but - cumul[i]) / poids[i]);
@@ -687,12 +872,12 @@ var Livres = (function () {
         }).catch(function () { nav(rend.display(book.spine.get(i).href)); });
       },
       affichage: function () {
-        return curseur('taille', 'Taille', 70, 220, 5, r.taille, mot('taille', r.taille)) + curseur('interligne', 'Interligne', 1.1, 2.4, 0.1, r.interligne, mot('interligne', r.interligne)) + curseur('marge', 'Marges', 0, 4, 1, r.marge, mot('marge', r.marge)) +
-          choix('theme', COULEURS, r.theme || 'clair') + choix('police', [['serif', 'Serif'], ['sans', 'Sans']], r.police || 'serif') + PLEIN;
+        return curseur('taille', 'Taille', 70, 300, 5, r.taille, mot('taille', r.taille)) + curseur('interligne', 'Interligne', 1.1, 2.4, 0.1, r.interligne, mot('interligne', r.interligne)) + curseur('marge', 'Marges', 0, 4, 1, r.marge, mot('marge', r.marge)) +
+          choix('theme', COULEURS, r.theme || 'clair') + choix('police', [['serif', 'Serif'], ['sans', 'Sans']], r.police || 'serif') + (tactile() ? '' : PLEIN);
       },
       texteReglage: mot,
       changer: function (k, v) {
-        r[k] = v; o.regle(); if (!rend) return;
+        r[k] = v; if (k === 'taille') r.tailleAvant = 0; o.regle(); if (!rend) return; oublierCote();
         if (k === 'marge') return retailler();
         habiller();
         if (k !== 'theme') setTimeout(function () { if (rend) { bouge = false; rend.display(ancre || cfiNow || undefined).catch(function () {}); } }, 60);
@@ -722,6 +907,7 @@ var Livres = (function () {
           })();
         });
       } };
+    return api;
   }
 
   return { type: type, infos: infos, ouvrir: ouvrir, fermer: fermer, revenir: revenir, ouvert: function () { return !!cal; }, cache: function () { return !!cal && cache; } };
