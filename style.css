@@ -1400,3 +1400,36 @@ html.vd-ouvert, html.vd-ouvert body { overflow: hidden; }
 @media (min-width: 700px) { .vd-grille { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
 @media (min-width: 1000px) { .vd-corps { width: 100%; max-width: 980px; margin: 0 auto; } .vd-haut { width: 100%; max-width: 980px; margin: 0 auto; } }
 @media (orientation: landscape) and (max-height: 500px) { .vd-ecran { max-height: none; height: calc(100vh - 56px); height: calc(100dvh - 56px); aspect-ratio: auto; } }
+
+/* mc-66 : Musique et Coran, liste fine et petits boutons (le lecteur ne change pas) */
+.par-un { align-items: flex-start; }
+.sons-tete { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.sons-tete h2 { margin: 0; font-size: 18px; }
+.sons-tete small { flex: 1; color: var(--second); font-size: 14px; }
+.sons-rond { position: relative; flex: none; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--texte); display: grid; place-items: center; cursor: pointer; overflow: hidden; }
+.sons-rond::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--clair); }
+.sons-rond.plein { color: #fff; }
+.sons-rond.plein::before { background: var(--bleu); }
+.sons-rond svg { position: relative; pointer-events: none; }
+.sons-rond.tourne svg { animation: sy-bat 1.2s ease-in-out infinite; }
+.sons-rond.souci::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #f08c2e; }
+@keyframes sy-bat { 50% { opacity: .35; } }
+.pistes.fine { padding: 0 !important; }
+.ecran .pistes.fine .piste-jouer { min-height: 48px; padding: 5px 0 5px 2px; gap: 11px; color: var(--texte); }
+.ecran .pistes.fine .piste-nom { flex: 1; line-height: 1.25; }
+.ecran .pistes.fine .piste-nom b { font-size: 15px; font-weight: 600; }
+.pistes.fine .piste-nom small { font-size: 12.5px; color: var(--second); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pistes.fine .piste-poch, .pistes.fine .piste-ico { width: 38px; height: 38px; border-radius: 8px; }
+.pistes.fine .piste.en-cours .piste-nom b { color: var(--bleu); }
+.piste-duree { flex: none; font-size: 12.5px; color: var(--second); font-variant-numeric: tabular-nums; }
+.ecran .pistes.fine .piste-x { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; }
+.pistes.fine .sourate-liens, .pistes.fine .sourate-choix { padding: 0 0 8px 51px; align-items: center; }
+.piste-menu small { color: var(--second); }
+.piste-menu .puce { color: var(--texte); } .piste-menu .puce.danger { color: var(--rouge); }
+.piste-onde { flex: none; display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+.piste-onde i { width: 3px; height: 100%; border-radius: 2px; background: var(--bleu); transform-origin: bottom; animation: onde-fine 1s ease-in-out infinite alternate; }
+.piste-onde i:nth-child(2) { animation-delay: -.6s; } .piste-onde i:nth-child(3) { animation-delay: -.3s; }
+@keyframes onde-fine { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .piste-onde i, .sons-rond.tourne svg { animation: none; } }
+.aide-verrou .aide-verrou { padding-left: 12px; }
+.alb-infos .principalb, .alb-tete ~ .principalb { min-height: 44px; border-radius: 14px; font-size: 15px; animation: none; }

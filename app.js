@@ -1619,8 +1619,8 @@
   }
   /* mc-55 : la recherche ne concerne que le morceau ouvert dans le lecteur. */
   function parolesBouton(x) {
-    return '<div class="par-un"><button class="secondaire par-bouton" data-act="paroles" data-arg="' + esc(x.id) + '">' + (x.parErr ? '↻ Réessayer' : '🔎 Trouver les paroles') + '</button>' +
-      '<small>' + (x.parErr ? esc(x.parErr) + ' ' : '') + 'Seulement pour ce morceau. BLESS envoie son titre et son artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small></div>';
+    return '<div class="par-un"><button class="puce compacte par-bouton" data-act="paroles" data-arg="' + esc(x.id) + '">' + (x.parErr ? '↻ Réessayer' : '🔎 Trouver les paroles') + '</button>' +
+      (x.parErr ? '<small>' + esc(x.parErr) + '</small>' : '') + '</div>';
   }
   /* L'état, sous chaque morceau de la liste. */
   function parolesLigne(x, cadre) {
@@ -1854,29 +1854,44 @@
     stop: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
   };
   function listeSons(g) {
-    var l = mesSons(g), e = Sons.etat();
-    if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
-    return '<div class="boite large pistes">' + l.map(function (x) {
-      var enCours = e.id === x.id, img = pochetteSon(x.id);
+    var l = mesSons(g);
+    if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Touche ＋ pour importer un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Touche ＋ pour importer tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
+    return '<div class="pistes fine">' + l.map(function (x) {
       if (g === 'coran' && x.sourate === undefined && CORAN) { x.sourate = devinerSourate(x); save(); }
-      var sour = '';
+      var ouvert = ui.sonMenu === x.id, id = esc(x.id), sour = '', plus = '';
       if (g === 'coran') {
-        if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + esc(x.id) + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
-        else sour = '<div class="sourate-liens">' + (x.sourate && CORAN ? '<button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' : '') +
-          '<button class="puce" data-act="sourateChoisir" data-arg="' + esc(x.id) + '">' + (x.sourate ? '✏️' : '📖 Quelle sourate ?') + '</button></div>';
-        if (x.versets && Versets.passages(x.versets).length && ui.choixSourate !== x.id) sour = '';   /* les passages reconnus remplacent la sourate devinée d'après le nom */
-        var lv = versetsLigne(x); if (lv) sour += '<div class="sourate-liens">' + lv + '</div>';
-      }
-      if (g === 'musique') sour = parolesLigne(x);
-      return '<div class="piste' + (enCours ? ' en-cours' : '') + (sour ? ' avec-sourate' : '') + '"><button class="piste-jouer" data-act="sonlancer" data-arg="' + esc(x.id) + '" aria-label="Écouter ' + esc(x.nom) + '">' +
-        (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (enCours && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (enCours && e.joue ? LB.pause : LB.jouer) + '</span>') +
-        '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.artiste ? '<span dir="auto">' + esc(x.artiste) + '</span> · ' : '') + (x.duree ? minSec(x.duree) + ' · ' : '') + taillePlace(x.taille || 0) + '</small></span></button>' +
-        (accesPF() && FACTEUR ? '<button class="piste-x piste-env' + (x.envoi ? ' fait' : '') + '" data-act="sonenvoyer" data-arg="' + esc(x.id) + '" aria-label="' + (x.envoi === 2 ? 'Envoyé à mes appareils' : x.envoi ? 'Envoi prévu' : 'Envoyer à mes appareils') + '" title="' + (x.envoi === 2 ? 'Envoyé ✓' : 'Envoyer à mes appareils') + '">' + (x.envoi === 2 ? '✓' : '⇪') + '</button>' : '') +
-        '<button class="piste-x" data-act="sonretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : svg('poubelle')) + '</button>' + sour + '</div>';
+        var reconnus = x.versets && Versets.passages(x.versets).length, enTravail = VER.id === x.id || VER.file.indexOf(x.id) >= 0;   /* les passages reconnus remplacent la sourate devinée d'après le nom */
+        if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + id + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
+        else if (!reconnus && x.sourate && CORAN) sour = '<div class="sourate-liens"><button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button></div>';
+        if (reconnus || enTravail || x.versetsErr) sour += '<div class="sourate-liens">' + versetsLigne(x) + '</div>';
+        else plus = versetsLigne(x);
+        if (!reconnus) plus = '<button class="puce" data-act="sourateChoisir" data-arg="' + id + '">📖 ' + (x.sourate ? 'Changer la sourate' : 'Quelle sourate ?') + '</button>' + plus;
+      } else if (ouvert || PAR.id === x.id || PAR.file.indexOf(x.id) >= 0 || ui.parChoix === x.id) sour = parolesLigne(x);
+      return '<div class="piste' + (Sons.etat().id === x.id ? ' en-cours' : '') + (ouvert ? ' ouverte' : '') + (sour || ouvert ? ' avec-sourate' : '') + '">' + pisteTete(x, 'sonlancer') +
+        '<button class="piste-x piste-plus" data-act="sonmenu" data-arg="' + id + '" aria-expanded="' + ouvert + '" aria-label="Options de ' + esc(x.nom) + '">⋯</button>' + sour +
+        (ouvert ? '<div class="sourate-liens piste-menu">' + plus +
+          (accesPF() && FACTEUR ? '<button class="puce" data-act="sonenvoyer" data-arg="' + id + '"' + (x.envoi ? ' disabled' : '') + '>' + (x.envoi === 2 ? '✓ Envoyé à mes appareils' : x.envoi ? 'Envoi prévu' : '⇪ Envoyer à mes appareils') + '</button>' : '') +
+          '<button class="puce danger" data-act="sonretirer" data-arg="' + id + '" aria-label="Retirer ' + esc(x.nom) + '">' + (ui.sure === 'son:' + x.id ? 'Oui, retirer' : 'Retirer') + '</button><small>' + taillePlace(x.taille || 0) + '</small></div>' : '') + '</div>';
     }).join('') + '</div>';
   }
-  function importerSons(g) {
-    return '<label class="principalb fichier">＋ Importer ' + (g === 'coran' ? 'une récitation' : 'de la musique') + '<input id="' + g + '-fichier" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v" multiple></label>';
+  /* Une ligne de la liste : image, titre, artiste, durée (Musique, Coran, albums). */
+  function pisteTete(x, act) {
+    var e = Sons.etat(), on = e.id === x.id, img = pochetteSon(x.id);
+    return '<button class="piste-jouer" data-act="' + act + '" data-arg="' + esc(x.id) + '" aria-label="' + (on && e.joue ? 'Mettre en pause ' : 'Écouter ') + esc(x.nom) + '">' +
+      (img ? '<span class="piste-poch"><img src="' + img + '" alt=""></span>' : '<span class="piste-ico">' + (on && e.joue ? LB.pause : LB.jouer) + '</span>') +
+      '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b>' + (x.artiste ? '<small dir="auto">' + esc(x.artiste) + '</small>' : '') + '</span>' +
+      (on && e.joue ? '<span class="piste-onde" aria-hidden="true"><i></i><i></i><i></i></span>' : '') + (x.duree ? '<span class="piste-duree">' + minSec(x.duree) + '</span>' : '') + '</button>';
+  }
+  /* Le titre de la liste, avec la synchro (nuage) et l'import (＋). */
+  function outilsSons(g) {
+    var e = Synchro.etat(), n = mesSons(g).length, cours = Synchro.enCours(), t = g === 'coran' ? 'une récitation' : 'de la musique';
+    return '<div class="sons-tete"><h2>' + (g === 'coran' ? 'Mes récitations' : 'Mes morceaux') + '</h2><small>' + n + '</small>' +
+      '<button class="sons-rond' + (cours ? ' tourne' : '') + (e.phase === 'erreur' && accesPF() ? ' souci' : '') + '" data-act="synchrovoir" aria-expanded="' + !!ui.syVoir + '" aria-label="Synchro PC et iPhone"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4.5 4.5 0 0 1 0-9 6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 18 18z"/></svg></button>' +
+      '<label class="sons-rond plein fichier"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><input id="' + g + '-fichier" type="file" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.mp4,.mov,.m4v" multiple aria-label="Importer ' + t + '"></label></div>' + barreSynchro();
+  }
+  function aideSons(g) {
+    return '<details class="aide-verrou"><summary>Aide</summary>' + (g === 'musique' ? aidePC() +
+      '<details class="aide-verrou"><summary>Paroles : ce qui est envoyé</summary><small>Seulement pour le morceau ouvert, quand tu touches « Trouver les paroles ». BLESS envoie son titre et son artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small></details>' : '') + noteVerrou() + '</details>';
   }
   function noteVerrou() {
     return '<details class="aide-verrou"><summary>Écran verrouillé : ce qui marche</summary><small>Le son continue quand l’iPhone est verrouillé, et l’écran verrouillé montre le titre avec Pause, Précédent et Suivant. ' +
@@ -1890,7 +1905,7 @@
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
       '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button></div>';
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
-    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + versetCadre() + barreSynchro() + importerSons('coran') + listeSons('coran') + noteVerrou() + retour());
+    if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + versetCadre() + outilsSons('coran') + listeSons('coran') + aideSons('coran') + retour());
     var liste = (state.passages || []).map(function (p) {
       var apercu = '';
       if (p.texte != null) apercu = p.texte.split('\n')[0];
@@ -1975,12 +1990,12 @@
     return '<details class="aide-verrou"><summary>Depuis ton PC Windows (sans iTunes)</summary><small>' +
       '<b>Par Wi-Fi, le plus simple : l’app gratuite LocalSend</b> (sur le PC et sur l’iPhone, même Wi-Fi).<ol>' +
       '<li>Installe <b>LocalSend</b> sur le PC (localsend.org) et sur l’iPhone (App Store).</li><li>Ouvre-la sur les deux. Sur le PC : <b>Envoyer</b> → <b>Fichier</b> → choisis tes musiques → touche le nom de ton iPhone.</li>' +
-      '<li>Sur l’iPhone : <b>Accepter</b>. Les fichiers vont dans l’app <b>Fichiers</b> (dossier LocalSend).</li><li>Dans BLESS : <b>＋ Importer de la musique</b> → Fichiers → choisis-les.</li></ol>' +
+      '<li>Sur l’iPhone : <b>Accepter</b>. Les fichiers vont dans l’app <b>Fichiers</b> (dossier LocalSend).</li><li>Dans BLESS : le bouton <b>＋</b> → Fichiers → choisis-les.</li></ol>' +
       '<b>Autre voie : iCloud Drive.</b> Sur le PC, va sur icloud.com → Drive → glisse tes fichiers. Sur l’iPhone, ils sont dans Fichiers → iCloud Drive, puis Importer dans BLESS.<br>' +
       '<b>Par câble USB :</b> l’app <b>Apple Devices</b> de Windows (qui remplace iTunes) ne copie des fichiers que vers les apps de l’App Store qui l’acceptent. BLESS est une app web : elle n’y apparaît pas. Copie plutôt vers l’app d’App Store « LocalSend » ou vers Fichiers, puis importe.<br>' +
       'Formats : MP3, M4A, AAC, WAV, FLAC, et vidéos MP4/MOV (son seul). Titre, artiste et pochette sont lus dans le fichier quand ils y sont.</small></details>' +
       '<details class="aide-verrou"><summary>Importer le son d’une vidéo par lien</summary><small>BLESS ne télécharge pas depuis YouTube ou des sites de conversion : ils copient des œuvres sans l’accord des auteurs et sont contraires aux règles de YouTube. ' +
-      'Pour <b>tes propres vidéos</b> : enregistre-les dans Photos ou Fichiers, puis <b>＋ Importer de la musique</b> → choisis la vidéo : BLESS garde le son. Pour la musique d’artistes, achète-la (iTunes Store, Qobuz, Bandcamp…) : les fichiers achetés s’importent ici.</small></details>';
+      'Pour <b>tes propres vidéos</b> : enregistre-les dans Photos ou Fichiers, puis touche <b>＋</b> dans Musique → choisis la vidéo : BLESS garde le son. Pour la musique d’artistes, achète-la (iTunes Store, Qobuz, Bandcamp…) : les fichiers achetés s’importent ici.</small></details>';
   }
   /* ---------- v2 étapes B et C : synchro des données + envoi de musique avec accord (synchro.js + facteur) ----------
      Jamais synchronisés : médicaments, prises, documents médicaux, analyses, photos, notifications, accès. */
@@ -2073,8 +2088,8 @@
     var txt = !acc ? 'Synchro PC ↔ iPhone : relie cet appareil dans Réglages > Mes portefeuilles (même mot de passe sur le PC).' : (e.texte || 'Synchro prête.') + (e.at && e.phase !== 'envoi' && e.phase !== 'reception' ? ' Dernière : ' + (L.dayKey(new Date(e.at)) === L.dayKey(new Date()) ? '' : dateCourte(L.dayKey(new Date(e.at))) + ' ') + hhmm(new Date(e.at)) + '.' : '');
     var ico = Synchro.enCours() ? '⟳' : e.phase === 'erreur' ? '⚠' : e.phase === 'ok' ? '☁︎✓' : '☁︎';
     var prop = Synchro.proposes().filter(function (d) { return ui.view === 'coran' ? d.g === 'coran' : d.g !== 'coran'; });
-    return '<div class="synchro sy-' + esc(e.phase) + '" role="status"><span class="sy-ico" aria-hidden="true">' + ico + '</span><small id="sy-txt">' + esc(txt) + '</small>' +
-      (acc && !Synchro.enCours() ? '<button class="puce compacte" data-act="synchro" aria-label="Synchroniser maintenant">Synchro</button>' : '') + '</div>' +
+    return (ui.syVoir ? '<div class="synchro sy-' + esc(e.phase) + '" role="status"><span class="sy-ico" aria-hidden="true">' + ico + '</span><small id="sy-txt">' + esc(txt) + '</small>' +
+      (acc && !Synchro.enCours() ? '<button class="puce compacte" data-act="synchro" aria-label="Synchroniser maintenant">Synchro</button>' : '') + '</div>' : '') +
       (prop.length ? '<div class="sy-recu"><b>' + plural(prop.length, 'fichier') + ' proposé' + (prop.length > 1 ? 's' : '') + ' par ' + (prop[0].src ? 'ton ' + esc(prop[0].src) : 'un autre appareil') + '</b><small>Rien n’est importé sans ton accord.</small>' +
         prop.map(function (d) {
           return '<div class="sy-l"><span><b dir="auto">' + esc(d.t || d.n || 'Sans titre') + '</b>' + (d.a ? ' · <span dir="auto">' + esc(d.a) + '</span>' : '') + '<small>' + esc((d.ty || '').replace(/^audio\//, '').toUpperCase() || 'son') + ' · ' + taillePlace(d.o || 0) + (d.d ? ' · envoyé ' + hhmm(new Date(d.d)) : '') + '</small></span>' +
@@ -2422,9 +2437,9 @@
       '<button class="choix' + (onglet === 'albums' ? ' actif' : '') + '" data-act="musonglet" data-arg="albums">💿 Albums ' + (state.albums || []).length + '</button></div>';
     if (onglet === 'albums') return page('Musique', 'Tes albums et dossiers.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') + lecteurBarre('musique') + grilleAlbums() + retour());
     return page('Musique', 'Tes morceaux, gardés sur l’iPhone.', haut + (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
-      lecteurBarre('musique') + parolesCadre() + barreSynchro() + importerSons('musique') + listeSons('musique') +
+      lecteurBarre('musique') + parolesCadre() + outilsSons('musique') + listeSons('musique') +
       (mesSons('musique').length ? '<small>' + plural(mesSons('musique').length, 'morceau').replace('morceaus', 'morceaux') + ' · ' + taillePlace(mesSons('musique').reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur l’iPhone.</small>' : '') +
-      aidePC() + noteVerrou() + retour());
+      aideSons('musique') + retour());
   }
   function vAlbum() {
     var a = albumCourant();
@@ -2438,11 +2453,8 @@
       '<div class="alb-outils"><label class="puce">🖼 Pochette<input id="alb-image" type="file" accept="image/*" hidden></label><button class="puce" data-act="albumform" data-arg="renommer">✏️ Renommer</button>' +
       '<button class="puce danger" data-act="albumsupprimer">' + (ui.sure === 'album' ? 'Oui, supprimer l’album' : '🗑 Supprimer l’album') + '</button></div>' +
       (ui.sure === 'album' ? '<small>Tes morceaux restent dans Musique : seul l’album disparaît.</small>' : '');
-    var liste = morceaux.length ? '<div class="boite large pistes">' + morceaux.map(function (x) {
-      var on = e.id === x.id, img = pochetteSon(x.id);
-      return '<div class="piste' + (on ? ' en-cours' : '') + '"><button class="piste-jouer" data-act="albumpiste" data-arg="' + esc(x.id) + '">' +
-        (img ? '<span class="piste-poch"><img src="' + img + '" alt=""><i>' + (on && e.joue ? LB.pause : LB.jouer) + '</i></span>' : '<span class="piste-ico">' + (on && e.joue ? LB.pause : LB.jouer) + '</span>') +
-        '<span class="piste-nom"><b dir="auto">' + esc(x.nom) + '</b><small>' + (x.artiste ? esc(x.artiste) + ' · ' : '') + (x.duree ? minSec(x.duree) : '') + '</small></span></button>' +
+    var liste = morceaux.length ? '<div class="pistes fine">' + morceaux.map(function (x) {
+      return '<div class="piste' + (e.id === x.id ? ' en-cours' : '') + '">' + pisteTete(x, 'albumpiste') +
         '<button class="piste-x" data-act="albumretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + ' de l’album">−</button></div>';
     }).join('') + '</div>' : '<div class="boite large">Album vide. Ajoute des morceaux ci-dessous.</div>';
     var choix = ui.albumAjout ? '<div class="boite large alb-choix"><b>Ajouter des morceaux</b><small>Touche un morceau pour l’ajouter ou le retirer. Un morceau peut être dans plusieurs albums.</small>' +
@@ -3711,13 +3723,13 @@
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
-    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
     render();
     window.scrollTo(0, 0);
   }
   var ACT = {
     voir: function (v) { ouvrir(v); },
-    coranonglet: function (v) { ui.coranOnglet = v; ui.coranForm = null; ui.msg = null; ui.sure = null; render(); },
+    coranonglet: function (v) { ui.coranOnglet = v; ui.coranForm = null; ui.msg = null; ui.sure = null; ui.sonMenu = null; render(); },
     coranform: function (v) { ui.coranForm = v || null; ui.coranS = ui.coranS || 1; ui.msg = null; render(); },
     passage: function (id) { ui.passageId = id; ouvrir('passage'); },
     passageajout: function () {
@@ -3782,7 +3794,7 @@
       var id = x.id; NOMFICHE.n++; NOMFICHE.i = -1; x.img = 'aucune'; delete x.imgUrl; save();
       Sons.effacer('pochette:' + id).catch(function () {}).then(function () { if (/^blob:/.test(POCH[id] || '')) URL.revokeObjectURL(POCH[id]); POCH[id] = ''; render(); });
     },
-    musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; render(); },
+    musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; ui.sonMenu = null; render(); },
     albumform: function (v) { ui.albumForm = v || null; ui.sure = null; render(); if (v) setTimeout(function () { var i = document.getElementById('alb-nom'); if (i) { i.focus(); i.select(); } }, 30); },
     albumcreer: function () {
       var n = (document.getElementById('alb-nom').value || '').trim().slice(0, 40);
@@ -3887,6 +3899,8 @@
     minisuiv: function () { if (Livres.cache()) Voix.sauter(1); else Sons.suivant(); },
     ministop: function () { if (Livres.cache()) Livres.fermer(); else { Sons.arreter(); render(); } },
     sonstop: function () { Sons.arreter(); render(); },
+    synchrovoir: function () { ui.syVoir = !ui.syVoir; render(); },
+    sonmenu: function (id) { ui.sonMenu = ui.sonMenu === id ? null : id; ui.sure = null; render(); },
     synchro: function () { synchroMusique(true); render(); },
     formation: function (id) { ui.formId = id; ui.vdMode = ''; ui.sure = null; ui.msg = null; ouvrir('formation'); },
     videojouer: ouvrirVideo,
