@@ -794,6 +794,7 @@
     if (tag === 'mot') return 'Mot du soir';
     if (tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0) return 'Marchés';
     if (tag === 'marches') return 'Marchés publics';
+    if (tag === 'cal') return 'Calendrier';
     return 'BLESS';
   }
   /* L'écran à ouvrir quand on touche une notification de la cloche (null = on l'ouvre en entier sur place). */
@@ -805,6 +806,7 @@
     if (tag === 'pluie') return { mot: 'Voir la pluie', aller: function () { ouvrir('pluie'); } };
     if (tag === 'meteo') return { mot: 'Voir la météo', aller: function () { ui.panel = 'meteo'; render(); } };
     if ((tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0 || tag === 'marches') && marchesOn()) return { mot: 'Voir Finances', aller: function () { ouvrir('marches'); } };
+    if (tag === 'cal' && marchesOn()) return { mot: 'Voir le calendrier', aller: function () { ouvrir('calendrier'); } };
     if (tag === 'ayah') return { mot: 'Lire', aller: function () { ouvrir('matin'); } };
     if (tag === 'mot') return { mot: 'Lire', aller: function () { ouvrir('soir'); } };
     if (tag === 'stock' || tag === 'medoc') return { mot: 'Voir Médocs', aller: function () { ouvrir('dose'); } };
@@ -819,7 +821,7 @@
     var vu = ui.journalVuAvant || 0;
     if (!JOURNAL.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
     return '<div class="notifs">' + JOURNAL.map(function (x) {
-      var cible = cibleNotif(x), g = genreNotif(x.tag), EMO = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️' };
+      var cible = cibleNotif(x), g = genreNotif(x.tag), EMO = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
       var haut = '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small>' + (cible ? '<i class="ouvre">' + cible.mot + ' ›</i>' : '') + '</span>' +
         '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span class="notif-txt">' + esc(x.texte) + '</span>' : '');
       var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
@@ -3137,7 +3139,7 @@
         (l.length > MN_MONTRE ? '<button class="lien mn-plus" data-act="mnews" data-arg="' + cle + '">Voir les ' + l.length + ' news ›</button>' : '') + '</div>';
     };
     return '<h2>News du marché</h2>' + part('maroc', '🇲🇦 Maroc · Bourse de Casablanca') + part('monde', '🌍 International') +
-      '<small>Choisies toutes les 20 min parmi les médias reconnus (Médias24, Boursenews, L’Économiste, Challenge, AMMC… ; Reuters, Les Echos, Boursorama…), 3 derniers jours, sans doublons. Ce ne sont pas des conseils.</small>';
+      '<small>Choisies toutes les 20 min parmi les médias reconnus (Médias24, Boursenews, L’Économiste, Challenge, AMMC… ; Reuters, Bloomberg, Financial Times, Wall Street Journal, New York Times, CNBC, Les Echos…), 3 derniers jours, sans doublons. Titres étrangers traduits automatiquement ; l’article complet peut être payant. Ce ne sont pas des conseils.</small>';
   }
   function vMNews() {
     chargerMarcheNews();
@@ -3163,6 +3165,16 @@
   var DRAPEAU = { US: '🇺🇸', UE: '🇪🇺', MA: '🇲🇦' };
   function heureMaroc(t) { return new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }).replace(':', ' h '); }
   function jourMaroc(t) { return new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Africa/Casablanca' }); }
+  /* mc-69 : trois cases réel / prévu / précédent. Le réel arrive du facteur dès sa publication officielle. */
+  function chiffreCal(v) {
+    return String(v || '').replace(/^<|\|.*$/g, '').replace(/^([+-]?)([\d.]+)K$/, function (m, g, x) { return g + String(Math.round(+x * 1000)).replace(/\B(?=(\d{3})+$)/g, ' '); })
+      .replace(/\.(?=\d)/g, ',').replace(/\s*%/, ' %').replace(/^-/, '−').replace(/M$/, ' M').replace(/B$/, ' Md');
+  }
+  function casesCal(e) {
+    if (!e.reel && !e.prev && !e.avant) return '';
+    var une = function (nom, v, cls) { return '<span class="' + (cls || '') + '"><small>' + nom + '</small><b>' + (v ? esc(chiffreCal(v)) : '…') + '</b></span>'; };
+    return '<span class="cal-cases">' + une('Réel', e.reel, e.reel ? 'reel' : '') + (e.prev ? une('Prévu', e.prev) : '') + (e.avant ? une('Précédent', e.avant) : '') + '</span>';
+  }
   function vCalendrier() {
     chargerCal();
     var r = lireCache('bless-cal');
@@ -3174,13 +3186,12 @@
       (jours.length ? jours.map(function (j) {
         return '<h3 class="mn-titre">' + j.charAt(0).toUpperCase() + j.slice(1) + '</h3><div class="boite large cal">' + par[j].map(function (e) {
           var passe = Date.parse(e.t) < maintenant - 3600000;
-          var chiffres = (e.prev ? 'prévu ' + esc(e.prev) : '') + (e.prev && e.avant ? ' · ' : '') + (e.avant ? 'avant ' + esc(e.avant) : '');
-          return '<div class="cal-ligne' + (passe ? ' passe' : '') + '"><span class="cal-h">' + heureMaroc(e.t) + '</span><span class="cal-d">' + (DRAPEAU[e.z] || '') + '</span>' +
-            '<span class="cal-n"><b>' + esc(e.n) + '</b>' + (chiffres ? '<small>' + chiffres + '</small>' : '') + '</span><span class="etoiles">★★★</span></div>';
+          return '<div class="cal-ligne' + (passe && !e.reel ? ' passe' : '') + '"><span class="cal-h">' + heureMaroc(e.t) + '</span><span class="cal-d">' + (DRAPEAU[e.z] || '') + '</span>' +
+            '<span class="cal-n"><b>' + esc(e.n) + '</b>' + '</span><span class="etoiles">★★★</span>' + casesCal(e) + '</div>';
         }).join('') + '</div>';
       }).join('') : '<div class="boite large"><small>Aucun événement 3 étoiles pour le moment.</small></div>') +
       (aMaroc ? '' : '<div class="note">🇲🇦 Maroc : Bank Al-Maghrib n’a pas encore publié les dates 2027 de son Conseil (taux directeur). Elles seront ajoutées dès leur publication. Les grandes news marocaines restent dans Finances.</div>') +
-      '<small>Chiffres américains et européens (inflation, emploi, PIB…) : ForexFactory, publiés chaque dimanche pour la semaine qui commence ; « prévu » = prévision des économistes. Réunions de la Fed et de la BCE : calendriers officiels 2027 (federalreserve.gov, ecb.europa.eu), heure de l’annonce. Ce ne sont pas des conseils.</small>' + retour());
+      '<small>Chiffres américains et européens (inflation, emploi, PIB…) : ForexFactory, publiés chaque dimanche pour la semaine qui commence ; « prévu » = prévision des économistes. Le chiffre réel vient de l’organisme officiel quand il est lisible (BEA, BLS, Fed, BCE) ; au Maroc, de deux journaux d’accord entre eux. Réunions de la Fed et de la BCE : calendriers officiels 2027 (federalreserve.gov, ecb.europa.eu), heure de l’annonce. Ce ne sont pas des conseils.</small>' + retour());
   }
   /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
   var coteAt = 0;
