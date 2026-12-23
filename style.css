@@ -1178,3 +1178,35 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 .par-version { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); min-height: 48px; }
 .par-version small { color: var(--second); }
 .par-form input { min-height: 44px; font-size: 16px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); width: 100%; box-sizing: border-box; }
+/* Lecture à voix haute */
+.lv-ecouter svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.lv-ecouter { display: grid; place-items: center; }
+@media (max-width: 400px) { .lv-haut { gap: 1px; } .lv-haut .lv-b { min-width: 36px; padding: 0 4px; } }
+.lv-feuille { position: relative; display: inline-block; }
+.lv-lu-c { position: absolute; inset: 0; pointer-events: none; }
+.lv-lu-c i { position: absolute; background: #ffd84d; opacity: .42; border-radius: 3px; mix-blend-mode: multiply; }
+.lv-lect { flex: none; padding: 8px 12px 10px; background: rgba(127,127,127,.12); border-top: 1px solid rgba(127,127,127,.3); }
+.lv-info2 { text-align: center; font-size: 13px; padding: 2px 0 8px; } .lv-info2[hidden] { display: none; }
+.lv-lect-r { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; justify-items: center; gap: 14px; }
+.lv-lect button { border: 0; background: none; min-width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 17px; cursor: pointer; padding: 0; }
+.lv-lect-r > :first-child { justify-self: start; } .lv-lect-r > .lv-lg { justify-self: end; font-size: 13px; }
+.lv-lect svg { width: 24px; height: 24px; fill: currentColor; }
+.lv-calque .lv-gros { width: 52px; height: 52px; border-radius: 50%; background: #b9ab5b; color: #1b1b10; }
+.lv-lect-c { display: flex; gap: 8px; margin-top: 6px; }
+.lv-lect-c button { flex: 1; display: block; min-width: 0; font-size: 13px; border: 1px solid rgba(127,127,127,.5); border-radius: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
+.lv-panneau.lv-grand { max-height: none; position: absolute; inset: 0; z-index: 4; border: 0; padding: calc(10px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); background: #fbf8ef; }
+.lv-calque[data-theme=sepia] .lv-grand { background: #f1e4c8; } .lv-calque[data-theme=sombre] .lv-grand { background: #17170f; }
+.lv-grand > * { flex: none; } .lv-grand h4 { margin: 10px 0 0; font-size: 13px; opacity: .8; }
+.lv-grand small { color: inherit; }
+.lv-pt { display: flex; align-items: center; font-size: 18px; } .lv-pt [data-ferme] { margin-left: auto; }
+.lv-note { margin: 0; padding: 9px 12px; border-radius: 12px; background: rgba(185,171,91,.3); font-size: 14px; }
+.lv-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.lv-seg > * { flex: 1; min-width: 46px; min-height: 42px; padding: 0 4px; border: 1px solid rgba(127,127,127,.5); border-radius: 11px; background: none; color: inherit; font-size: 14px; text-align: center; }
+.lv-calque .lv-seg .actif, .lv-calque .lv-or { background: #b9ab5b; color: #1b1b10; border-color: transparent; font-weight: 700; }
+.lv-seg select option { color: #222; background: #fff; }
+.lv-voix { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; border-radius: 13px; background: rgba(127,127,127,.13); }
+.lv-voix.actif { outline: 2px solid #b9ab5b; }
+.lv-voix-c { flex: 1; min-width: 0; min-height: 44px; text-align: left; border: 0; background: none; padding: 5px 0; font-size: 15px; overflow-wrap: anywhere; }
+.lv-p { flex: none; min-height: 38px; padding: 0 12px; border: 1px solid rgba(127,127,127,.6); border-radius: 11px; background: none; font-size: 13px; }
+.lv-or { display: block; min-height: 46px; line-height: 46px; padding: 0 12px; border: 0; border-radius: 13px; font-size: 15px; text-align: center; cursor: pointer; }
+.lv-calque.lv-plein .lv-lect { display: none; }

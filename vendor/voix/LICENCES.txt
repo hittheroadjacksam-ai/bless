@@ -1,0 +1,6 @@
+Moteur des voix importées (lecture des livres à voix haute), utilisé tel quel :
+- onnxruntime-web 1.31.1 — Microsoft — licence MIT — https://github.com/microsoft/onnxruntime
+- piper_phonemize (paquet @diffusionstudio/piper-wasm 1.0.0) — licence MIT — https://github.com/rhasspy/piper-phonemize
+  Il contient espeak-ng et ses données — licence GPL-3.0-or-later — https://github.com/espeak-ng/espeak-ng
+Les voix ne sont pas dans ce dépôt : chaque appareil les télécharge chez leur éditeur
+(https://huggingface.co/rhasspy/piper-voices), chacune avec sa propre licence.
