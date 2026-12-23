@@ -1210,3 +1210,10 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 .lv-p { flex: none; min-height: 38px; padding: 0 12px; border: 1px solid rgba(127,127,127,.6); border-radius: 11px; background: none; font-size: 13px; }
 .lv-or { display: block; min-height: 46px; line-height: 46px; padding: 0 12px; border: 0; border-radius: 13px; font-size: 15px; text-align: center; cursor: pointer; }
 .lv-calque.lv-plein .lv-lect { display: none; }
+
+/* ---------- mc-57 : l’image du morceau en fond du lecteur. En faisant défiler, seule la partie basse (titre et boutons) reste collée en haut. ---------- */
+.lecteur.compact.avec-image { padding-top: 120px; top: calc(env(safe-area-inset-top, 0px) + 6px - 111px); }
+.lecteur.compact.avec-image .lect-fond { inset: 0; filter: none; transform: none; background-position: center 30%; }
+.lecteur.compact.avec-image .lect-fond::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(5,12,35,.05), rgba(5,12,35,.5) 45%, rgba(5,12,35,.88)); }
+.lecteur.compact.avec-image .lect-titre, .lecteur.compact.avec-image .lect-t { text-shadow: 0 1px 6px #000; }
+.lecteur.compact.avec-image .lect-titre small, .lecteur.compact.avec-image .lect-t { color: rgba(255,255,255,.92); }

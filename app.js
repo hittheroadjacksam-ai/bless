@@ -1460,8 +1460,9 @@
     if (POCH[id] !== undefined) return POCH[id];
     POCH[id] = '';
     Sons.lire('pochette:' + id).then(function (b) {
-      if (!b) return;
-      POCH[id] = URL.createObjectURL(b);
+      var s = b ? null : sonId(id);
+      if (!b && !(s && s.imgUrl)) return;
+      POCH[id] = b ? URL.createObjectURL(b) : s.imgUrl;
       if (!pochAttente) pochAttente = setTimeout(function () { pochAttente = null; var a = document.activeElement; if (/^(musique|album|coran)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 60);
     }).catch(function () {});
     return '';
@@ -1470,6 +1471,34 @@
     return Sons.reduire(img).then(function (b) {
       if (!b) throw new Error('image');
       return Sons.garder('pochette:' + id, b).then(function () { if (POCH[id]) URL.revokeObjectURL(POCH[id]); POCH[id] = URL.createObjectURL(b); });
+    });
+  }
+  /* mc-57 : l’image du morceau ouvert, cherchée toute seule s'il n'en a pas. Seuls le titre et l'artiste partent. x.img = 'morceau' | 'artiste' | 'rien'. */
+  var IMG = { id: null, echec: {} };
+  function imageChercher(x) {
+    if (IMG.id || x.img || x.genre !== 'musique' || navigator.onLine === false || Date.now() - (IMG.echec[x.id] || 0) < 600000) return;
+    IMG.id = x.id;
+    Sons.lire('pochette:' + x.id).then(function (b) {
+      if (b) { x.img = 'perso'; save(); return; }   /* il a déjà une image : on n'y touche jamais */
+      return Paroles.image(x).then(function (r) {
+        var y = sonId(x.id); if (!y) return;
+        if (!r) { y.img = 'rien'; save(); return; }
+        return fetch(r.url).then(function (rep) { if (!rep.ok) throw new Error('image'); return rep.blob(); }).then(function (b) {
+          return Sons.lire('pochette:' + y.id).then(function (deja) { if (!deja && sonId(y.id)) return poserPochette(y.id, b); });
+        }).catch(function () {   /* l'image ne se laisse pas enregistrer : on la montre depuis chez Apple, si elle s'affiche bien */
+          return new Promise(function (oui, non) { var im = new Image(); im.onload = oui; im.onerror = non; im.src = r.url; }).then(function () {
+            var z = sonId(x.id); if (z && !POCH[z.id]) { z.imgUrl = r.url; POCH[z.id] = r.url; }
+          });
+        }).then(function () {
+          y = sonId(x.id); if (!y) return;
+          y.img = r.sorte;
+          if (r.sorte === 'morceau' && !y.titre) { y.nom = y.titre = r.titre.slice(0, 80); y.artiste = r.artiste.slice(0, 60); }
+          save();
+        });
+      });
+    }).catch(function () { IMG.echec[x.id] = Date.now(); }).then(function () {
+      IMG.id = null;
+      var a = document.activeElement; if (/^(musique|album)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range')) render();
     });
   }
   /* Reconnaître la sourate d'une récitation d'après son nom ou son titre (ex. « 001.mp3 », « Sourate Al-Baqara », « سورة الكهف »). */
@@ -1683,7 +1712,8 @@
     var x = (state.sons || []).filter(function (s) { return s.id === e.id; })[0] || { nom: '…' };
     /* mc-37 : lecteur compact, collé en haut pendant qu'on fait défiler la liste ; la pochette du morceau en fond (floutée, assombrie). */
     var img = g === 'musique' && x.id ? pochetteSon(x.id) : '';
-    return '<div class="lecteur compact" role="region" aria-label="Lecteur">' + (img ? '<span class="lect-fond" style="background-image:url(' + img + ')" aria-hidden="true"></span>' : '') +
+    if (g === 'musique' && x.id && !img && !x.img) imageChercher(x);
+    return '<div class="lecteur compact' + (img ? ' avec-image' : '') + '" role="region" aria-label="Lecteur">' + (img ? '<span class="lect-fond" style="background-image:url(' + img + ')" aria-hidden="true"></span>' : '') +
       '<div class="lect-ligne">' + (img ? '<img class="lect-poch" src="' + img + '" alt="">' : '<span class="lect-poch vide" aria-hidden="true"><span class="lect-onde' + (e.joue ? ' on' : '') + '"><i></i><i></i><i></i></span></span>') +
         '<div class="lect-titre"><b dir="auto">' + esc(x.nom) + '</b><small dir="auto">' + (x.artiste ? esc(x.artiste) : (g === 'coran' ? 'Coran' : 'Musique')) + '</small></div>' +
         '<small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small></div>' +
@@ -3515,7 +3545,7 @@
       var x = sonId(ui.parChoix), t = document.getElementById('par-titre').value.trim(), a = document.getElementById('par-artiste').value.trim();
       if (!x || !t) return;
       x.nom = x.titre = t; if (a) x.artiste = a; else delete x.artiste;
-      delete x.par; delete PAR.lu[x.id]; ui.parChoix = null; save();
+      delete x.par; delete PAR.lu[x.id]; ui.parChoix = null; if (x.img === 'rien') delete x.img; save();
       if (document.activeElement) document.activeElement.blur();
       parolesLancer([x.id]); render();
     },

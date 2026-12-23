@@ -188,8 +188,38 @@ var Paroles = (function () {
     if (!ok) return { etat: 'doute', choix: l, i: 0, decal: null };
     return { etat: 'ok', choix: l, i: b, part: Math.round(c.part * 100), decal: f.lignes && c.decal !== null && Math.abs(c.decal) > 0.8 ? Math.round(c.decal * 10) / 10 : 0 };
   }
+  /* ---------- mc-57 : le vrai nom et l'image du morceau (recherche de musique d'Apple, gratuite, sans compte) ----------
+     Rend { url, titre, artiste, album, sorte: 'morceau' } si le morceau est bien reconnu, { url, sorte: 'artiste' } s'il n'y a qu'une pochette du même artiste, ou null. */
+  function apple(terme, artiste) {
+    return fetch('https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=' + (artiste ? 5 : 15) + (artiste ? '&attribute=artistTerm' : '') + '&term=' + encodeURIComponent(terme)).then(function (r) {
+      if (!r.ok) throw new Error('Apple ' + r.status);
+      return r.json();
+    }).then(function (d) { return (d.results || []).filter(function (x) { return /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[\w\/.%:,@+-]+$/.test(x.artworkUrl100 || ''); }); });
+  }
+  function grande(u) { return u.replace(/\/\d+x\d+bb\./, '/600x600bb.'); }
+  function meilleur(l, ps, duree) {
+    var best = null, note = 0;
+    l.forEach(function (d) { ps.forEach(function (p) {
+      var st = ressemble(p.titre, nettoyer(d.trackName)), sa = p.artiste ? ressemble(p.artiste, d.artistName) : 0, ec = duree && d.trackTimeMillis ? Math.abs(duree - d.trackTimeMillis / 1000) : 99;
+      if (st < 0.75 || (p.artiste ? sa < 0.6 : ec > 3)) return;   /* sans artiste, la durée doit tomber juste */
+      var n = st * 3 + sa * 3 + (ec <= 3 ? 2 : ec <= 10 ? 1 : 0);
+      if (n > note) { note = n; best = d; }
+    }); });
+    return best;
+  }
+  function image(x) {
+    var ps = pistes(x); if (!ps.length) return Promise.resolve(null);
+    return apple((ps[0].titre + ' ' + ps[0].artiste).trim()).then(function (l) {
+      var d = meilleur(l, ps, x.duree);
+      if (d) return { url: grande(d.artworkUrl100), titre: d.trackName, artiste: d.artistName, album: d.collectionName || '', sorte: 'morceau' };
+      if (!ps[0].artiste) return null;
+      function meme(l) { return l.filter(function (d) { return ressemble(ps[0].artiste, d.artistName) >= 0.6; }).sort(function (a, b) { return ressemble(ps[0].artiste, b.artistName) - ressemble(ps[0].artiste, a.artistName); })[0]; }
+      var a = meme(l);
+      return (a ? Promise.resolve(a) : apple(ps[0].artiste, true).then(meme)).then(function (a) { return a ? { url: grande(a.artworkUrl100), sorte: 'artiste' } : null; });
+    });
+  }
   /* La ligne chantée à la seconde t (-1 avant la première). */
   function actuelle(lg, t, decal) { var n = -1; t -= decal || 0; for (var i = 0; i < lg.length && lg[i][0] <= t + 0.25; i++) n = i; return n; }
-  return { trouver: trouver, actuelle: actuelle, _: { mots: mots, os: os, comparer: comparer, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
+  return { trouver: trouver, image: image, actuelle: actuelle, _: { mots: mots, os: os, comparer: comparer, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
 })();
 if (typeof module !== 'undefined') module.exports = Paroles;
