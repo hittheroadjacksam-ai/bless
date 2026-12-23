@@ -1242,3 +1242,8 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 @container (max-height: 126px) { .mini-temps, .mini-direct { display: none; } .mini-txt b { -webkit-line-clamp: 1; } .mini-img { width: 36px; height: 36px; } }
 /* livre rangé pendant que la voix continue */
 .lv-calque.lv-cache { visibility: hidden; pointer-events: none; z-index: -1; }
+.lv-dit { position: sticky; top: 0; z-index: 1; background: #b9ab5b; color: #1b1b10; } .lv-dit[hidden] { display: none; }
+.lv-lect-c button { flex: 1 1 100%; } .lv-lect-c { flex-wrap: wrap; }
+.lv-vit { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.lv-vit input[type=range] { flex: 1; min-width: 0; height: 40px; margin: 0; accent-color: #b9ab5b; touch-action: pan-y; }
+.lv-lect-c .lv-vit button { flex: none; min-width: 62px; font-weight: 700; font-variant-numeric: tabular-nums; border: 0; }

@@ -4,7 +4,7 @@
 var Voix = (function () {
   'use strict';
   var LANGUES = { fr: 'Français', ar: 'العربية', en: 'English', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', nl: 'Nederlands', tr: 'Türkçe', ru: 'Русский', el: 'Ελληνικά', he: 'עברית', zh: '中文', ja: '日本語', ko: '한국어' };
-  var VITESSES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+  var VMIN = 0.25, VMAX = 3;   /* vitesse : une barre à glisser, par pas de 0,05 */
   var SOURCE = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/';
   var CATALOGUE = [
     { id: 'fr_FR-siwis-medium', nom: 'Siwis', qui: 'français, femme', lang: 'fr', d: 'fr/fr_FR/siwis/medium/', t: 63201294 },
@@ -154,14 +154,18 @@ var Voix = (function () {
     c.dernier = t;
   }
   /* L'iPhone ne laisse sortir un son qu'à la suite d'un toucher : on réveille les deux lecteurs dans le toucher même. */
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
   function reveiller() {
-    try { if (synth && !synth.speaking) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch (e) { /* rien */ }
+    /* Le blanc muet n'est utile que là : sur PC, certaines voix ne finissent jamais de « dire » un blanc et bloquent toute la suite. */
+    try { if (IOS && synth && !synth.speaking) { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch (e) { /* rien */ }
     try {
       if (!silence) silence = URL.createObjectURL(wav(new Int16Array(800), 8000));
       var a = lecteurSon(); if (a.paused) { a.src = silence; var p = a.play(); if (p && p.catch) p.catch(function () {}); }
     } catch (e) { /* rien */ }
   }
   function prefs() { var r = S.o.reglages; if (!r.voix) r.voix = {}; if (!r.vitesses) r.vitesses = {}; return r; }
+  function fois(x) { return String(Math.round(x * 100) / 100).replace('.', ',') + '×'; }
+  function changerVitesse(x) { x = Math.round(Math.max(VMIN, Math.min(VMAX, x)) * 20) / 20; if (x === vitesse()) return maj(); prefs().vitesses[S.lang] = x; S.o.regle(prefs()); reprendre(); }
   function vitesse() { return prefs().vitesses[S.lang] || 1; }
   /* La voix choisie pour cette langue ; sinon une voix importée ; sinon celle de l'appareil. */
   function voixCourante() {
@@ -173,7 +177,11 @@ var Voix = (function () {
     t = t || tel.filter(function (x) { return x.default; })[0] || tel[0];
     return t ? { sorte: 'tel', v: t, cle: 'tel:' + t.voiceURI, nom: t.name.replace(/\s*\(.*$/, '') } : null;
   }
-  function dit(t) { if (!S) return; S.info.textContent = t || ''; S.info.hidden = !t; prevenir(); }
+  function dit(t) {
+    if (!S) return; S.info.textContent = t || ''; S.info.hidden = !t;
+    var n = S.pan.hidden ? null : S.pan.querySelector('[data-dit]'); if (n) { n.textContent = t || ''; n.hidden = !t; }   /* le panneau cache la barre */
+    prevenir();
+  }
   /* Le petit lecteur d'Aujourd'hui suit la voix quand le livre est rangé. */
   var ecouteurs = [];
   function prevenir() { ecouteurs.forEach(function (f) { try { f(); } catch (e) { /* écran fermé */ } }); }
@@ -183,7 +191,7 @@ var Voix = (function () {
     S.bar.querySelector('[data-x=jouer]').innerHTML = S.joue ? PAUSE : LIRE;
     S.bar.querySelector('[data-x=jouer]').setAttribute('aria-label', S.joue ? 'Pause' : 'Lire à voix haute');
     S.bar.querySelector('[data-x=voix]').innerHTML = 'Voix : <b>' + esc(v ? v.nom : 'aucune') + '</b>';
-    S.bar.querySelector('[data-x=vit]').innerHTML = 'Vitesse : <b>' + String(vitesse()).replace('.', ',') + '×</b>';
+    var g = S.bar.querySelector('[data-vitesse]'); if (!S.glisse) { g.value = vitesse(); S.bar.querySelector('[data-x=un]').textContent = fois(vitesse()); }
     S.bar.querySelector('[data-x=lang]').innerHTML = '<b>' + esc(nomLangue(S.lang)) + '</b>';
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = S.joue ? 'playing' : 'paused';
     prevenir();
@@ -286,8 +294,7 @@ var Voix = (function () {
     var v = voixCourante(), cle = v && v.cle, tel = voixTel(S.lang), imp = S.importees.filter(function (x) { return x.lang === S.lang; });
     var principales = ['fr', 'ar', 'en'], autre = principales.indexOf(S.lang) < 0;
     function ligne(c, nom, sous) { return '<div class="lv-voix' + (c === cle ? ' actif' : '') + '"><button class="lv-voix-c" data-voix="' + esc(c) + '" aria-pressed="' + (c === cle) + '">' + esc(nom) + '<small>' + esc(sous) + (c === cle ? ' · choisie' : '') + '</small></button><button class="lv-p" data-essai="' + esc(c) + '">Essayer</button></div>'; }
-    ouvrirPan('<b class="lv-pt">Voix et vitesse<button class="lv-b" data-ferme aria-label="Fermer">✕</button></b>' + (note ? '<p class="lv-note">' + esc(note) + '</p>' : '') +
-      '<h4>Vitesse</h4><div class="lv-seg">' + VITESSES.map(function (x) { return '<button data-vit="' + x + '"' + (x === vitesse() ? ' class="actif"' : '') + '>' + String(x).replace('.', ',') + '×</button>'; }).join('') + '</div>' +
+    ouvrirPan('<b class="lv-pt">Voix<button class="lv-b" data-ferme aria-label="Fermer">✕</button></b>' + (note ? '<p class="lv-note">' + esc(note) + '</p>' : '') + '<p class="lv-note lv-dit" data-dit role="status" hidden></p>' +
       '<h4>Langue du livre</h4><div class="lv-seg">' + principales.map(function (l) { return '<button data-lang="' + l + '"' + (l === S.lang ? ' class="actif"' : '') + '>' + LANGUES[l] + '</button>'; }).join('') +
       '<select data-langs aria-label="Autre langue"' + (autre ? ' class="actif"' : '') + '><option value="">Autre</option>' + Object.keys(LANGUES).filter(function (l) { return principales.indexOf(l) < 0; }).map(function (l) { return '<option value="' + l + '"' + (l === S.lang ? ' selected' : '') + '>' + LANGUES[l] + '</option>'; }).join('') + '</select></div>' +
       '<h4>Voix de cet appareil</h4>' + (tel.length ? tel.map(function (x) { return ligne('tel:' + x.voiceURI, x.name, x.lang + ' · rien à télécharger'); }).join('') : '<small>Aucune voix en ' + esc(nomLangue(S.lang)) + ' sur cet appareil.</small>') +
@@ -325,10 +332,9 @@ var Voix = (function () {
     if ('ferme' in d) S.pan.hidden = true;
     else if ('retour' in d) panVoix();
     else if ('import' in d) { S.sure = null; panImport(); }
-    else if (d.vit) { prefs().vitesses[S.lang] = +d.vit; S.o.regle(prefs()); reprendre(); garderPlace(panVoix); }
     else if (d.lang) changerLangue(d.lang);
     else if (d.voix) { choisir(d.voix); reprendre(); garderPlace(panVoix); }
-    else if (d.essai) { choisir(d.essai); essayer(); garderPlace(panVoix); }
+    else if (d.essai) { choisir(d.essai); garderPlace(panVoix); essayer(); }
     else if (d.tel) {
       var c = CATALOGUE.filter(function (x) { return x.id === d.tel; })[0]; charge[c.id] = 0; garderPlace(panImport);
       telecharger(c, function (p) { charge[c.id] = p; var z = S && S.pan.querySelector('[data-av="' + c.id + '"]'); if (z) z.textContent = p + ' %'; })
@@ -346,17 +352,39 @@ var Voix = (function () {
   }
   function changerLangue(l) { S.lang = l; S.o.livre.langue = l; S.o.regle(prefs()); reprendre(); garderPlace(panVoix); }
   var EXEMPLE = { fr: 'Bonjour. Voici la voix qui te lira ce livre.', ar: 'السلام عليكم. هذا هو الصوت الذي سيقرأ لك الكتاب.', en: 'Hello. This is the voice that will read your book.', es: 'Hola. Esta es la voz que leerá tu libro.', de: 'Hallo. Diese Stimme liest dir das Buch vor.', it: 'Ciao. Questa è la voce che leggerà il tuo libro.' };
-  /* « Essayer » : une phrase d'exemple, puis silence. */
+  /* « Essayer » : une phrase d'exemple, puis silence. Le panneau dit toujours ce qui se passe. */
   function essayer() {
-    pause(); Sons.pause(); reveiller(); maj();
+    pause(); Sons.pause(); maj();
     var v = voixCourante(), texte = EXEMPLE[S.lang] || (S.liste && S.liste[0] && S.liste[0].texte) || S.o.livre.titre, j = S.jeton;
-    if (v.sorte === 'tel') { son.pause(); var u = S.u = new SpeechSynthesisUtterance(texte); u.voice = v.v; u.lang = v.v.lang; u.rate = vitesse(); setTimeout(function () { if (S && j === S.jeton) synth.speak(u); }, 80); return; }
-    dit('Je prépare la voix…');
+    function ici() { return S && j === S.jeton && !S.joue; }
+    if (!v) { dit('Cette voix n’est plus sur cet appareil.'); return; }
+    if (v.sorte === 'tel') { dit('Un instant…'); parler(1); return; }
+    reveiller(); dit(ouvrier ? 'Je prépare la voix…' : 'Je prépare la voix… La première fois, cela peut prendre une minute.');
     calculer(texte, v.v, vitesse()).then(function (x) {
-      if (!S || j !== S.jeton) return;
-      dit(''); var a = lecteurSon(); a.src = x.url; a.play().catch(function () {});
-      setTimeout(function () { if (S && j === S.jeton && !S.joue) a.pause(); URL.revokeObjectURL(x.url); }, x.fin * 1000 + 400);
-    }).catch(function (e) { if (S && j === S.jeton) dit(e.message === 'annule' ? '' : 'Cette voix n’a pas pu parler sur cet appareil.'); });
+      if (!ici()) return;
+      var a = lecteurSon(); a.src = x.url;
+      return a.play().then(function () {
+        dit('🔊 ' + v.nom + ' parle. Rien entendu ? Vérifie le volume.');
+        setTimeout(function () { if (ici()) { a.pause(); dit(''); } URL.revokeObjectURL(x.url); }, x.fin * 1000 + 400);
+      });
+    }).catch(function (e) { if (ici()) dit(e.message === 'annule' ? '' : e.name === 'NotAllowedError' ? 'La voix est prête. Touche « Essayer » encore une fois.' : 'Cette voix n’a pas pu parler sur cet appareil.'); });
+    /* Voix de l'appareil : tout de suite dans le toucher ; sans réponse, un second essai, puis un message clair. */
+    function parler(essai) {
+      var u = S.u = new SpeechSynthesisUtterance(texte), parti = false;
+      u.voice = v.v; u.lang = v.v.lang; u.rate = vitesse();
+      u.onstart = function () { parti = true; clearTimeout(S && S.garde); if (ici()) dit('🔊 ' + v.nom + ' parle. Rien entendu ? Vérifie le volume.'); };
+      u.onend = function () { if (S && S.u === u && ici()) { clearTimeout(S.garde); dit(''); } };
+      u.onerror = function (e) { if (S && S.u === u && ici() && !/interrupted|canceled/.test(e.error || '')) rate(); };
+      function rate() {
+        clearTimeout(S.garde); S.u = null;
+        try { synth.cancel(); } catch (e) { /* rien */ }
+        if (essai < 2) return setTimeout(function () { if (ici()) parler(2); }, 250);
+        dit(v.v.localService === false ? 'Cette voix passe par internet et ne répond pas. Essaie-en une autre.' : 'Cette voix ne répond pas sur cet appareil. Essaie-en une autre.');
+      }
+      function va() { if (!ici()) return; try { synth.resume(); } catch (e) { /* rien */ } synth.speak(u); }
+      if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(va, 120); } else va();
+      clearTimeout(S.garde); S.garde = setTimeout(function () { if (!parti && ici()) rate(); }, 3500);
+    }
   }
 
   /* o = { livre, reglages, regle } ; lec = { phrases(depuisPage, langue), suite(sens), montrer(ref), effacer(), texte(), langue() } */
@@ -364,16 +392,20 @@ var Voix = (function () {
     if (S) { if (S.joue) pause(); else jouer(); return; }
     var bar = document.createElement('div'); bar.className = 'lv-lect';
     bar.innerHTML = '<div class="lv-info2" role="status" hidden></div><div class="lv-lect-r"><button data-x="ferme" aria-label="Arrêter la lecture à voix haute">✕</button><button data-x="avant" aria-label="Phrase précédente">' + svg('M6 5h2v14H6zM20 5v14L9 12z') + '</button><button data-x="jouer" class="lv-gros"></button><button data-x="apres" aria-label="Phrase suivante">' + svg('M16 5h2v14h-2zM4 5v14l11-7z') + '</button><button data-x="lang" class="lv-lg"></button></div>' +
-      '<div class="lv-lect-c"><button data-x="voix"></button><button data-x="vit"></button></div>';
+      '<div class="lv-lect-c"><button data-x="voix"></button><div class="lv-vit"><span>Vitesse</span><input type="range" data-vitesse min="' + VMIN + '" max="' + VMAX + '" step="0.05" aria-label="Vitesse de la voix"><button data-x="un" title="Revenir à 1×" aria-label="Revenir à la vitesse normale"></button></div></div>';
     zone.after(bar);
     S = { o: o, lec: lec, bar: bar, pan: pan, info: bar.firstChild, lang: o.livre.langue || 'fr', importees: [], prets: {}, jeton: 0, i: 0, liste: null, joue: false };
     var s = S;
+    /* pendant qu'on glisse, on montre le chiffre ; la voix change quand on lâche */
+    var barre = bar.querySelector('[data-vitesse]');
+    barre.addEventListener('input', function () { if (S) { S.glisse = true; bar.querySelector('[data-x=un]').textContent = fois(+barre.value); } });
+    barre.addEventListener('change', function () { if (S) { S.glisse = false; changerVitesse(+barre.value); } });
     bar.onclick = function (ev) {
       var b = ev.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x;
       if (x === 'jouer') { if (S.joue) pause(); else jouer(); }
       else if (x === 'avant') sauter(-1); else if (x === 'apres') sauter(1);
-      else if (x === 'ferme') fermer();
-      else if (!pan.hidden && pan.querySelector('[data-vit]')) pan.hidden = true; else panVoix();
+      else if (x === 'ferme') fermer(); else if (x === 'un') changerVitesse(1);
+      else if (!pan.hidden && pan.querySelector('[data-essai],[data-import]')) pan.hidden = true; else panVoix();
     };
     S.attente = Promise.all([voixImportees(), o.livre.langue ? null : Promise.all([lec.texte(), lec.langue()]).then(function (r) { return langue(r[0], r[1]); }).catch(function () { return 'fr'; })]).then(function (r) {
       if (S !== s) return; s.importees = r[0]; if (r[1]) s.lang = r[1]; maj();

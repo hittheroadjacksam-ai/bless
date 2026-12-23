@@ -337,9 +337,9 @@ var Livres = (function () {
     haut.append(titre, ecouter(o, lecture, zone, pan),
       bouton('☰', 'Chapitres', function () {
         if (!book) return;
-        book.loaded.navigation.then(function (nav) {
+        book.loaded.navigation.then(function (table) {
           var l = [], plat = function (it, n) { it.forEach(function (c) { l.push({ href: c.href, label: c.label.trim(), n: n }); if (c.subitems) plat(c.subitems, n + 1); }); };
-          plat(nav.toc || [], 0);
+          plat(table.toc || [], 0);
           panneau(pan, '<b>Chapitres</b>' + (l.length ? l.map(function (c, i) { return '<button class="lv-l" style="padding-left:' + (10 + c.n * 14) + 'px" data-c="' + i + '">' + esc(c.label) + '</button>'; }).join('') : '<small>Ce livre n’a pas de table des matières.</small>') + listeMarques(o));
           pan.onclick = function (ev) {
             var c = ev.target.closest('[data-c]'), m = ev.target.closest('[data-m]');
