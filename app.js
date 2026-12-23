@@ -1789,10 +1789,42 @@
       if (NOM.id === id) { NOM.i = i; NOM.etat = ''; }
     }).catch(function () { if (n === NOM.n) NOM.etat = 'photo'; }).then(function () { if (/^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
   }
+  /* ---------- mc-62 : minuteur de sommeil, pour tous les sons (musique, Coran, radio, voix des livres) ----------
+     Écran verrouillé, l'iPhone endort les horloges des pages web : on vérifie donc aussi à chaque avancée du son lui-même. */
+  var MIN = { fin: 0, min: 0, vu: '', amis: [] };
+  function minTexte() { if (Sons.etat().finPiste) return 'À la fin'; if (!MIN.fin) return ''; var m = Math.max(1, Math.ceil((MIN.fin - Date.now()) / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + ('0' + m % 60).slice(-2); }
+  function minDire() { MIN.vu = minTexte(); MIN.amis.forEach(function (f) { try { f(MIN.vu); } catch (e) { /* écran fermé */ } }); }
+  function minRegler(m) { m = Math.max(0, +m || 0); Sons.finPiste(false); MIN.min = m; MIN.fin = m ? Date.now() + m * 60000 : 0; minDire(); }
+  function minVerif() {
+    if (MIN.fin && Date.now() >= MIN.fin) {
+      MIN.fin = MIN.min = 0; ui.minOuvert = false;
+      if (Sons.etat().joue) Sons.pause();
+      if ((Voix.etat() || {}).joue) Voix.pause();
+      minDire(); if (/^(main|coran|musique|album|radio)$/.test(ui.view) && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) render();
+      return;
+    }
+    var t = minTexte(); if (t === MIN.vu) return;
+    minDire(); var b = document.getElementById('min-t'); if (b) { b.textContent = t || 'Minuteur'; b.parentNode.classList.toggle('on', !!t); }
+  }
+  setInterval(minVerif, 5000);
+  document.addEventListener('timeupdate', minVerif, true);
+  document.addEventListener('visibilitychange', minVerif);
+  window.Minuteur = { texte: minTexte, regler: function (m) { minRegler(m); }, ecouter: function (f) { MIN.amis.push(f); } };
+  function minBouton() {
+    var t = minTexte();
+    return '<button data-act="minouvrir" class="' + (t ? 'on' : '') + '" aria-label="Minuteur de sommeil' + (t ? ', ' + t : '') + '" aria-expanded="' + !!ui.minOuvert + '"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg><span id="min-t">' + (t || 'Minuteur') + '</span></button>';
+  }
+  function minCadre(g) {
+    if (!ui.minOuvert) return '';
+    var fp = Sons.etat().finPiste;
+    return '<div class="boite large mn"><b>Arrêter le son dans…</b><div class="mn-g">' + [[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h']].map(function (o) { return '<button data-act="minregler" data-arg="' + o[0] + '" class="' + (MIN.fin && MIN.min === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') +
+      (g === 'radio' ? '' : '<button class="l' + (fp ? ' on' : '') + '" data-act="minregler" data-arg="fin">À la fin ' + (g === 'coran' ? 'de la récitation' : 'du morceau') + '</button>') +
+      (minTexte() ? '<button class="l" data-act="minregler" data-arg="0">Annuler le minuteur</button>' : '') + '</div></div>';
+  }
   function lectModes() {
     var m = state.lecture || {}, r = m.rep || 'tout', sv = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
     return '<div class="rp"><button data-act="lectalea" class="' + (m.alea ? 'on' : '') + '" aria-pressed="' + !!m.alea + '">' + sv('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>') + 'Aléatoire</button>' +
-      '<button data-act="lectrep" class="' + (r === 'non' ? '' : 'on') + '" aria-label="' + (r === 'tout' ? 'La liste recommence' : r === 'un' ? 'Le même morceau se répète' : 'Arrêt à la fin de la liste') + '. Toucher pour changer">' + sv('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>') + (r === 'tout' ? 'En boucle' : r === 'un' ? 'Répéter : 1' : 'Une fois') + '</button></div>';
+      '<button data-act="lectrep" class="' + (r === 'non' ? '' : 'on') + '" aria-label="' + (r === 'tout' ? 'La liste recommence' : r === 'un' ? 'Le même morceau se répète' : 'Arrêt à la fin de la liste') + '. Toucher pour changer">' + sv('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>') + (r === 'tout' ? 'En boucle' : r === 'un' ? 'Répéter : 1' : 'Une fois') + '</button>' + minBouton() + '</div>';
   }
   function lecteurBarre(g) {
     var e = Sons.etat();
@@ -1810,7 +1842,7 @@
       '<button class="lect-b grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button>' +
       '<button class="lect-b" data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button>' +
       ('<label class="lect-b petit" aria-label="Changer l’image de ce morceau" title="Image du morceau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/></svg><input id="son-image" type="file" accept="image/*" hidden></label>') +
-      '</div>' + lectModes() + '</div>' + nomCadre(x);
+      '</div>' + lectModes() + '</div>' + minCadre(g) + nomCadre(x);
   }
   var LB = {
     jouer: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
@@ -2391,7 +2423,7 @@
       '<button class="lect-b" data-act="sonsuiv" aria-label="' + (f.direct ? 'Radio suivante' : 'Épisode suivant') + '">' + LB.suiv + '</button><span class="lect-b vide" aria-hidden="true"></span></div>' +
       (Sons.volumeReglable() ? '<label class="rl-vol"><span aria-hidden="true">🔈</span><input id="radio-vol" type="range" min="0" max="100" value="' + Math.round(Sons.volume() * 100) + '" aria-label="Volume"><span aria-hidden="true">🔊</span></label>'
         : '<small class="rl-vol-note">🔊 Volume : avec les boutons sur le côté de l’iPhone (Apple ne laisse pas une app web le régler).</small>') +
-    '</div>';
+      '<div class="rp seul">' + minBouton() + '</div></div>' + minCadre('radio');
   }
   /* Passer vite d'une radio marocaine à une radio internationale. */
   function rangDirects() {
@@ -3576,6 +3608,8 @@
       render();
     },
     sonjouer: function () { Sons.jouer(); },
+    minouvrir: function () { ui.minOuvert = !ui.minOuvert; render(); },
+    minregler: function (v) { minRegler(v === 'fin' ? 0 : v); if (v === 'fin') { Sons.finPiste(true); minDire(); } ui.minOuvert = false; render(); },
     lectalea: function () { state.lecture = { alea: !(state.lecture || {}).alea, rep: (state.lecture || {}).rep || 'tout' }; save(); Sons.regler(state.lecture); render(); },
     lectrep: function () { var m = state.lecture || {}, r = m.rep || 'tout'; state.lecture = { alea: !!m.alea, rep: r === 'tout' ? 'un' : r === 'un' ? 'non' : 'tout' }; save(); Sons.regler(state.lecture); render(); },
     nomson: function (id) {

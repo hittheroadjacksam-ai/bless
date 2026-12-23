@@ -1263,3 +1263,15 @@ html.lv-ouvert, html.lv-ouvert body { overflow: hidden; }
 .nm-p img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
 .nm-p .on { border-color: var(--bleu); }
 .nm-b { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- mc-62 : minuteur de sommeil ---------- */
+.lecteur.compact .rp { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.lecteur.compact .rp button { font-size: 12.5px; gap: 5px; }
+@media (max-width: 360px) { .lecteur.compact .rp button { font-size: 11px; gap: 3px; } .lecteur.compact .rp svg { width: 14px; height: 14px; } }
+.rp svg { flex: none; }
+.rp.seul { grid-template-columns: 1fr; }
+.mn { display: grid; gap: 10px; text-align: left; }
+.mn-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mn-g button { min-height: 46px; border-radius: 14px; border: 1.5px solid var(--bord); background: var(--fond); color: var(--texte); font-size: 15px; cursor: pointer; }
+.mn-g .on { background: var(--bleu); border-color: var(--bleu); color: #fff; font-weight: 700; }
+.mn-g .l { grid-column: 1 / -1; }
