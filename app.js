@@ -11,7 +11,7 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [], livres: [], collections: [] };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [], livres: [], collections: [], formations: [], videoVit: 1 };
   }
   function load() {
     var raw = null;
@@ -874,6 +874,7 @@
     livres: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-lv1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a7a"/><stop offset="1" stop-color="#b3261e"/></linearGradient><linearGradient id="ic-lv2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd0ff"/><stop offset="1" stop-color="#1f5fa8"/></linearGradient><linearGradient id="ic-lv3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#c98a12"/></linearGradient></defs><rect x="5" y="9" width="8" height="26" rx="1.5" fill="url(#ic-lv1)"/><rect x="14" y="6" width="8" height="29" rx="1.5" fill="url(#ic-lv2)"/><rect x="24" y="10" width="8" height="25" rx="1.5" fill="url(#ic-lv3)" transform="rotate(-12 28 35)"/><rect x="6.5" y="13" width="5" height="1.6" fill="#fff" opacity=".7"/><rect x="15.5" y="10" width="5" height="1.6" fill="#fff" opacity=".7"/><rect x="3" y="34.5" width="34" height="2.5" rx="1.2" fill="#7a5a2a"/></svg>',
     musique: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-na" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8ad8"/><stop offset=".5" stop-color="#b03ce0"/><stop offset="1" stop-color="#4a1a9e"/></linearGradient></defs><path d="M15 9 33 5V26" fill="none" stroke="url(#ic-na)" stroke-width="4" stroke-linejoin="round"/><path d="M15 9V30" stroke="url(#ic-na)" stroke-width="4"/><path d="M15 9 33 5V11L15 15Z" fill="url(#ic-na)"/><ellipse cx="10.5" cy="30.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 10.5 30.5)"/><ellipse cx="28.5" cy="26.5" rx="6" ry="4.6" fill="url(#ic-na)" transform="rotate(-18 28.5 26.5)"/><ellipse cx="8.5" cy="28.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 8.5 28.6)"/><ellipse cx="26.5" cy="24.6" rx="2.4" ry="1.2" fill="#fff" opacity=".6" transform="rotate(-18 26.5 24.6)"/></svg>',
     radio: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-ra" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a6b"/><stop offset=".55" stop-color="#e2452b"/><stop offset="1" stop-color="#8f1d12"/></linearGradient><linearGradient id="ic-rb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#121418"/></linearGradient><radialGradient id="ic-rc" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e8edf5"/><stop offset="1" stop-color="#7d8796"/></radialGradient></defs><path d="M11 12 29 5" stroke="#9aa3b1" stroke-width="2" stroke-linecap="round"/><circle cx="29" cy="5" r="2" fill="#e2452b"/><rect x="4" y="12" width="32" height="23" rx="5" fill="url(#ic-ra)"/><rect x="7" y="15" width="15" height="17" rx="3" fill="url(#ic-rb)"/><g fill="#5b6270"><circle cx="11" cy="19" r="1.2"/><circle cx="15" cy="19" r="1.2"/><circle cx="19" cy="19" r="1.2"/><circle cx="11" cy="23.5" r="1.2"/><circle cx="15" cy="23.5" r="1.2"/><circle cx="19" cy="23.5" r="1.2"/><circle cx="11" cy="28" r="1.2"/><circle cx="15" cy="28" r="1.2"/><circle cx="19" cy="28" r="1.2"/></g><rect x="25" y="16" width="8" height="4" rx="1.2" fill="#ffd36b"/><circle cx="29" cy="27" r="4.2" fill="url(#ic-rc)"/><path d="M6 14.5h28" stroke="#fff" stroke-width="1.4" opacity=".35" stroke-linecap="round"/></svg>',
+    videos: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="ic-va" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff0e0"/><stop offset=".5" stop-color="#12a59a"/><stop offset="1" stop-color="#065a63"/></linearGradient><linearGradient id="ic-vb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cfe3ea"/></linearGradient></defs><rect x="4" y="8" width="32" height="24" rx="6" fill="url(#ic-va)"/><path d="M7.5 11.5h25" stroke="#fff" stroke-width="1.8" opacity=".5" stroke-linecap="round"/><path d="M16.5 14.2v11.6a1 1 0 0 0 1.5.9l9.6-5.8a1 1 0 0 0 0-1.7L18 13.3a1 1 0 0 0-1.5.9z" fill="url(#ic-vb)"/></svg>',
     cloche: '<svg class="ico3d" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="ic-ba" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff4c2"/><stop offset=".45" stop-color="#f0bf3c"/><stop offset="1" stop-color="#946008"/></radialGradient></defs><circle cx="20" cy="34" r="3.6" fill="#a8740f"/><path d="M20 5a2.5 2.5 0 0 1 2.5 2.5v.8C28 9.7 31 14.5 31 20v6l3.5 4h-29L9 26v-6c0-5.5 3-10.3 8.5-11.7v-.8A2.5 2.5 0 0 1 20 5z" fill="url(#ic-ba)"/><path d="M13.5 13.5c1.4-2.3 3.2-3.4 5-3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="5.5" y="29" width="29" height="2.6" rx="1.3" fill="#b9840f"/></svg>'
   };
   function raccourcis() {
@@ -889,6 +890,7 @@
       t('coran', 'coran', 'Coran') +
       t('musique', 'musique', 'Musique', e.joue && e.genre === 'musique' ? '<span class="lect-onde on" aria-label="en cours"><i></i><i></i><i></i></span>' : '') +
       t('livres', 'livres', 'Livres') +
+      t('videos', 'videos', 'Vidéos') +
     '</nav>';
   }
   function entete(p) {
@@ -1449,7 +1451,7 @@
   function chiffresArabes(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
   function mesSons(g) { return (state.sons || []).filter(function (x) { return x.genre === g; }); }
   function minSec(t) { t = Math.max(0, Math.round(t || 0)); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
-  function taillePlace(o) { return o >= 1048576 ? (o / 1048576).toFixed(o >= 10485760 ? 0 : 1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
+  function taillePlace(o) { return o >= 1073741824 ? (o / 1073741824).toFixed(1).replace('.', ',') + ' Go' : o >= 1048576 ? (o / 1048576).toFixed(o >= 10485760 ? 0 : 1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(o / 1024)) + ' Ko'; }
   Sons.nommer(function (id) {
     var x = (state.sons || []).filter(function (y) { return y.id === id; })[0];
     return x ? { nom: x.nom, artiste: x.artiste || '', image: pochetteSon(x.id) } : null;
@@ -2283,6 +2285,135 @@
       ui.livresPrets = fs.filter(Boolean);
       ui.msg = { text: plural(ui.livresPrets.length, 'livre') + ' prêt' + (ui.livresPrets.length > 1 ? 's' : '') + '. Appuie sur « Envoyer maintenant ».' }; render();
     });
+  }
+  /* ---------- mc-65 : Vidéos (formations) : fichiers dans la base « bless-videos » (videos.js), fiches dans state.formations ---------- */
+  var VIMG = {}, vimgAttente = null;
+  function vdRedessiner() { if (/^(videos|formation)$/.test(ui.view) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }
+  function imageVideo(id) {
+    if (VIMG[id] !== undefined) return VIMG[id];
+    VIMG[id] = '';
+    Videos.lire('i:' + id).then(function (b) {
+      if (!b) return; VIMG[id] = URL.createObjectURL(b);
+      if (!vimgAttente) vimgAttente = setTimeout(function () { vimgAttente = null; vdRedessiner(); }, 60);
+    }).catch(function () {});
+    return '';
+  }
+  function formationCourante() { return state.formations.find(function (f) { return f.id === ui.formId; }); }
+  function vdVues(f) { return f.videos.filter(function (x) { return x.vu; }).length; }
+  function vdSomme(f, k) { return f.videos.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
+  function vdHeures(s) { var m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + pad(m % 60) : ''); }
+  /* La vidéo à reprendre : la dernière ouverte si elle n'est pas finie, sinon la première pas encore vue après elle, sinon la première pas vue. */
+  function vdProchaine(f) {
+    var i = f.videos.findIndex(function (x) { return x.id === f.der; }), l = f.videos;
+    if (i >= 0 && !l[i].vu) return l[i];
+    return l.slice(i + 1).concat(l).filter(function (x) { return !x.vu; })[0] || l[0];
+  }
+  function vdImage(x, coin, pct) {
+    var u = x && imageVideo(x.id), h = x ? (x.id.charCodeAt(x.id.length - 1) * 37 + x.id.charCodeAt(x.id.length - 2) * 11) % 360 : 210;
+    return '<span class="vd-img"' + (u ? '' : ' style="background:linear-gradient(135deg,hsl(' + h + ' 45% 26%),hsl(' + h + ' 50% 48%))"') + '>' + (u ? '<img src="' + u + '" alt="">' : '') + (coin ? '<em>' + coin + '</em>' : '') + (pct ? '<i style="width:' + pct + '%"></i>' : '') + '</span>';
+  }
+  function vdPct(x) { return !x.vu && x.pos > 1 && x.duree ? Math.min(100, Math.round(100 * x.pos / x.duree)) : 0; }
+  function vdEtat(x) { var p = vdPct(x); return x.vu ? 'Vue' : p ? 'Reste ' + vdHeures(x.duree - x.pos) : 'Pas encore vue'; }
+  function vdLigne(x, attr) {
+    return '<button class="vd-ligne" ' + attr + '>' + vdImage(x, x.duree ? Videos.mn(x.duree) : '', vdPct(x)) + '<span class="vd-txt"><b dir="auto">' + esc(x.nom) + '</b><small>' + vdEtat(x) + '</small></span>' +
+      '<span class="vd-rond' + (x.vu ? ' oui' : '') + '" aria-hidden="true">' + (x.vu ? '✓' : '') + '</span></button>';
+  }
+  function vdNote() {
+    var e = Videos.enCours();
+    if (e) return '<div class="note vd-import" role="status"><span id="vd-av">' + vdAvance(e) + '</span><button class="puce compacte" data-act="videostop">Arrêter</button></div>';
+    return ui.msg ? '<div class="note" role="status">' + esc(ui.msg.text) + '</div>' : '';
+  }
+  function vdAvance(e) { return e.i ? 'Vidéo ' + e.i + ' sur ' + e.n + ' : ' + esc(e.nom) + '<small>Garde BLESS ouverte jusqu’à la fin.</small>' : 'Import…'; }
+  function vdChoix(id, texte, classe) { return '<label class="' + classe + ' fichier">' + texte + '<input id="' + id + '" type="file" accept="video/mp4,video/quicktime,video/x-m4v,.mp4,.mov,.m4v" multiple></label>'; }
+  var DOSSIER = 'webkitdirectory' in document.createElement('input');
+  function vVideos() {
+    var l = state.formations.slice().sort(function (a, b) { return (b.lu || b.ajout) - (a.lu || a.ajout); });
+    var der = l.filter(function (f) { return f.lu && f.videos.length && vdVues(f) < f.videos.length; })[0], x = der && vdProchaine(der);
+    var nb = l.reduce(function (a, f) { return a + f.videos.length; }, 0), poids = l.reduce(function (a, f) { return a + vdSomme(f, 'taille'); }, 0), occupe = !!Videos.enCours();
+    if (!occupe) vdPerdues();
+    return page('Vidéos', 'Tes formations, gardées sur cet appareil.', vdNote() +
+      (x ? '<div class="lv-reprendre vd-rep">' + vdImage(x, '', vdPct(x)) + '<span><b dir="auto">' + esc(x.nom) + '</b><small dir="auto">' + esc(der.nom) + '</small><small>' + (vdPct(x) ? Videos.mn(x.pos) + ' sur ' + Videos.mn(x.duree) : 'À commencer') + '</small></span><button class="puce verte compacte" data-act="videojouer" data-arg="' + esc(der.id + '|' + x.id) + '">Reprendre</button></div>' : '') +
+      (occupe ? '' : vdChoix('videos-neuves', '＋ Importer une formation', 'principalb') +
+        (DOSSIER ? '<label class="lien fichier vd-dossier">Choisir un dossier entier<input id="videos-dossier" type="file" webkitdirectory multiple></label>' : '')) +
+      (ui.vdPerdues && !occupe ? '<div class="boite large vd-perdues">' + plural(ui.vdPerdues.length, 'vidéo') + ' sur cet appareil sans formation. <button class="puce compacte" data-act="videoretrouver">Les ranger</button></div>' : '') +
+      (l.length ? '<div class="vd-grille">' + l.map(function (f) {
+        var n = f.videos.length, v = vdVues(f);
+        return '<button class="vd-carte" data-act="formation" data-arg="' + esc(f.id) + '">' + vdImage(f.videos[0], plural(n, 'vidéo')) + '<b dir="auto">' + esc(f.nom) + '</b><small>' + (n && v === n ? 'Terminée' : v ? plural(v, 'vue') + ' sur ' + n : f.lu ? 'Commencée' : 'Pas commencée') + '</small><span class="lv-barre"><b style="width:' + (n ? Math.round(100 * v / n) : 0) + '%"></b></span></button>';
+      }).join('') + '</div><small>' + plural(l.length, 'formation') + ' · ' + plural(nb, 'vidéo') + ' · ' + taillePlace(poids) + ' sur cet appareil.</small>'
+        : occupe ? '' : '<div class="boite large">Aucune formation pour le moment. Choisis toutes les vidéos d’une formation d’un coup : BLESS les range dans l’ordre de leurs numéros.</div>') +
+      '<details class="aide-verrou"><summary>Bon à savoir</summary><small>Chaque vidéo est copiée dans BLESS : elle prend de la place en plus de l’original. Rien n’est envoyé. Supprimer l’icône de BLESS efface les vidéos : garde les originaux ailleurs. Formats : MP4, M4V et MOV. Les MKV, AVI et WMV ne se lisent pas. Les vidéos protégées par leur vendeur non plus.</small></details>' + retour());
+  }
+  /* Des fichiers restés sans fiche (ancienne copie remise en place) : on propose de les ranger, on n'efface jamais tout seul. */
+  var perduesLu = 0;
+  function vdPerdues() {
+    if (Date.now() - perduesLu < 5000) return; perduesLu = Date.now();
+    Videos.cles().then(function (l) {
+      var su = {}; state.formations.forEach(function (f) { f.videos.forEach(function (x) { su[x.id] = 1; }); });
+      l = l.filter(function (id) { return !su[id]; });
+      if (Videos.enCours() || l.length === (ui.vdPerdues || []).length) return;
+      ui.vdPerdues = l.length ? l : null; if (ui.view === 'videos') vdRedessiner();
+    }).catch(function () {});
+  }
+  function vFormation() {
+    var f = formationCourante();
+    if (!f) return page('Formation', '', '<div class="boite large">Cette formation n’existe plus.</div>' + retour());
+    var n = f.videos.length, v = vdVues(f), x = n && vdProchaine(f), sect = null, occupe = !!Videos.enCours(), mode = occupe ? '' : ui.vdMode || '';
+    return page('<span dir="auto">' + esc(f.nom) + '</span>', plural(n, 'vidéo') + (vdSomme(f, 'duree') ? ' · ' + vdHeures(vdSomme(f, 'duree')) : '') + ' · ' + taillePlace(vdSomme(f, 'taille')), vdNote() +
+      (mode === 'modif' ? '<form class="boite large lv-form" data-act="formationnom"><label>Nom de la formation<input id="vd-nom" maxlength="80" value="' + esc(f.nom) + '" dir="auto"></label><button class="bleu" type="submit">Enregistrer</button></form>' : '') +
+      (n && !mode ? '<div class="vd-prog"><span class="lv-barre"><b style="width:' + Math.round(100 * v / n) + '%"></b></span><small>' + (v === n ? 'Terminée' : plural(v, 'vue') + ' sur ' + n) + '</small></div>' +
+        '<button class="principalb vd-grand" data-act="videojouer" data-arg="' + esc(f.id + '|' + x.id) + '">' + (v === n ? 'Revoir depuis le début' : f.lu ? 'Reprendre la vidéo ' + (f.videos.indexOf(x) + 1) : 'Commencer') + '</button>' : '') +
+      (occupe ? '' : '<div class="rang">' + (mode ? '<button class="puce verte" data-act="videomode" data-arg="">Terminé</button>' : vdChoix('videos-plus', '＋ Vidéos', 'puce') + (n > 1 ? '<button class="puce" data-act="videomode" data-arg="ordre">Changer l’ordre</button>' : '') + '<button class="puce" data-act="videomode" data-arg="modif">Modifier</button>') + '</div>') +
+      '<div class="vd-liste">' + f.videos.map(function (y, i) {
+        var t = y.sect && y.sect !== sect ? '<h2>' + esc(y.sect) + '</h2>' : ''; sect = y.sect;
+        if (mode === 'ordre') return '<div class="vd-ligne"><span class="vd-txt"><b dir="auto">' + esc(y.nom) + '</b></span><button class="rond" data-act="videobouge" data-arg="' + i + '|-1" aria-label="Monter ' + esc(y.nom) + '"' + (i ? '' : ' disabled') + '>↑</button><button class="rond" data-act="videobouge" data-arg="' + i + '|1" aria-label="Descendre ' + esc(y.nom) + '"' + (i < n - 1 ? '' : ' disabled') + '>↓</button></div>';
+        if (mode === 'modif') return '<div class="vd-ligne"><input class="vd-renom" id="vr-' + esc(y.id) + '" maxlength="120" value="' + esc(y.nom) + '" dir="auto" aria-label="Nom de la vidéo ' + (i + 1) + '"><button class="puce danger compacte" data-act="videosuppr" data-arg="' + esc(y.id) + '">' + (ui.sure === 'video:' + y.id ? 'Oui, retirer' : 'Retirer') + '</button></div>';
+        return t + vdLigne(y, 'data-act="videojouer" data-arg="' + esc(f.id + '|' + y.id) + '"');
+      }).join('') + '</div>' +
+      (n ? '' : '<div class="boite large">Aucune vidéo ici. Touche « ＋ Vidéos ».</div>') +
+      (mode === 'modif' ? '<div class="rang"><button class="puce danger" data-act="formationsuppr">' + (ui.sure === 'form:' + f.id ? 'Oui, supprimer la formation et ses vidéos' : 'Supprimer la formation') + '</button></div>' : '') + retour());
+  }
+  function importerVideos(liste, vers) {
+    if (Videos.enCours() || !liste.length) return;
+    var autres = liste.filter(function (f) { return Videos.sorte(f) === 'autre'; }), l = Videos.ordonner(liste.filter(function (f) { return Videos.sorte(f) === 'ok'; }));
+    var F = vers || { id: 'fo' + Date.now().toString(36), nom: Videos.nomDossier(l) || 'Ma formation', ajout: Date.now(), lu: 0, videos: [] };
+    var total = l.length; l = l.filter(function (f) { return !F.videos.some(function (x) { return x.f === f.name && x.taille === f.size && x.sect === (f.webkitRelativePath || '').split('/').slice(1, -1).join(' · ').replace(/_+/g, ' ').slice(0, 80); }); });
+    var deja = total - l.length, somme = l.reduce(function (a, f) { return a + f.size; }, 0);
+    function refus(t) { ui.msg = { text: t }; render(); }
+    var motAutres = autres.length ? ' ' + plural(autres.length, 'fichier') + ' dans un format que l’appareil ne lit pas (' + autres.slice(0, 3).map(function (f) { return f.name; }).join(', ') + (autres.length > 3 ? '…' : '') + ').' : '';
+    if (!l.length) return refus(deja ? 'Ces vidéos sont déjà dans la formation.' + motAutres : 'Aucune vidéo MP4 ou MOV trouvée.' + motAutres);
+    (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().catch(function () { return {}; }) : Promise.resolve({})).then(function (e) {
+      if (Videos.enCours()) return;
+      if (e.quota && somme > e.quota - (e.usage || 0)) return refus('Pas assez de place : ces vidéos font ' + taillePlace(somme) + ', BLESS peut encore garder ' + taillePlace(Math.max(0, e.quota - (e.usage || 0))) + '.');
+      ui.msg = null; ui.vdMode = '';
+      var p = Videos.importer({ fichiers: l,
+        avance: function (x) { var z = document.getElementById('vd-av'); if (z) z.innerHTML = vdAvance(x); },
+        ajoute: function (x) {
+          if (state.formations.indexOf(F) < 0) { var m = state.formations.filter(function (y) { return y.id === F.id; })[0]; if (m) F = m; else state.formations.push(F); }
+          F.videos.push(x); save(); vdRedessiner();
+        } });
+      render();
+      p.then(function (r) {
+        var t = r.ok ? plural(r.ok, 'vidéo') + ' ajoutée' + (r.ok > 1 ? 's' : '') + '.' : 'Aucune vidéo ajoutée.';
+        if (deja) t += ' ' + plural(deja, 'vidéo') + ' déjà là.';
+        if (r.arret) t += ' Import arrêté.';
+        if (r.plein) t += ' La mémoire est pleine : libère de la place, puis réimporte la suite.';
+        if (r.illisibles.length) t += ' ' + plural(r.illisibles.length, 'vidéo') + ' que l’appareil n’arrive pas à lire (' + r.illisibles.slice(0, 3).join(', ') + (r.illisibles.length > 3 ? '…' : '') + ').';
+        if (r.erreurs) t += ' ' + plural(r.erreurs, 'vidéo') + ' en échec : réessaie.';
+        if (r.ok && !vers && ui.view === 'videos') { ui.formId = F.id; ui.vdMode = Videos.nomDossier(l) ? '' : 'modif'; ouvrir('formation'); }
+        if (/^(videos|formation)$/.test(ui.view)) { ui.msg = { text: t + motAutres }; vdRedessiner(); }
+      });
+    });
+  }
+  function ouvrirVideo(arg) {
+    var k = String(arg).split('|'), f = state.formations.find(function (y) { return y.id === k[0]; }); if (!f || !f.videos.length) return;
+    if (vdVues(f) === f.videos.length && ui.view === 'formation' && k[1] === vdProchaine(f).id) f.videos[0].pos = 0;
+    ui.msg = null;
+    Videos.ouvrir({ nom: f.nom, videos: f.videos, depart: k[1], ligne: vdLigne,
+      vitesse: function (x) { if (x) { state.videoVit = x; save(); } return state.videoVit || 1; },
+      choisie: function (x) { f.der = x.id; f.lu = Date.now(); save(); },
+      note: function (ecrire) { f.lu = Date.now(); if (ecrire) save(); },
+      silence: function () { if (Sons.etat().joue) Sons.pause(); if (Livres.cache()) Voix.pause(); },
+      ferme: function () { save(); render(); } });
   }
   function vMusique() {
     synchroMusique(false);
@@ -3496,7 +3627,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = {matieres: vMatieres, main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre };
+  var VUES = {matieres: vMatieres, main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation };
   /* Pose les cadres TradingView sur leur place : taille réglée sur la largeur, pour que rien ne soit coupé. */
   function placerCours() {
     var b = document.getElementById('cours'), place = document.getElementById('tv-place');
@@ -3757,6 +3888,40 @@
     ministop: function () { if (Livres.cache()) Livres.fermer(); else { Sons.arreter(); render(); } },
     sonstop: function () { Sons.arreter(); render(); },
     synchro: function () { synchroMusique(true); render(); },
+    formation: function (id) { ui.formId = id; ui.vdMode = ''; ui.sure = null; ui.msg = null; ouvrir('formation'); },
+    videojouer: ouvrirVideo,
+    videostop: function () { Videos.arreter(); var z = document.getElementById('vd-av'); if (z) z.textContent = 'Arrêt après cette vidéo…'; },
+    videomode: function (m) { ui.vdMode = m; ui.sure = null; ui.msg = null; render(); },
+    videobouge: function (a) {
+      var f = formationCourante(), k = a.split('|').map(Number), l = f && f.videos, x = l && l[k[0]]; if (!x || !l[k[0] + k[1]]) return;
+      l.splice(k[0], 1); l.splice(k[0] + k[1], 0, x); x.sect = l[k[0]].sect || ''; save(); render();
+    },
+    formationnom: function () {
+      var f = formationCourante(), n = document.getElementById('vd-nom').value.trim().slice(0, 80); if (!f) return;
+      if (n) f.nom = n; save(); ui.vdMode = ''; ui.msg = null; if (document.activeElement) document.activeElement.blur(); render();
+    },
+    videosuppr: function (id) {
+      var f = formationCourante(); if (!f) return;
+      if (ui.sure !== 'video:' + id) { ui.sure = 'video:' + id; return render(); }
+      ui.sure = null; f.videos = f.videos.filter(function (x) { return x.id !== id; }); save();
+      Videos.effacer([id]).catch(function () {}); ui.msg = { text: 'Vidéo retirée de BLESS.' }; render();
+    },
+    formationsuppr: function () {
+      var f = formationCourante(); if (!f) return;
+      if (ui.sure !== 'form:' + f.id) { ui.sure = 'form:' + f.id; return render(); }
+      ui.sure = null; ui.vdMode = '';
+      state.formations = state.formations.filter(function (x) { return x !== f; }); save();
+      Videos.effacer(f.videos.map(function (x) { return x.id; })).catch(function () {});
+      ACT.retour(); ui.msg = { text: 'Formation supprimée.' }; render();
+    },
+    videoretrouver: function () {
+      var l = ui.vdPerdues || []; ui.vdPerdues = null;
+      Promise.all(l.map(function (id) { return Videos.lire('v:' + id).then(function (b) { return b && { id: id, nom: Videos.propre(b.name || 'Vidéo'), f: b.name || '', taille: b.size, duree: 0, sect: '', pos: 0, vu: false }; }); })).then(function (v) {
+        v = v.filter(Boolean).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr', { numeric: true }); });
+        if (v.length) { state.formations.push({ id: 'fo' + Date.now().toString(36), nom: 'Vidéos retrouvées', ajout: Date.now(), lu: 0, videos: v }); save(); }
+        render();
+      }).catch(function () { ui.msg = { text: 'Ces vidéos n’ont pas pu être relues.' }; render(); });
+    },
     livreouvrir: function (id) { ouvrirLivre(id); },
     livredebut: function (id) { ouvrirLivre(id, true); },
     livrefiche: function (id) { ui.livreId = id; ui.sure = null; ouvrir('livre'); },
@@ -4349,6 +4514,11 @@
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if (/^videos-(neuves|dossier|plus)$/.test(ev.target.id) && ev.target.files.length) importerVideos(Array.prototype.slice.call(ev.target.files), ev.target.id === 'videos-plus' ? formationCourante() : null);
+    if (/^vr-/.test(ev.target.id) && formationCourante()) {
+      var vx = formationCourante().videos.filter(function (y) { return 'vr-' + y.id === ev.target.id; })[0], vn = ev.target.value.trim().slice(0, 120);
+      if (vx && vn) { vx.nom = vn; save(); } else if (vx) ev.target.value = vx.nom;
+    }
     if (ev.target.id === 'livre-tri') { ui.livreTri = ev.target.value; render(); }
     if (ev.target.id === 'livre-fichier' && ev.target.files.length) importerLivres(Array.prototype.slice.call(ev.target.files));
     if (ev.target.id === 'livre-couv' && ev.target.files[0] && livreCourant()) poserCouv(ui.livreId, ev.target.files[0]).then(function () { ui.msg = { text: 'Couverture changée.' }; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
