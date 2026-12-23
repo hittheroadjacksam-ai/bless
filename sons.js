@@ -168,6 +168,25 @@ var Sons = (function () {
 
   /* ---------- le lecteur ---------- */
   var el = null, file = [], pos = -1, genre = null, url = null, suivantPret = null, monSaut = false, dernierT = 0, ecouteurs = [];
+  /* mc-61 : aléatoire, et que faire à la fin : 'tout' = la liste recommence, 'un' = le même morceau, 'non' = on s'arrête après le dernier.
+     Seulement pour les fichiers de l'iPhone, pas la radio. « base » garde l'ordre d'origine pendant l'aléatoire. */
+  var mode = { alea: false, rep: 'tout' }, base = [], finie = false;
+  function melanger(l) { for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = l[i]; l[i] = l[j]; l[j] = x; } return l; }
+  function ordonner(id) {   /* refait l'ordre de passage sans toucher au morceau « id » */
+    file = mode.alea ? [id].concat(melanger(base.filter(function (x) { return x !== id; }))) : base.slice();
+    pos = Math.max(0, file.indexOf(id));
+  }
+  function boucler() { return !flux() && !(mode.rep === 'non' && pos === file.length - 1); }   /* le dernier morceau d'une lecture « une fois » a le droit de finir */
+  function regler(m) {
+    var change = !!m.alea !== mode.alea;
+    mode = { alea: !!m.alea, rep: /^(un|non)$/.test(m.rep) ? m.rep : 'tout' };
+    if (pos < 0 || flux()) return;
+    if (change) ordonner(file[pos]);
+    finie = false;
+    if (el) el.loop = boucler();
+    preparerSuivant();
+  }
+  function terminer() { finie = true; pauseVoulue = true; repere = 0; dernierT = 0; monSaut = true; if (el) { el.pause(); el.currentTime = 0; } etatEcran(); prevenir('etat'); }
   var infos = function () { return null; };   /* l'app donne le nom d'une piste à partir de son id */
 
   /* mc-52 : reprise après un appel (ou Siri, une alarme, une autre app qui prend le son).
@@ -201,7 +220,7 @@ var Sons = (function () {
       var t = a.currentTime, d = a.duration;
       if (reprise !== null || (coupe && a.paused) || !a.readyState) return;   /* débranché : ce 0:00 n'est pas une vraie position */
       /* Retour à 0:00 alors qu'on était tout au bout : le morceau est fini. */
-      if (!monSaut && file.length > 1 && dernierT > 1.5 && t < 1 && isFinite(d) && dernierT > d - 2.5) { dernierT = 0; aller(pos + 1, true); return; }
+      if (!monSaut && file.length > 1 && dernierT > 1.5 && t < 1 && isFinite(d) && dernierT > d - 2.5 && mode.rep !== 'un') { dernierT = 0; aller(pos + 1, true); return; }
       monSaut = false; dernierT = t; repere = t; prevenir('temps');
     });
     sur('playing', function () { if (!enEssai) coupe = false; actions(); prevenir('etat'); });
@@ -211,7 +230,10 @@ var Sons = (function () {
     });
     sur('waiting', function () { if (flux()) prevenir('etat'); });
     sur('canplay', function () { if (flux()) prevenir('etat'); });
-    sur('ended', function () { if (flux()) { prevenir('etat'); return; } aller(pos + 1, true); });
+    sur('ended', function () { if (flux()) { prevenir('etat'); return; }
+      if (mode.rep === 'un') return aller(pos, true);
+      if (!boucler()) return terminer();
+      aller(pos + 1, true); });
     sur('error', function () {
       if (enEssai || !a.getAttribute('src')) return;   /* l'essai en cours s'en occupe */
       if (flux() || !blobCourant) { prevenir('erreur'); return; }
@@ -236,7 +258,7 @@ var Sons = (function () {
     a.pause();
     if (url) { URL.revokeObjectURL(url); url = null; }
     source = f ? f.url : (url = URL.createObjectURL(blobCourant));
-    a.loop = !f;
+    a.loop = boucler();
     a.addEventListener('loadedmetadata', function () {
       if (n !== essai || a !== el) return;
       monSaut = true;
@@ -317,7 +339,7 @@ var Sons = (function () {
     lire(id).then(function (b) { if (b) suivantPret = { id: id, blob: b }; }).catch(function () {});
   }
   function poser(blob) {
-    oublier(); pauseVoulue = false;
+    oublier(); pauseVoulue = false; finie = false;
     if (neuf) { neuf = false; nouveauLecteur(); }
     var a = audio();
     a.pause();
@@ -326,7 +348,7 @@ var Sons = (function () {
     url = URL.createObjectURL(blob);
     monSaut = true; dernierT = 0;
     a.src = url;
-    a.loop = true;
+    a.loop = boucler();
     var p = a.play();
     if (p && p.catch) p.catch(function () { prevenir('etat'); });
     preparerSuivant();
@@ -365,6 +387,7 @@ var Sons = (function () {
     var a = audio(), f = flux();
     /* Un direct repris après une pause : on repart du direct (pas d'un son vieux de plusieurs minutes). */
     if (f && (f.direct || !a.src)) { reveiller(); return poserFlux(f); }
+    if (finie && !f) { finie = false; return aller(mode.rep === 'un' ? pos : 0); }   /* liste terminée : on repart du début */
     if (!url && !f) { reveiller(); return aller(Math.max(0, pos)); }
     pauseVoulue = false;
     /* Simple pause reprise depuis l'écran verrouillé : lecture normale d'abord (elle est surveillée juste après). */
@@ -434,8 +457,9 @@ var Sons = (function () {
   function volume(v) { var a = audio(); if (v != null) { try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) { /* iPhone */ } } return a.volume; }
   function lancer(g, ids, depart) {
     reveiller();
-    genre = g; file = ids.slice(); suivantPret = null;
-    aller(Math.max(0, file.indexOf(depart)));
+    genre = g; base = ids.slice(); suivantPret = null;
+    ordonner(ids.indexOf(depart) >= 0 ? depart : ids[0]);
+    aller(pos);
   }
   function etat() {
     var a = el;
@@ -444,18 +468,20 @@ var Sons = (function () {
       direct: !!(f && f.direct), flux: f, attente: !!(a && f && !a.paused && a.readyState < 3) };
   }
   function avancer(frac) { if (el && isFinite(el.duration)) sauter(Math.max(0, Math.min(el.duration - 0.5, el.duration * frac))); }
-  function sauter(t) { monSaut = true; repere = t; el.currentTime = t; }
-  function arreter() { oublier(); neuf = false; pauseVoulue = true; blobCourant = null; repere = 0; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } if (url) { URL.revokeObjectURL(url); url = null; } file = []; pos = -1; genre = null; etatEcran(); prevenir('etat'); }
+  function sauter(t) { monSaut = true; finie = false; repere = t; el.currentTime = t; }
+  function arreter() { oublier(); neuf = false; pauseVoulue = true; blobCourant = null; repere = 0; if (el) { el.pause(); el.removeAttribute('src'); el.load(); } if (url) { URL.revokeObjectURL(url); url = null; } file = []; base = []; finie = false; pos = -1; genre = null; etatEcran(); prevenir('etat'); }
   /* Une piste retirée de la liste pendant qu'elle joue. */
   function retirer(id) {
     var i = -1; file.forEach(function (x, k) { if (cle(x) === id) i = k; });
     if (i < 0) return;
     if (i === pos) { arreter(); return; }
     file.splice(i, 1); if (i < pos) pos--;
+    base = base.filter(function (x) { return x !== id; });
+    if (el) el.loop = boucler();
     preparerSuivant();
   }
 
   return { etiquettes: etiquettes, reduire: reduire, garder: garder, lire: lire, effacer: effacer, cles: cles, duree: duree,
-    lancer: lancer, lancerFlux: lancerFlux, volume: volume, volumeReglable: volumeReglable, jouer: jouer, pause: pause, precedent: precedent, suivant: function () { aller(pos + 1); }, avancer: avancer, arreter: arreter, retirer: retirer,
+    regler: regler, lancer: lancer, lancerFlux: lancerFlux, volume: volume, volumeReglable: volumeReglable, jouer: jouer, pause: pause, precedent: precedent, suivant: function () { aller(pos + 1); }, avancer: avancer, arreter: arreter, retirer: retirer,
     etat: etat, ecouter: function (f) { ecouteurs.push(f); }, nommer: function (f) { infos = f; } };
 })();

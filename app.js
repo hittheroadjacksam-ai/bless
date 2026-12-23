@@ -1687,6 +1687,7 @@
     var x = sonId(e.id), v = x && Versets.actuel(x.versets, e.t), k = v ? v[1] + ':' + v[2] : '-';
     if (k !== VER.montre) d.innerHTML = versetTexte(v);
   }
+  Sons.regler(state.lecture || {});
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
     /* Un seul son à la fois : un morceau ou une radio démarre, le livre lu s'arrête (sa place est gardée). */
@@ -1752,23 +1753,64 @@
     var h = miniCorps(); if (h && d._h !== h) { d._h = h; d.innerHTML = h; }
   }
   Voix.ecouter(miniMaj);
+  /* ---------- mc-61 : corriger le nom (musique et Coran) et choisir la photo ---------- */
+  var NOM = { id: null, t: '', a: '', etat: '', l: [], i: -1, n: 0 };
+  function nomCadre(x) {
+    if (!x.id || NOM.id !== x.id) return '';
+    var c = x.genre === 'coran', ph = '';
+    if (NOM.etat === 'cherche') ph = '<span class="versets-etat">Recherche de la photo…</span>';
+    else if (NOM.etat === 'reseau') ph = '<span class="versets-etat">Nom enregistré. La recherche de photo n’a pas répondu : réessaie dans une minute.</span>';
+    else if (NOM.etat === 'vide') ph = '<span class="versets-etat">Nom enregistré. Aucune photo trouvée' + (NOM.a ? '' : ' : ajoute ' + (c ? 'le récitateur' : 'l’artiste')) + '. Tu peux mettre la tienne avec le bouton image du lecteur.</span>';
+    else if (NOM.etat === 'photo') ph = '<span class="versets-etat">Cette photo n’a pas pu être chargée. Essaie une autre.</span>';
+    if (NOM.l.length) ph += '<b>Touche la bonne photo</b><div class="nm-p">' + NOM.l.map(function (p, i) { return '<button type="button" class="' + (NOM.i === i ? 'on' : '') + '" data-act="nomphoto" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + ' : ' + esc(p.titre + ', ' + p.artiste) + '"><img src="' + esc(p.url.replace('/600x600bb.', '/200x200bb.')) + '" alt=""></button>'; }).join('') + '</div>';
+    return '<form class="boite large nm" data-act="nomenreg"><b>Modifier le nom</b>' +
+      '<label>' + (c ? 'Titre ou sourate' : 'Titre') + '<input id="nm-t" maxlength="80" autocomplete="off" dir="auto" value="' + esc(NOM.t) + '"></label>' +
+      '<label>' + (c ? 'Récitateur' : 'Artiste') + '<input id="nm-a" maxlength="60" autocomplete="off" dir="auto" value="' + esc(NOM.a) + '"></label>' +
+      '<button class="bleu" type="submit">Enregistrer et chercher la photo</button>' + ph +
+      '<div class="nm-b">' + (pochetteSon(x.id) ? '<button type="button" class="puce" data-act="nomsans">Aucune photo</button>' : '') + '<button type="button" class="puce" data-act="nomson" data-arg="">Fermer</button></div>' +
+      '<small class="versets-aide">Le titre et ' + (c ? 'le récitateur' : 'l’artiste') + ' sont envoyés à Apple pour trouver la photo. Jamais le fichier.</small></form>';
+  }
+  /* Met la photo i. L'ancienne n'est remplacée qu'une fois la nouvelle chargée. */
+  function nomPoser(i) {
+    var x = sonId(NOM.id), p = NOM.l[i], n = NOM.n; if (!x || !p) return Promise.resolve();
+    var id = x.id;
+    function encore() { return n === NOM.n && NOM.id === id && sonId(id); }
+    return fetch(p.url).then(function (r) { if (!r.ok) throw new Error('image'); return r.blob(); }).then(function (b) {
+      if (!encore()) return;
+      return poserPochette(id, b).then(function () { var y = sonId(id); if (y) delete y.imgUrl; return true; });
+    }).catch(function () {   /* pas enregistrable : montrée depuis chez Apple */
+      return new Promise(function (oui, non) { var im = new Image(); im.onload = oui; im.onerror = non; im.src = p.url; }).then(function () {
+        if (!encore()) return;
+        return Sons.effacer('pochette:' + id).then(function () { var y = sonId(id); if (y) { y.imgUrl = p.url; POCH[id] = p.url; } return true; });
+      });
+    }).then(function (ok) {
+      var y = sonId(id); if (!ok || !y) return;
+      y.img = 'choisi'; save();
+      if (NOM.id === id) { NOM.i = i; NOM.etat = ''; }
+    }).catch(function () { if (n === NOM.n) NOM.etat = 'photo'; }).then(function () { if (/^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
+  }
+  function lectModes() {
+    var m = state.lecture || {}, r = m.rep || 'tout', sv = function (d) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
+    return '<div class="rp"><button data-act="lectalea" class="' + (m.alea ? 'on' : '') + '" aria-pressed="' + !!m.alea + '">' + sv('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>') + 'Aléatoire</button>' +
+      '<button data-act="lectrep" class="' + (r === 'non' ? '' : 'on') + '" aria-label="' + (r === 'tout' ? 'La liste recommence' : r === 'un' ? 'Le même morceau se répète' : 'Arrêt à la fin de la liste') + '. Toucher pour changer">' + sv('<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>') + (r === 'tout' ? 'En boucle' : r === 'un' ? 'Répéter : 1' : 'Une fois') + '</button></div>';
+  }
   function lecteurBarre(g) {
     var e = Sons.etat();
     if (!e.id || e.genre !== g) return '';
     var x = (state.sons || []).filter(function (s) { return s.id === e.id; })[0] || { nom: '…' };
     /* mc-37 : lecteur compact, collé en haut pendant qu'on fait défiler la liste ; la pochette du morceau en fond (floutée, assombrie). */
-    var img = g === 'musique' && x.id ? pochetteSon(x.id) : '';
+    var img = x.id ? pochetteSon(x.id) : '';
     if (g === 'musique' && x.id && !img && !x.img) imageChercher(x);
     return '<div class="lecteur compact' + (img ? ' avec-image' : '') + '" role="region" aria-label="Lecteur">' + (img ? '<span class="lect-fond" style="background-image:url(' + img + ')" aria-hidden="true"></span>' : '') +
       '<div class="lect-ligne">' + (img ? '<img class="lect-poch" src="' + img + '" alt="">' : '<span class="lect-poch vide" aria-hidden="true"><span class="lect-onde' + (e.joue ? ' on' : '') + '"><i></i><i></i><i></i></span></span>') +
-        '<div class="lect-titre"><b dir="auto">' + esc(x.nom) + '</b><small dir="auto">' + (x.artiste ? esc(x.artiste) : (g === 'coran' ? 'Coran' : 'Musique')) + '</small></div>' +
+        '<div class="lect-titre"><button class="nm-c" data-act="nomson" data-arg="' + esc(x.id || '') + '" aria-label="Modifier le nom : ' + esc(x.nom) + '"><span><b dir="auto">' + esc(x.nom) + '</b><small dir="auto">' + (x.artiste ? esc(x.artiste) : (g === 'coran' ? 'Coran' : 'Musique')) + '</small></span><i><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></i></button></div>' +
         '<small id="lect-t" class="lect-t">' + minSec(e.t) + ' / ' + minSec(e.d) + '</small></div>' +
       '<input id="lect-r" type="range" min="0" max="1000" value="' + (e.d ? Math.round(1000 * e.t / e.d) : 0) + '" aria-label="Position dans le morceau">' +
       '<div class="lect-boutons"><button class="lect-b petit" data-act="sonstop" aria-label="Arrêter">' + LB.stop + '</button><button class="lect-b" data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button>' +
       '<button class="lect-b grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button>' +
       '<button class="lect-b" data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button>' +
-      (g === 'musique' ? '<label class="lect-b petit" aria-label="Changer l’image de ce morceau" title="Image du morceau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/></svg><input id="son-image" type="file" accept="image/*" hidden></label>' : '<span class="lect-b vide" aria-hidden="true"></span>') +
-      '</div></div>';
+      ('<label class="lect-b petit" aria-label="Changer l’image de ce morceau" title="Image du morceau"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/></svg><input id="son-image" type="file" accept="image/*" hidden></label>') +
+      '</div>' + lectModes() + '</div>' + nomCadre(x);
   }
   var LB = {
     jouer: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
@@ -1781,7 +1823,7 @@
     var l = mesSons(g), e = Sons.etat();
     if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Importe un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Importe tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
     return '<div class="boite large pistes">' + l.map(function (x) {
-      var enCours = e.id === x.id, img = g === 'musique' ? pochetteSon(x.id) : '';
+      var enCours = e.id === x.id, img = pochetteSon(x.id);
       if (g === 'coran' && x.sourate === undefined && CORAN) { x.sourate = devinerSourate(x); save(); }
       var sour = '';
       if (g === 'coran') {
@@ -3534,6 +3576,33 @@
       render();
     },
     sonjouer: function () { Sons.jouer(); },
+    lectalea: function () { state.lecture = { alea: !(state.lecture || {}).alea, rep: (state.lecture || {}).rep || 'tout' }; save(); Sons.regler(state.lecture); render(); },
+    lectrep: function () { var m = state.lecture || {}, r = m.rep || 'tout'; state.lecture = { alea: !!m.alea, rep: r === 'tout' ? 'un' : r === 'un' ? 'non' : 'tout' }; save(); Sons.regler(state.lecture); render(); },
+    nomson: function (id) {
+      var x = id && NOM.id !== id && sonId(id), p = x && x.genre === 'musique' && !(x.titre && x.artiste) && Paroles._.pistes(x)[0];
+      NOM = { id: x ? x.id : null, t: x ? (p && p.artiste ? p.titre : x.nom) : '', a: x ? x.artiste || (p && p.artiste) || '' : '', etat: '', l: [], i: -1, n: NOM.n + 1 };
+      render();
+    },
+    nomenreg: function () {
+      var x = sonId(NOM.id), t = document.getElementById('nm-t').value.trim(), a = document.getElementById('nm-a').value.trim(); if (!x || !t) return;
+      var id = x.id, n = ++NOM.n, c = x.genre === 'coran', aLui = x.img ? /^(perso|choisi|aucune)$/.test(x.img) : !!pochetteSon(id);
+      x.nom = x.titre = t; if (a) x.artiste = a; else delete x.artiste;
+      if (c) { var s = devinerSourate({ titre: t }); if (s) x.sourate = s; }
+      if (x.par === 'inconnu' || x.par === 'doute') { delete x.par; delete x.parErr; delete PAR.lu[id]; }
+      NOM.t = t; NOM.a = a; NOM.l = []; NOM.i = -1; NOM.etat = 'cherche';
+      save(); if (document.activeElement) document.activeElement.blur(); render();
+      Paroles.images(t, a, c).then(function (r) {
+        if (n !== NOM.n || !sonId(id)) return;
+        NOM.l = r.l; NOM.etat = r.l.length ? '' : 'vide';
+        if (r.sur && !aLui) return nomPoser(0);   /* une photo choisie par lui n'est changée que s'il en touche une autre */
+      }).catch(function () { if (n === NOM.n) NOM.etat = 'reseau'; }).then(function () { if (n === NOM.n && /^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
+    },
+    nomphoto: function (i) { NOM.etat = ''; nomPoser(+i); },
+    nomsans: function () {
+      var x = sonId(NOM.id); if (!x) return;
+      var id = x.id; NOM.n++; NOM.i = -1; x.img = 'aucune'; delete x.imgUrl; save();
+      Sons.effacer('pochette:' + id).catch(function () {}).then(function () { if (/^blob:/.test(POCH[id] || '')) URL.revokeObjectURL(POCH[id]); POCH[id] = ''; render(); });
+    },
     musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; render(); },
     albumform: function (v) { ui.albumForm = v || null; ui.sure = null; render(); if (v) setTimeout(function () { var i = document.getElementById('alb-nom'); if (i) { i.focus(); i.select(); } }, 30); },
     albumcreer: function () {
@@ -4219,6 +4288,8 @@
     ui.lastAct = Date.now();
     if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
     if (ev.target.id === 'livre-q') { ui.livreQ = ev.target.value.slice(0, 60); var z = document.getElementById('lv-liste'); if (z) z.innerHTML = grilleLivres(); }
+    if (ev.target.id === 'nm-t') NOM.t = ev.target.value;
+    if (ev.target.id === 'nm-a') NOM.a = ev.target.value;
     if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);
   });
   /* le défilement ne remonte pas : on l'écoute à la descente */
@@ -4241,7 +4312,7 @@
     }
     if (ev.target.id === 'son-image' && ev.target.files[0]) {
       var sid = Sons.etat().id;
-      if (sid) poserPochette(sid, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
+      if (sid) poserPochette(sid, ev.target.files[0]).then(function () { var sx = sonId(sid); if (sx) { sx.img = 'perso'; delete sx.imgUrl; save(); } NOM.i = -1; ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     }
     if (ev.target.id === 'alb-image' && ev.target.files[0] && albumCourant()) {
       poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });

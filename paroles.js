@@ -219,8 +219,29 @@ var Paroles = (function () {
       return (a ? Promise.resolve(a) : apple(ps[0].artiste, true).then(meme)).then(function (a) { return a ? { url: grande(a.artworkUrl100), sorte: 'artiste' } : null; });
     });
   }
+  /* mc-61 : jusqu'à 4 photos au choix, d'après le titre et l'artiste (ou le récitateur) écrits à la main.
+     Rend { l: [{ url, titre, artiste }], sur: vrai si la première est sûrement la bonne }. */
+  function images(titre, artiste, coran) {
+    titre = nettoyer(titre); artiste = nettoyer(artiste);
+    var vus = {}, l = [];
+    function noter(d) { return (coran ? 0.5 : 3) * ressemble(titre, nettoyer(d.trackName)) + 3 * (artiste ? ressemble(artiste, d.artistName) : 0); }
+    function ajouter(r) { r.forEach(function (d) { var k = d.collectionId || d.artworkUrl100; if (!vus[k] && !vus[d.artworkUrl100]) { vus[k] = vus[d.artworkUrl100] = 1; d.n = noter(d); l.push(d); } }); }
+    function proches() { return artiste ? l.filter(function (d) { return ressemble(artiste, d.artistName) >= 0.5; }).length : l.length; }
+    return apple((titre + ' ' + artiste).trim()).then(function (r) {
+      ajouter(r);
+      if (!artiste || proches() >= 4) return;
+      return apple(artiste, true).then(ajouter).then(function () {
+        if (l.length < 4) return apple(artiste).then(ajouter);
+      }).catch(function (e) { if (!l.length) throw e; });
+    }).then(function () {
+      l.sort(function (a, b) { return b.n - a.n; });
+      var d = l[0], sa = d && artiste ? ressemble(artiste, d.artistName) : 0;
+      return { sur: !!d && sa >= 0.6 && (coran || ressemble(titre, nettoyer(d.trackName)) >= 0.75),
+        l: l.slice(0, 4).map(function (d) { return { url: grande(d.artworkUrl100), titre: d.trackName, artiste: d.artistName }; }) };
+    });
+  }
   /* La ligne chantée à la seconde t (-1 avant la première). */
   function actuelle(lg, t, decal) { var n = -1; t -= decal || 0; for (var i = 0; i < lg.length && lg[i][0] <= t + 0.25; i++) n = i; return n; }
-  return { trouver: trouver, image: image, actuelle: actuelle, _: { mots: mots, os: os, comparer: comparer, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
+  return { trouver: trouver, image: image, images: images, actuelle: actuelle, _: { mots: mots, os: os, comparer: comparer, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
 })();
 if (typeof module !== 'undefined') module.exports = Paroles;
