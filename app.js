@@ -1035,7 +1035,7 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal avec-onglets">' + fond() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
+    return '<div class="ecran principal avec-onglets">' + fond() + bandeMaj() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
       (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
@@ -1498,7 +1498,7 @@
       });
     }).catch(function () { IMG.echec[x.id] = Date.now(); }).then(function () {
       IMG.id = null;
-      var a = document.activeElement; if (/^(musique|album)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range')) render();
+      var a = document.activeElement; if (/^(main|musique|album)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range')) render();
     });
   }
   /* Reconnaître la sourate d'une récitation d'après son nom ou son titre (ex. « 001.mp3 », « Sourate Al-Baqara », « سورة الكهف »). */
@@ -1724,6 +1724,7 @@
     }
     x = sonId(e.id) || { nom: '…' };
     var c = e.genre === 'coran';
+    if (!c && x.id && !x.img && !pochetteSon(x.id)) imageChercher(x);
     return { g: c ? 'coran' : 'musique', joue: e.joue, nom: x.nom, sous: c ? 'Récitation' : x.artiste || 'Musique', img: x.id ? pochetteSon(x.id) : '', signe: c ? '📖' : '♫',
       fond: c ? 'linear-gradient(135deg,#0b6b45,#0e9f6e)' : 'linear-gradient(135deg,#ff8a3d,#b5179e 55%,#3a0ca3)', pct: e.d ? 100 * e.t / e.d : 0, a: minSec(e.t), b: minSec(e.d) };
   }

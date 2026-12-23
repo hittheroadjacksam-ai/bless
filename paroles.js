@@ -191,7 +191,8 @@ var Paroles = (function () {
   /* ---------- mc-57 : le vrai nom et l'image du morceau (recherche de musique d'Apple, gratuite, sans compte) ----------
      Rend { url, titre, artiste, album, sorte: 'morceau' } si le morceau est bien reconnu, { url, sorte: 'artiste' } s'il n'y a qu'une pochette du même artiste, ou null. */
   function apple(terme, artiste) {
-    return fetch('https://itunes.apple.com/search?media=music&entity=song&country=FR&limit=' + (artiste ? 5 : 15) + (artiste ? '&attribute=artistTerm' : '') + '&term=' + encodeURIComponent(terme)).then(function (r) {
+    /* Pas de « media=music » : depuis un iPhone, Apple renvoie alors vers son app Musique et la recherche échoue. */
+    return fetch('https://itunes.apple.com/search?entity=song&country=FR&limit=' + (artiste ? 5 : 15) + (artiste ? '&attribute=artistTerm' : '') + '&term=' + encodeURIComponent(terme)).then(function (r) {
       if (!r.ok) throw new Error('Apple ' + r.status);
       return r.json();
     }).then(function (d) { return (d.results || []).filter(function (x) { return /^https:\/\/[a-z0-9.-]+\.mzstatic\.com\/[\w\/.%:,@+-]+$/.test(x.artworkUrl100 || ''); }); });
