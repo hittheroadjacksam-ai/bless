@@ -1754,27 +1754,27 @@
   }
   Voix.ecouter(miniMaj);
   /* ---------- mc-61 : corriger le nom (musique et Coran) et choisir la photo ---------- */
-  var NOM = { id: null, t: '', a: '', etat: '', l: [], i: -1, n: 0 };
+  var NOMFICHE = { id: null, t: '', a: '', etat: '', l: [], i: -1, n: 0 };
   function nomCadre(x) {
-    if (!x.id || NOM.id !== x.id) return '';
+    if (!x.id || NOMFICHE.id !== x.id) return '';
     var c = x.genre === 'coran', ph = '';
-    if (NOM.etat === 'cherche') ph = '<span class="versets-etat">Recherche de la photo…</span>';
-    else if (NOM.etat === 'reseau') ph = '<span class="versets-etat">Nom enregistré. La recherche de photo n’a pas répondu : réessaie dans une minute.</span>';
-    else if (NOM.etat === 'vide') ph = '<span class="versets-etat">Nom enregistré. Aucune photo trouvée' + (NOM.a ? '' : ' : ajoute ' + (c ? 'le récitateur' : 'l’artiste')) + '. Tu peux mettre la tienne avec le bouton image du lecteur.</span>';
-    else if (NOM.etat === 'photo') ph = '<span class="versets-etat">Cette photo n’a pas pu être chargée. Essaie une autre.</span>';
-    if (NOM.l.length) ph += '<b>Touche la bonne photo</b><div class="nm-p">' + NOM.l.map(function (p, i) { return '<button type="button" class="' + (NOM.i === i ? 'on' : '') + '" data-act="nomphoto" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + ' : ' + esc(p.titre + ', ' + p.artiste) + '"><img src="' + esc(p.url.replace('/600x600bb.', '/200x200bb.')) + '" alt=""></button>'; }).join('') + '</div>';
+    if (NOMFICHE.etat === 'cherche') ph = '<span class="versets-etat">Recherche de la photo…</span>';
+    else if (NOMFICHE.etat === 'reseau') ph = '<span class="versets-etat">Nom enregistré. La recherche de photo n’a pas répondu : réessaie dans une minute.</span>';
+    else if (NOMFICHE.etat === 'vide') ph = '<span class="versets-etat">Nom enregistré. Aucune photo trouvée' + (NOMFICHE.a ? '' : ' : ajoute ' + (c ? 'le récitateur' : 'l’artiste')) + '. Tu peux mettre la tienne avec le bouton image du lecteur.</span>';
+    else if (NOMFICHE.etat === 'photo') ph = '<span class="versets-etat">Cette photo n’a pas pu être chargée. Essaie une autre.</span>';
+    if (NOMFICHE.l.length) ph += '<b>Touche la bonne photo</b><div class="nm-p">' + NOMFICHE.l.map(function (p, i) { return '<button type="button" class="' + (NOMFICHE.i === i ? 'on' : '') + '" data-act="nomphoto" data-arg="' + i + '" aria-label="Photo ' + (i + 1) + ' : ' + esc(p.titre + ', ' + p.artiste) + '"><img src="' + esc(p.url.replace('/600x600bb.', '/200x200bb.')) + '" alt=""></button>'; }).join('') + '</div>';
     return '<form class="boite large nm" data-act="nomenreg"><b>Modifier le nom</b>' +
-      '<label>' + (c ? 'Titre ou sourate' : 'Titre') + '<input id="nm-t" maxlength="80" autocomplete="off" dir="auto" value="' + esc(NOM.t) + '"></label>' +
-      '<label>' + (c ? 'Récitateur' : 'Artiste') + '<input id="nm-a" maxlength="60" autocomplete="off" dir="auto" value="' + esc(NOM.a) + '"></label>' +
+      '<label>' + (c ? 'Titre ou sourate' : 'Titre') + '<input id="nm-t" maxlength="80" autocomplete="off" dir="auto" value="' + esc(NOMFICHE.t) + '"></label>' +
+      '<label>' + (c ? 'Récitateur' : 'Artiste') + '<input id="nm-a" maxlength="60" autocomplete="off" dir="auto" value="' + esc(NOMFICHE.a) + '"></label>' +
       '<button class="bleu" type="submit">Enregistrer et chercher la photo</button>' + ph +
       '<div class="nm-b">' + (pochetteSon(x.id) ? '<button type="button" class="puce" data-act="nomsans">Aucune photo</button>' : '') + '<button type="button" class="puce" data-act="nomson" data-arg="">Fermer</button></div>' +
       '<small class="versets-aide">Le titre et ' + (c ? 'le récitateur' : 'l’artiste') + ' sont envoyés à Apple pour trouver la photo. Jamais le fichier.</small></form>';
   }
   /* Met la photo i. L'ancienne n'est remplacée qu'une fois la nouvelle chargée. */
   function nomPoser(i) {
-    var x = sonId(NOM.id), p = NOM.l[i], n = NOM.n; if (!x || !p) return Promise.resolve();
+    var x = sonId(NOMFICHE.id), p = NOMFICHE.l[i], n = NOMFICHE.n; if (!x || !p) return Promise.resolve();
     var id = x.id;
-    function encore() { return n === NOM.n && NOM.id === id && sonId(id); }
+    function encore() { return n === NOMFICHE.n && NOMFICHE.id === id && sonId(id); }
     return fetch(p.url).then(function (r) { if (!r.ok) throw new Error('image'); return r.blob(); }).then(function (b) {
       if (!encore()) return;
       return poserPochette(id, b).then(function () { var y = sonId(id); if (y) delete y.imgUrl; return true; });
@@ -1786,8 +1786,8 @@
     }).then(function (ok) {
       var y = sonId(id); if (!ok || !y) return;
       y.img = 'choisi'; save();
-      if (NOM.id === id) { NOM.i = i; NOM.etat = ''; }
-    }).catch(function () { if (n === NOM.n) NOM.etat = 'photo'; }).then(function () { if (/^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
+      if (NOMFICHE.id === id) { NOMFICHE.i = i; NOMFICHE.etat = ''; }
+    }).catch(function () { if (n === NOMFICHE.n) NOMFICHE.etat = 'photo'; }).then(function () { if (/^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
   }
   /* ---------- mc-62 : minuteur de sommeil, pour tous les sons (musique, Coran, radio, voix des livres) ----------
      Écran verrouillé, l'iPhone endort les horloges des pages web : on vérifie donc aussi à chaque avancée du son lui-même. */
@@ -3627,28 +3627,28 @@
     lectalea: function () { state.lecture = { alea: !(state.lecture || {}).alea, rep: (state.lecture || {}).rep || 'tout' }; save(); Sons.regler(state.lecture); render(); },
     lectrep: function () { var m = state.lecture || {}, r = m.rep || 'tout'; state.lecture = { alea: !!m.alea, rep: r === 'tout' ? 'un' : r === 'un' ? 'non' : 'tout' }; save(); Sons.regler(state.lecture); render(); },
     nomson: function (id) {
-      var x = id && NOM.id !== id && sonId(id), p = x && x.genre === 'musique' && !(x.titre && x.artiste) && Paroles._.pistes(x)[0];
-      NOM = { id: x ? x.id : null, t: x ? (p && p.artiste ? p.titre : x.nom) : '', a: x ? x.artiste || (p && p.artiste) || '' : '', etat: '', l: [], i: -1, n: NOM.n + 1 };
+      var x = id && NOMFICHE.id !== id && sonId(id), p = x && x.genre === 'musique' && !(x.titre && x.artiste) && Paroles._.pistes(x)[0];
+      NOMFICHE = { id: x ? x.id : null, t: x ? (p && p.artiste ? p.titre : x.nom) : '', a: x ? x.artiste || (p && p.artiste) || '' : '', etat: '', l: [], i: -1, n: NOMFICHE.n + 1 };
       render();
     },
     nomenreg: function () {
-      var x = sonId(NOM.id), t = document.getElementById('nm-t').value.trim(), a = document.getElementById('nm-a').value.trim(); if (!x || !t) return;
-      var id = x.id, n = ++NOM.n, c = x.genre === 'coran', aLui = x.img ? /^(perso|choisi|aucune)$/.test(x.img) : !!pochetteSon(id);
+      var x = sonId(NOMFICHE.id), t = document.getElementById('nm-t').value.trim(), a = document.getElementById('nm-a').value.trim(); if (!x || !t) return;
+      var id = x.id, n = ++NOMFICHE.n, c = x.genre === 'coran', aLui = x.img ? /^(perso|choisi|aucune)$/.test(x.img) : !!pochetteSon(id);
       x.nom = x.titre = t; if (a) x.artiste = a; else delete x.artiste;
       if (c) { var s = devinerSourate({ titre: t }); if (s) x.sourate = s; }
       if (x.par === 'inconnu' || x.par === 'doute') { delete x.par; delete x.parErr; delete PAR.lu[id]; }
-      NOM.t = t; NOM.a = a; NOM.l = []; NOM.i = -1; NOM.etat = 'cherche';
+      NOMFICHE.t = t; NOMFICHE.a = a; NOMFICHE.l = []; NOMFICHE.i = -1; NOMFICHE.etat = 'cherche';
       save(); if (document.activeElement) document.activeElement.blur(); render();
       Paroles.images(t, a, c).then(function (r) {
-        if (n !== NOM.n || !sonId(id)) return;
-        NOM.l = r.l; NOM.etat = r.l.length ? '' : 'vide';
+        if (n !== NOMFICHE.n || !sonId(id)) return;
+        NOMFICHE.l = r.l; NOMFICHE.etat = r.l.length ? '' : 'vide';
         if (r.sur && !aLui) return nomPoser(0);   /* une photo choisie par lui n'est changée que s'il en touche une autre */
-      }).catch(function () { if (n === NOM.n) NOM.etat = 'reseau'; }).then(function () { if (n === NOM.n && /^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
+      }).catch(function () { if (n === NOMFICHE.n) NOMFICHE.etat = 'reseau'; }).then(function () { if (n === NOMFICHE.n && /^(coran|musique|album)$/.test(ui.view) && !/^nm-/.test((document.activeElement || {}).id)) render(); });
     },
-    nomphoto: function (i) { NOM.etat = ''; nomPoser(+i); },
+    nomphoto: function (i) { NOMFICHE.etat = ''; nomPoser(+i); },
     nomsans: function () {
-      var x = sonId(NOM.id); if (!x) return;
-      var id = x.id; NOM.n++; NOM.i = -1; x.img = 'aucune'; delete x.imgUrl; save();
+      var x = sonId(NOMFICHE.id); if (!x) return;
+      var id = x.id; NOMFICHE.n++; NOMFICHE.i = -1; x.img = 'aucune'; delete x.imgUrl; save();
       Sons.effacer('pochette:' + id).catch(function () {}).then(function () { if (/^blob:/.test(POCH[id] || '')) URL.revokeObjectURL(POCH[id]); POCH[id] = ''; render(); });
     },
     musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; render(); },
@@ -4336,8 +4336,8 @@
     ui.lastAct = Date.now();
     if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
     if (ev.target.id === 'livre-q') { ui.livreQ = ev.target.value.slice(0, 60); var z = document.getElementById('lv-liste'); if (z) z.innerHTML = grilleLivres(); }
-    if (ev.target.id === 'nm-t') NOM.t = ev.target.value;
-    if (ev.target.id === 'nm-a') NOM.a = ev.target.value;
+    if (ev.target.id === 'nm-t') NOMFICHE.t = ev.target.value;
+    if (ev.target.id === 'nm-a') NOMFICHE.a = ev.target.value;
     if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);
   });
   /* le défilement ne remonte pas : on l'écoute à la descente */
@@ -4361,7 +4361,7 @@
     }
     if (ev.target.id === 'son-image' && ev.target.files[0]) {
       var sid = Sons.etat().id;
-      if (sid) poserPochette(sid, ev.target.files[0]).then(function () { var sx = sonId(sid); if (sx) { sx.img = 'perso'; delete sx.imgUrl; save(); } NOM.i = -1; ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
+      if (sid) poserPochette(sid, ev.target.files[0]).then(function () { var sx = sonId(sid); if (sx) { sx.img = 'perso'; delete sx.imgUrl; save(); } NOMFICHE.i = -1; ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     }
     if (ev.target.id === 'alb-image' && ev.target.files[0] && albumCourant()) {
       poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
