@@ -173,7 +173,10 @@ var Voix = (function () {
     t = t || tel.filter(function (x) { return x.default; })[0] || tel[0];
     return t ? { sorte: 'tel', v: t, cle: 'tel:' + t.voiceURI, nom: t.name.replace(/\s*\(.*$/, '') } : null;
   }
-  function dit(t) { if (!S) return; S.info.textContent = t || ''; S.info.hidden = !t; }
+  function dit(t) { if (!S) return; S.info.textContent = t || ''; S.info.hidden = !t; prevenir(); }
+  /* Le petit lecteur d'Aujourd'hui suit la voix quand le livre est rangé. */
+  var ecouteurs = [];
+  function prevenir() { ecouteurs.forEach(function (f) { try { f(); } catch (e) { /* écran fermé */ } }); }
   function maj() {
     if (!S) return;
     var v = voixCourante();
@@ -183,6 +186,7 @@ var Voix = (function () {
     S.bar.querySelector('[data-x=vit]').innerHTML = 'Vitesse : <b>' + String(vitesse()).replace('.', ',') + '×</b>';
     S.bar.querySelector('[data-x=lang]').innerHTML = '<b>' + esc(nomLangue(S.lang)) + '</b>';
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = S.joue ? 'playing' : 'paused';
+    prevenir();
   }
   function oublier() { if (!S) return; Object.keys(S.prets).forEach(function (k) { S.prets[k].then(function (x) { URL.revokeObjectURL(x.url); }, function () {}); }); S.prets = {}; vider(); }
   /* Arrête la voix en cours, sans fermer la barre. */
@@ -388,7 +392,7 @@ var Voix = (function () {
     if (S.url) URL.revokeObjectURL(S.url);
     if (son) { son.removeAttribute('src'); son.load(); }
     if ('mediaSession' in navigator) { ['play', 'pause', 'previoustrack', 'nexttrack'].forEach(function (h) { try { navigator.mediaSession.setActionHandler(h, null); } catch (e) { /* rien */ } }); navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
-    S = null; arreterMoteur(); demandes = {};
+    S = null; arreterMoteur(); demandes = {}; prevenir();
   }
   /* L'utilisateur a tourné la page lui-même : on lit à partir de là. */
   function page() { if (!S) return; if (S.joue) { reveiller(); depuisPage(); } else { S.liste = null; S.lec.effacer(); } }
@@ -399,5 +403,5 @@ var Voix = (function () {
     else if (son && son.paused && S.cours) son.play().catch(function () { erreur('Touche Lecture pour reprendre.'); });
   });
 
-  return { ouvrir: ouvrir, fermer: fermer, page: page, langue: langue, decouper: decouper, ouverte: function () { return !!S; }, etat: function () { return S && { joue: S.joue, i: S.i, n: S.liste ? S.liste.length : 0, texte: S.liste && S.liste[S.i] ? S.liste[S.i].texte : '', lang: S.lang, voix: (voixCourante() || {}).cle || null, vitesse: vitesse() }; } };
+  return { ouvrir: ouvrir, fermer: fermer, jouer: jouer, pause: pause, sauter: sauter, ecouter: function (f) { ecouteurs.push(f); }, page: page, langue: langue, decouper: decouper, ouverte: function () { return !!S; }, etat: function () { return S && { joue: S.joue, id: S.o.livre.id, info: S.info.textContent, i: S.i, n: S.liste ? S.liste.length : 0, texte: S.liste && S.liste[S.i] ? S.liste[S.i].texte : '', lang: S.lang, voix: (voixCourante() || {}).cle || null, vitesse: vitesse() }; } };
 })();

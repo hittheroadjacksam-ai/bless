@@ -907,7 +907,7 @@
         '</div>' +
         caseCours() +
         (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + esc(f.titre) + '</small><b>' + esc(f.valeur) + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + esc(f.variation) + '</span></b></div>' : '') +
-        casePF() +
+        casePF() + miniSon() +
       '</div>' +
     '</header>' + raccourcis();
   }
@@ -1463,7 +1463,7 @@
       var s = b ? null : sonId(id);
       if (!b && !(s && s.imgUrl)) return;
       POCH[id] = b ? URL.createObjectURL(b) : s.imgUrl;
-      if (!pochAttente) pochAttente = setTimeout(function () { pochAttente = null; var a = document.activeElement; if (/^(musique|album|coran)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 60);
+      if (!pochAttente) pochAttente = setTimeout(function () { pochAttente = null; var a = document.activeElement; if (/^(main|musique|album|coran)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render(); }, 60);
     }).catch(function () {});
     return '';
   }
@@ -1689,6 +1689,8 @@
   }
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
+    /* Un seul son à la fois : un morceau ou une radio démarre, le livre lu s'arrête (sa place est gardée). */
+    if (Sons.etat().joue) { if (Livres.cache()) Livres.fermer(); else if ((Voix.etat() || {}).joue) Voix.pause(); }
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
     if (quoi === 'coupe') { ui.msg = { text: 'L’iPhone n’a pas encore rendu le son (appel, autre app). Touche Lecture encore une fois.' }; }
     if (quoi === 'erreur') {
@@ -1704,8 +1706,51 @@
     var e = Sons.etat(), t = document.getElementById('lect-t'), r = document.getElementById('lect-r');
     if (t) t.textContent = minSec(e.t) + ' / ' + minSec(e.d);
     if (r && document.activeElement !== r) r.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
-    versetMaj(e); parolesMaj(e);
+    versetMaj(e); parolesMaj(e); miniTemps(e);
   }
+  /* ---------- mc-58 : petit lecteur dans le vide d'Aujourd'hui ---------- */
+  /* Ce qui joue (ou est en pause) : un livre lu à voix haute et rangé, ou un son (musique, récitation, radio, podcast). */
+  function miniEtat() {
+    var v = window.Livres && Livres.cache() && Voix.etat(), e = Sons.etat(), l, x, s, f = e.flux;
+    if (v && (l = (state.livres || []).filter(function (y) { return y.id === v.id; })[0])) {
+      return { g: 'livre', joue: v.joue, nom: l.titre, sous: !v.joue && v.info ? v.info : 'Livre', img: couvLivre(l.id), signe: '📚', fond: 'linear-gradient(135deg,#6b4423,#c08a4a)',
+        pct: l.pct || 0, a: l.type === 'pdf' && l.pos ? 'page ' + l.pos : (l.pct || 0) + ' %', b: l.type === 'pdf' && l.total ? 'sur ' + l.total : 'lu' };
+    }
+    if (!e.id) return null;
+    if (f) {
+      s = RADIO.source(f.src) || { sigle: '·', c1: '#333', c2: '#555' };
+      return { g: 'radio', joue: e.joue, nom: f.nom, sous: f.direct ? 'Radio' : 'Podcast', img: f.image || '', signe: s.sigle, fond: 'linear-gradient(135deg,' + s.c1 + ',' + s.c2 + ')',
+        direct: !!f.direct, attente: e.attente, pct: e.d ? 100 * e.t / e.d : 0, a: minSec(e.t), b: minSec(e.d) };
+    }
+    x = sonId(e.id) || { nom: '…' };
+    var c = e.genre === 'coran';
+    return { g: c ? 'coran' : 'musique', joue: e.joue, nom: x.nom, sous: c ? 'Récitation' : x.artiste || 'Musique', img: x.id ? pochetteSon(x.id) : '', signe: c ? '📖' : '♫',
+      fond: c ? 'linear-gradient(135deg,#0b6b45,#0e9f6e)' : 'linear-gradient(135deg,#ff8a3d,#b5179e 55%,#3a0ca3)', pct: e.d ? 100 * e.t / e.d : 0, a: minSec(e.t), b: minSec(e.d) };
+  }
+  function miniCorps() {
+    var m = miniEtat(); if (!m) return '';
+    var fond = m.img ? 'background-image:url(&quot;' + esc(m.img) + '&quot;)' : 'background:' + m.fond;
+    return '<span class="mini-fond" style="' + fond + '" aria-hidden="true"></span>' +
+      '<button class="mini-haut" data-act="miniouvrir" data-arg="' + m.g + '" aria-label="Ouvrir : ' + esc(m.nom) + '"><span class="mini-img' + (m.signe.length > 3 ? ' long' : '') + '" style="' + fond + '" aria-hidden="true">' + (m.img ? '' : esc(m.signe)) + '</span>' +
+        '<span class="mini-txt"><b dir="auto">' + esc(m.nom) + '</b><small dir="auto">' + esc(m.sous) + '</small></span></button>' +
+      '<button class="mini-x" data-act="ministop" aria-label="Arrêter">✕</button>' +
+      (m.direct ? '<div class="mini-direct"><i' + (m.joue ? '' : ' class="off"') + '></i>' + (!m.joue ? 'En pause' : m.attente ? 'Connexion…' : 'EN DIRECT') + '</div>'
+        : '<div class="mini-temps"><div><i id="mini-p" style="width:' + m.pct.toFixed(1) + '%"></i></div><small><span id="mini-a">' + esc(m.a) + '</span><span id="mini-b">' + esc(m.b) + '</span></small></div>') +
+      '<div class="mini-b"><button data-act="miniprec" aria-label="' + (m.g === 'livre' ? 'Phrase précédente' : 'Précédent') + '">' + LB.prec + '</button><button class="grand" data-act="minijouer" aria-label="' + (m.joue ? 'Pause' : 'Lecture') + '">' + (m.joue ? LB.pause : LB.jouer) + '</button>' +
+        '<button data-act="minisuiv" aria-label="' + (m.g === 'livre' ? 'Phrase suivante' : 'Suivant') + '">' + LB.suiv + '</button></div>';
+  }
+  function miniSon() { var h = miniCorps(); return h ? '<div class="mini-son" id="mini-son" role="region" aria-label="Petit lecteur">' + h + '</div>' : ''; }
+  function miniTemps(e) {
+    var p = document.getElementById('mini-p'); if (!p || (window.Livres && Livres.cache())) return;
+    p.style.width = (e.d ? 100 * e.t / e.d : 0).toFixed(1) + '%';
+    document.getElementById('mini-a').textContent = minSec(e.t); document.getElementById('mini-b').textContent = minSec(e.d);
+  }
+  /* Livre rangé : la case suit la voix sans redessiner tout l'écran. */
+  function miniMaj() {
+    var d = document.getElementById('mini-son'); if (!d || !Livres.cache()) return;
+    var h = miniCorps(); if (h && d._h !== h) { d._h = h; d.innerHTML = h; }
+  }
+  Voix.ecouter(miniMaj);
   function lecteurBarre(g) {
     var e = Sons.etat();
     if (!e.id || e.genre !== g) return '';
@@ -2010,7 +2055,7 @@
     COUV[id] = '';
     Sons.lire('couv:' + id).then(function (b) {
       if (!b) return; COUV[id] = URL.createObjectURL(b);
-      if (!couvAttente) couvAttente = setTimeout(function () { couvAttente = null; if (/^(livres|livre)$/.test(ui.view) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }, 60);
+      if (!couvAttente) couvAttente = setTimeout(function () { couvAttente = null; if (/^(main|livres|livre)$/.test(ui.view) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) render(); }, 60);
     }).catch(function () {});
     return '';
   }
@@ -2127,6 +2172,8 @@
   function ouvrirLivre(id, debut) {
     var l = (state.livres || []).find(function (x) { return x.id === id; });
     if (!l) return;
+    if (Livres.cache() && !debut && (Voix.etat() || {}).id === id) return Livres.revenir();
+    Livres.fermer();
     if (debut) { l.pos = null; l.pct = 0; }
     if (!state.lvReglages) state.lvReglages = { taille: 100, police: 'serif', interligne: 1.6, theme: 'clair' };
     Sons.lire('livre:' + id).then(function (blob) {
@@ -2134,9 +2181,10 @@
       var vu = 0;
       Livres.ouvrir({ livre: l, blob: blob, reglages: state.lvReglages,
         regle: function () { save(); },
-        suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } },
+        suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } miniMaj(); },
         marque: function (pos, label) { if (!l.marques) l.marques = []; if (!l.marques.some(function (m) { return m.pos === pos; })) l.marques.push({ pos: pos, label: label, at: Date.now() }); save(); },
         marques: function () { return l.marques || []; },
+        reduit: function () { save(); ui.msg = { text: 'La lecture continue. Pour la mettre en pause ou l’arrêter : le petit lecteur dans Aujourd’hui.' }; render(); },
         fermer: function () { save(); render(); } });
     }).catch(function () { ui.msg = { text: 'Ce livre n’a pas pu être lu.' }; render(); });
   }
@@ -3577,6 +3625,18 @@
     sonpause: function () { Sons.pause(); },
     sonprec: function () { Sons.precedent(); },
     sonsuiv: function () { Sons.suivant(); },
+    miniouvrir: function (g) {
+      if (g === 'livre') return Livres.revenir();
+      ui.msg = null; if (g === 'musique') ui.musOnglet = 'morceaux'; if (g === 'coran') ui.coranOnglet = 'recit';
+      ouvrir(g);
+    },
+    minijouer: function () {
+      if (Livres.cache()) { if (Voix.etat().joue) Voix.pause(); else Voix.jouer(); }
+      else if (Sons.etat().joue) Sons.pause(); else Sons.jouer();
+    },
+    miniprec: function () { if (Livres.cache()) Voix.sauter(-1); else Sons.precedent(); },
+    minisuiv: function () { if (Livres.cache()) Voix.sauter(1); else Sons.suivant(); },
+    ministop: function () { if (Livres.cache()) Livres.fermer(); else { Sons.arreter(); render(); } },
     sonstop: function () { Sons.arreter(); render(); },
     synchro: function () { synchroMusique(true); render(); },
     livreouvrir: function (id) { ouvrirLivre(id); },
@@ -3603,6 +3663,7 @@
       ui.sure = null;
       copieAvant('Avant de supprimer un livre');
       state.livres = (state.livres || []).filter(function (x) { return x.id !== id; }); save();
+      if (Livres.cache() && (Voix.etat() || {}).id === id) Livres.fermer();
       Sons.effacer('livre:' + id).catch(function () {}); Sons.effacer('couv:' + id).catch(function () {});
       ui.msg = { text: 'Livre supprimé.' }; ACT.retour();
     },

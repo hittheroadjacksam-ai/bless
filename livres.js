@@ -67,11 +67,24 @@ var Livres = (function () {
   }
 
   /* ---------- lecteur ---------- */
-  var cal = null, ferme = null;
+  var cal = null, ferme = null, cache = false, reduit = null;
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function bouton(txt, aria, f) { var b = el('button', 'lv-b', txt); b.type = 'button'; b.setAttribute('aria-label', aria); b.title = aria; b.addEventListener('click', f); return b; }
+  /* « ‹ » pendant que la voix lit : le livre reste ouvert, invisible (il garde sa mise en page), et la voix continue. */
+  function quitter() {
+    if (!cal || !window.Voix || !(Voix.etat() || {}).joue) return fermer();
+    cache = true; cal.classList.remove('lv-plein'); cal.classList.add('lv-cache'); cal.inert = true;
+    document.documentElement.classList.remove('lv-ouvert');
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    if (reduit) reduit();
+  }
+  function revenir() {
+    if (!cal || !cache) return;
+    cache = false; cal.classList.remove('lv-cache'); cal.inert = false; document.documentElement.classList.add('lv-ouvert');
+  }
   function fermer() {
     if (!cal) return;
+    cache = false; reduit = null;
     if (window.Voix) Voix.fermer();
     var c = cal; cal = null;
     if (ferme) { var f = ferme; ferme = null; f(); }
@@ -91,22 +104,23 @@ var Livres = (function () {
     fermer();
     cal = el('div', 'lv-calque'); cal.id = 'livre-calque'; cal.setAttribute('role', 'dialog'); cal.setAttribute('aria-label', o.livre.titre);
     document.body.appendChild(cal); document.documentElement.classList.add('lv-ouvert');
-    ferme = o.fermer;
+    ferme = o.fermer; reduit = o.reduit || null;
     var haut = el('div', 'lv-haut'), titre = el('span', 'lv-titre'), zone = el('div', 'lv-zone'), bas = el('div', 'lv-bas'), pan = el('div', 'lv-panneau'), msg = el('div', 'lv-msg');
     pan.hidden = true; msg.hidden = true;
     var sortie = bouton('✕', 'Quitter le plein écran', plein); sortie.classList.add('lv-sortie');
     cal.append(haut, pan, zone, bas, msg, sortie);
-    haut.append(bouton('‹', 'Fermer le livre', fermer));
+    haut.append(bouton('‹', 'Fermer le livre', quitter));
     titre.textContent = o.livre.titre;
     document.addEventListener('keydown', clavier);
     ferme = (function (f) { return function () { document.removeEventListener('keydown', clavier); f(); }; })(ferme);
     var x = o.livre.type === 'pdf' ? lecteurPdf(o, haut, titre, zone, bas, pan) : lecteurEpub(o, haut, titre, zone, bas, pan);
     function clavier(ev) {
       if (!cal) { document.removeEventListener('keydown', clavier); return; }
+      if (cache) return;
       if (/INPUT|SELECT/.test((ev.target || {}).tagName || '')) return;
       if (ev.key === 'ArrowRight' || ev.key === 'PageDown') x.suivant();
       else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') x.precedent();
-      else if (ev.key === 'Escape') fermer();
+      else if (ev.key === 'Escape') quitter();
     }
     return x.pret;
   }
@@ -378,5 +392,5 @@ var Livres = (function () {
     return { pret: pret, suivant: function () { if (rend) nav(rend.next()); }, precedent: function () { if (rend) nav(rend.prev()); } };
   }
 
-  return { type: type, infos: infos, ouvrir: ouvrir, fermer: fermer, ouvert: function () { return !!cal; } };
+  return { type: type, infos: infos, ouvrir: ouvrir, fermer: fermer, revenir: revenir, ouvert: function () { return !!cal; }, cache: function () { return !!cal && cache; } };
 })();
