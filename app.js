@@ -2191,16 +2191,18 @@
   }
   
   function vLivres() {
+    setTimeout(voixResume, 0);
     var dern = (state.livres || []).filter(function (x) { return x.lu && x.pos; }).sort(function (a, b) { return b.lu - a.lu; })[0];
     var colls = state.collections || [], tri = ui.livreTri || 'lu';
     var compte = function (c) { return (state.livres || []).filter(function (x) { return (x.coll || []).indexOf(c) >= 0; }).length; };
     return page('Livres', 'Tes PDF et EPUB, gardés sur cet appareil.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       (dern ? '<div class="lv-reprendre">' + couverture(dern) + '<span><b dir="auto">' + esc(dern.titre) + '</b><small>' + (dern.type === 'pdf' ? 'Page ' + dern.pos + (dern.total ? ' sur ' + dern.total : '') : 'Dernier passage lu') + ' · ' + (L.dayKey(new Date(dern.lu)) === L.dayKey(new Date()) ? 'aujourd’hui ' : dateCourte(L.dayKey(new Date(dern.lu))) + ' ') + hhmm(new Date(dern.lu)) + '</small><span class="lv-barre"><b style="width:' + (dern.pct || 0) + '%"></b></span></span><button class="puce verte compacte" data-act="livreouvrir" data-arg="' + esc(dern.id) + '">Reprendre</button></div>' : '') +
       '<div class="lv-outils"><input id="livre-q" type="search" placeholder="Chercher un titre ou un auteur" value="' + esc(ui.livreQ || '') + '" autocomplete="off" aria-label="Chercher un livre"><label class="puce verte fichier">＋ Livres<input id="livre-fichier" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" multiple></label></div>' +
+      '<button class="lv-cata" data-act="voixcatalogue"><span aria-hidden="true">🎙️</span><span><b>Catalogue des voix</b><small id="lv-cata-s">Écouter et installer des voix plus naturelles</small></span><i aria-hidden="true">›</i></button>' +
       '<div class="langues lv-puces"><button class="choix' + (!ui.livreColl ? ' actif' : '') + '" data-act="livrecoll" data-arg="">Tous ' + (state.livres || []).length + '</button>' +
         colls.map(function (c) { return '<button class="choix' + (ui.livreColl === c ? ' actif' : '') + '" data-act="livrecoll" data-arg="' + esc(c) + '">' + esc(c) + ' ' + compte(c) + '</button>'; }).join('') +
-        (ui.livreNouvColl ? '<form class="lv-coll-form" data-act="livrecollcreer"><input id="lv-coll" maxlength="24" placeholder="Nom" autocomplete="off"><button class="puce compacte" type="submit">OK</button></form>' : '<button class="choix" data-act="livrecollform">＋ Collection</button>') + '</div>' +
-      '<div class="langues lv-puces petit">' + [['lu', 'Dernière lecture'], ['titre', 'Titre'], ['auteur', 'Auteur'], ['ajout', 'Date d’ajout']].map(function (t) { return '<button class="choix' + (tri === t[0] ? ' actif' : '') + '" data-act="livretri" data-arg="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        (ui.livreNouvColl ? '<form class="lv-coll-form" data-act="livrecollcreer"><input id="lv-coll" maxlength="24" placeholder="Nom" autocomplete="off"><button class="puce compacte" type="submit">OK</button></form>' : '<button class="choix" data-act="livrecollform">＋ Collection</button>') +
+        '<select id="livre-tri" class="choix" aria-label="Trier les livres">' + [['lu', 'Dernière lecture'], ['titre', 'Titre'], ['auteur', 'Auteur'], ['ajout', 'Date d’ajout']].map(function (t) { return '<option value="' + t[0] + '"' + (tri === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>' +
       '<div id="lv-liste">' + grilleLivres() + '</div>' +
       ((state.livres || []).length ? '<small>' + plural(state.livres.length, 'livre') + ' · ' + taillePlace(state.livres.reduce(function (a, x) { return a + (x.taille || 0); }, 0)) + ' sur cet appareil.</small>' + (ui.livresPrets ? '<button class="principalb petit-bouton" data-act="livresenvoyer">Envoyer maintenant</button>' : '<button class="lien" data-act="livressauver">Envoyer une copie des livres dans Fichiers</button>') : '') +
       '<details class="aide-verrou"><summary>Bon à savoir</summary><small>Les livres restent sur cet appareil : rien n’est envoyé. Supprimer l’icône de BLESS les efface : garde une copie dans Fichiers. Les livres achetés et protégés (Kindle, Apple Books) ne s’ouvrent pas ailleurs que chez leur vendeur. Lecteurs : PDF.js (Mozilla, Apache 2.0), epub.js (BSD) et JSZip (MIT).</small></details>' + retour());
@@ -2253,15 +2255,27 @@
     if (!state.lvReglages) state.lvReglages = { taille: 100, police: 'serif', interligne: 1.6, theme: 'clair' };
     Sons.lire('livre:' + id).then(function (blob) {
       if (!blob) { ui.msg = { text: 'Le fichier de ce livre n’est plus sur cet appareil.' }; return render(); }
-      var vu = 0;
-      Livres.ouvrir({ livre: l, blob: blob, reglages: state.lvReglages,
+      var vu = 0, tard = null;
+      Livres.ouvrir({ livre: l, blob: blob, couv: Sons.lire('couv:' + l.id).catch(function () { return null; }), teinte: teinte(l.titre), reglages: state.lvReglages,
         regle: function () { save(); },
-        suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } miniMaj(); },
+        suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); clearTimeout(tard); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } else tard = setTimeout(function () { vu = Date.now(); save(); }, 900); miniMaj(); },
         marque: function (pos, label) { if (!l.marques) l.marques = []; if (!l.marques.some(function (m) { return m.pos === pos; })) l.marques.push({ pos: pos, label: label, at: Date.now() }); save(); },
         marques: function () { return l.marques || []; },
         reduit: function () { save(); ui.msg = { text: 'La lecture continue. Pour la mettre en pause ou l’arrêter : le petit lecteur dans Aujourd’hui.' }; render(); },
-        fermer: function () { save(); render(); } });
+        fermer: function () { clearTimeout(tard); save(); render(); } });
     }).catch(function () { ui.msg = { text: 'Ce livre n’a pas pu être lu.' }; render(); });
+  }
+  /* Écran verrouillé ou BLESS quittée : la place dans le livre est écrite tout de suite. */
+  function livreAbri() { if (window.Livres && Livres.ouvert()) save(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) livreAbri(); });
+  window.addEventListener('pagehide', livreAbri);
+  /* La voix qui lira les livres, sous le bouton du catalogue. */
+  function voixResume() {
+    CataVoix.installees().then(function (l) {
+      var z = document.getElementById('lv-cata-s'); if (!z) return;
+      var v = l.length ? CataVoix.courante(state.lvReglages || {}, 'en', l) : null;
+      z.textContent = v && v.sorte === 'calc' ? 'Voix en anglais : ' + v.nom : l.length ? plural(l.length, 'voix').replace('voixs', 'voix') + ' sur cet appareil' : 'Écouter et installer des voix plus naturelles';
+    });
   }
   function sauverLivres() {
     var l = state.livres || [];
@@ -3746,7 +3760,7 @@
     livreouvrir: function (id) { ouvrirLivre(id); },
     livredebut: function (id) { ouvrirLivre(id, true); },
     livrefiche: function (id) { ui.livreId = id; ui.sure = null; ouvrir('livre'); },
-    livretri: function (v) { ui.livreTri = v; render(); },
+    voixcatalogue: function () { if (!state.lvReglages) state.lvReglages = { taille: 100, police: 'serif', interligne: 1.6, theme: 'clair' }; CataVoix.ouvrir({ reglages: state.lvReglages, regle: function () { save(); }, ferme: function () { render(); } }); },
     livrecoll: function (v) { ui.livreColl = v || ''; render(); },
     livrecollform: function () { ui.livreNouvColl = true; render(); var i = document.getElementById('lv-coll'); if (i) i.focus(); },
     livrecollcreer: function () {
@@ -4335,6 +4349,7 @@
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
+    if (ev.target.id === 'livre-tri') { ui.livreTri = ev.target.value; render(); }
     if (ev.target.id === 'livre-fichier' && ev.target.files.length) importerLivres(Array.prototype.slice.call(ev.target.files));
     if (ev.target.id === 'livre-couv' && ev.target.files[0] && livreCourant()) poserCouv(ui.livreId, ev.target.files[0]).then(function () { ui.msg = { text: 'Couverture changée.' }; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     if ((ev.target.id === 'musique-fichier' || ev.target.id === 'coran-fichier') && ev.target.files[0]) importer(ev.target.id === 'coran-fichier' ? 'coran' : 'musique', Array.from(ev.target.files));
