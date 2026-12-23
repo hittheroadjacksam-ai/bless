@@ -1045,9 +1045,15 @@ b.util-n { display: block; font-size: 28px; }
 .piste-env.fait { opacity: .55; }
 /* v2 : météo en fond de la case de la date (voile pour garder le texte lisible) */
 .ligne-date .titre.voilee .fond-meteo { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.ligne-date .titre.voilee .fond-meteo svg { width: 100%; height: 100%; display: block; filter: blur(1.5px); transform: scale(1.04); }
-.ligne-date .titre.voilee .fond-meteo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .08), rgba(0, 0, 0, .42)); }
-.ligne-date .titre.voilee:has(.fond-meteo) > :not(.fond-meteo) { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 5px rgba(0, 0, 0, .55); }
+.ligne-date .titre.voilee .fond-meteo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ligne-date .titre.voilee .fond-meteo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .46), rgba(0, 0, 0, .28) 55%, rgba(0, 0, 0, .04)); }
+.ligne-date .titre.voilee .fm-nuit::after { background: linear-gradient(90deg, rgba(0, 0, 0, .42), rgba(0, 0, 0, .22) 55%, transparent); }
+.ligne-date .fm-lune { position: absolute; z-index: 1; top: 5px; right: 8px; width: 34px; height: 34px; overflow: visible; filter: drop-shadow(0 0 9px rgba(255, 246, 214, var(--halo))); }
+.ligne-date .titre.voilee:has(.fond-meteo)::before { display: none; }
+.ligne-date .titre.voilee:has(.fond-meteo) > :not(.fond-meteo) { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .55); }
+.ligne-date .titre.voilee:has(.fond-meteo) .hijri { font-weight: 600; }
+.ligne-date .titre.voilee:has(.fond-meteo) .ferie { background: rgba(0, 0, 0, .5); }
+@media (max-width: 385px) { .ligne-date .fm-lune { width: 26px; height: 26px; } }
 /* v2 : cloche, glisser à gauche pour retirer, ✕ discret */
 .notif-w { position: relative; overflow: hidden; border-radius: 14px; }
 .notif-w > .notif { position: relative; z-index: 1; transition: transform .18s ease; width: 100%; }

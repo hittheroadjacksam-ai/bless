@@ -710,22 +710,32 @@
     });
     return coursRequete;
   }
-  /* v2 étape D : fond de la case de la date selon la météo déjà lue (aucun appel en plus). Dessins en SVG, rien à télécharger. */
+  /* Fond de la case de la date : une vraie photo selon la météo déjà lue et l'heure (img/meteo, gardées hors ligne).
+     Photos libres : Unsplash et Pexels ; lune : NASA. */
   function fondMeteo() {
     var m = Live.meteo.lire(lieu().cle);
     if (!m || m.code == null) return '';
-    var c = m.code, h = new Date().getHours(), jour = m.jour != null ? m.jour === 1 : (h >= 7 && h < 19);
+    var c = m.code, now = new Date(), h = now.getHours(), jour = m.jour != null ? m.jour === 1 : (h >= 7 && h < 19);
     var type = c <= 1 ? 'soleil' : c <= 3 ? 'nuages' : (c === 45 || c === 48) ? 'brouillard' : c >= 95 ? 'orage' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'neige' : 'pluie';
-    var ciel = jour ? (type === 'soleil' ? ['#4f9ee0', '#a9d3f2'] : type === 'nuages' ? ['#7d97b3', '#c3d0dc'] : type === 'brouillard' ? ['#a7adb3', '#d8dcdf'] : ['#56677c', '#97a6b6'])
-      : (type === 'soleil' ? ['#0d1530', '#2b3a66'] : ['#10162a', '#353f58']);
-    var d = '<rect width="400" height="170" fill="url(#fm-c)"/>';
-    if (type === 'soleil') d += jour ? '<circle cx="330" cy="40" r="80" fill="url(#fm-s)"/>' : '<circle cx="320" cy="42" r="22" fill="#f3efd6"/><circle cx="331" cy="36" r="20" fill="' + ciel[0] + '"/><g fill="#fff" opacity=".8"><circle cx="60" cy="30" r="1.6"/><circle cx="140" cy="60" r="1.2"/><circle cx="220" cy="25" r="1.4"/><circle cx="260" cy="90" r="1"/></g>';
-    if (type !== 'soleil' && type !== 'brouillard') d += '<ellipse cx="300" cy="45" rx="120" ry="34" fill="' + (jour ? '#eef2f6' : '#55607a') + '" opacity=".85"/><ellipse cx="190" cy="62" rx="110" ry="30" fill="' + (jour ? '#dde4ec' : '#465068') + '" opacity=".8"/>';
-    if (type === 'pluie' || type === 'orage') d += '<g stroke="' + (jour ? '#e8f1ff' : '#9fb3d8') + '" stroke-width="2" opacity=".75">' + [150, 190, 230, 270, 310, 350].map(function (x, i) { return '<line x1="' + x + '" y1="' + (88 + (i % 2) * 6) + '" x2="' + (x - 10) + '" y2="' + (114 + (i % 2) * 6) + '"/>'; }).join('') + '</g>';
-    if (type === 'orage') d += '<path d="M262 80l-14 28h12l-8 24 22-34h-12l8-18z" fill="#ffd84a"/>';
-    if (type === 'neige') d += '<g fill="#fff">' + [150, 190, 230, 270, 310, 350].map(function (x, i) { return '<circle cx="' + x + '" cy="' + (98 + (i % 3) * 10) + '" r="3"/>'; }).join('') + '</g>';
-    if (type === 'brouillard') d += '<g stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".55"><line x1="40" y1="60" x2="300" y2="60"/><line x1="110" y1="95" x2="380" y2="95"/><line x1="20" y1="130" x2="260" y2="130"/></g>';
-    return '<span class="fond-meteo fm-' + type + (jour ? ' fm-jour' : ' fm-nuit') + '" aria-hidden="true"><svg viewBox="0 0 400 170" preserveAspectRatio="xMaxYMid slice"><defs><linearGradient id="fm-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + ciel[0] + '"/><stop offset="1" stop-color="' + ciel[1] + '"/></linearGradient><radialGradient id="fm-s"><stop offset="0" stop-color="#fff6c4"/><stop offset=".5" stop-color="#ffd45c"/><stop offset="1" stop-color="#ffd45c" stop-opacity="0"/></radialGradient></defs>' + d + '</svg></span>';
+    var j = c <= 3 ? Priere.jour(lieu(), now) : null, m4 = j && j.h && j.h[3] ? (now - j.h[3]) / 6e4 : 999;
+    var soir = m4 > -40 && m4 < 30, photo = soir ? 'soir' : (jour ? 'jour-' : 'nuit-') + type;
+    return '<span class="fond-meteo fm-' + type + (jour || soir ? ' fm-jour' : ' fm-nuit') + '" aria-hidden="true"><img src="img/meteo/' + photo + '.webp" alt="" decoding="sync">' +
+      (!jour && !soir && c <= 2 ? luneSVG(now) : '') + '</span>';
+  }
+  /* Angle de phase de la lune en degrés : 0 = pleine, 180 = nouvelle (Meeus, chap. 48). */
+  function phaseLune(d) {
+    var T = (d.getTime() / 864e5 + 2440587.5 - 2451545) / 36525, r = Math.PI / 180;
+    var D = (297.8501921 + 445267.1114034 * T) % 360, M = (357.5291 + 35999.0503 * T) * r, m = (134.9634 + 477198.8675 * T) * r;
+    if (D < 0) D += 360;
+    return { i: 180 - D - 6.289 * Math.sin(m) + 2.1 * Math.sin(M) - 1.274 * Math.sin(2 * D * r - m) - .658 * Math.sin(2 * D * r) - .214 * Math.sin(2 * m) - .11 * Math.sin(D * r), monte: D < 180 };
+  }
+  /* La vraie lune du soir : photo entière, dont on n'éclaire que la partie visible aujourd'hui (à droite quand elle grandit). */
+  function luneSVG(d) {
+    var p = phaseLune(d), k = Math.cos(p.i * Math.PI / 180), part = (1 + k) / 2;
+    if (part < .015) return '';
+    var eclaire = 'M50 2A48 48 0 0 1 50 98A' + (48 * Math.abs(k)).toFixed(2) + ' 48 0 0 ' + (k > 0 ? 1 : 0) + ' 50 2Z', img = '<image href="img/meteo/lune.webp" width="100" height="100"';
+    return '<svg class="fm-lune" data-part="' + Math.round(part * 100) + '" viewBox="0 0 100 100" style="--halo:' + (part * .75).toFixed(2) + '"><defs><mask id="fm-m"><path d="' + eclaire + '" fill="#fff"' + (p.monte ? '' : ' transform="matrix(-1 0 0 1 100 0)"') + '/></mask></defs>' +
+      img + ' opacity=".12"/>' + img + ' mask="url(#fm-m)"/></svg>';
   }
   function boutonMeteo() {
     var l = lieu(), m = Live.meteo.lire(l.cle);

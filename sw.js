@@ -1,9 +1,9 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-69';
+const VERSION = 'mc-70';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
 const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'pluie.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
-  'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
+  'img/photo0.jpg', 'img/meteo/jour-brouillard.webp', 'img/meteo/jour-neige.webp', 'img/meteo/jour-nuages.webp', 'img/meteo/jour-orage.webp', 'img/meteo/jour-pluie.webp', 'img/meteo/jour-soleil.webp', 'img/meteo/lune.webp', 'img/meteo/nuit-brouillard.webp', 'img/meteo/nuit-neige.webp', 'img/meteo/nuit-nuages.webp', 'img/meteo/nuit-orage.webp', 'img/meteo/nuit-pluie.webp', 'img/meteo/nuit-soleil.webp', 'img/meteo/soir.webp', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
