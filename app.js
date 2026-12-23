@@ -140,7 +140,7 @@
     barres: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
     histo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     marches: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
-    pluie: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5"/><path d="M8 18l-1 2.5M16 18l-1 2.5M12.5 13l-2 3.5h3l-2 3.5"/>',
+    pluie: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
     points: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     gens: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2c2.9.2 5 2.3 5 5.3"/>',
     boussole: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
@@ -189,7 +189,7 @@
     var r = document.documentElement.style;
     function poser(t) {
       r.setProperty('--h', t.h); r.setProperty('--sk', t.sk);
-      r.setProperty('--dl', (t.h > 35 && t.h < 200) ? '-12%' : '0%');
+      r.setProperty('--dl', (t.h > 15 && t.h < 200) ? '-12%' : '0%');
     }
     if (teinteFaite[src]) return poser(teinteFaite[src]);
     var img = new Image();
@@ -2154,10 +2154,10 @@
   function poserCouv(id, img) {
     return Sons.reduire(img).then(function (b) { if (!b) throw new Error('image'); return Sons.garder('couv:' + id, b).then(function () { if (COUV[id]) URL.revokeObjectURL(COUV[id]); COUV[id] = URL.createObjectURL(b); }); });
   }
-  function teinte(t) { var h = 0; String(t || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return h; }
+  function teinteTitre(t) { var h = 0; String(t || '').split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) % 360; }); return h; }
   function livreCourant() { return (state.livres || []).find(function (l) { return l.id === ui.livreId; }); }
   function couverture(l, grand) {
-    var u = couvLivre(l.id), h = teinte(l.titre);
+    var u = couvLivre(l.id), h = teinteTitre(l.titre);
     return '<span class="lv-couv' + (grand ? ' grand' : '') + '"' + (u ? '' : ' style="background:linear-gradient(160deg,hsl(' + h + ' 45% 38%),hsl(' + h + ' 50% 18%))"') + '>' + (u ? '<img src="' + u + '" alt="">' : '<b dir="auto">' + esc(l.titre) + '</b>') +
       (l.pct ? '<em>' + l.pct + ' %</em>' : '<em>' + l.type.toUpperCase() + '</em>') + '</span>';
   }
@@ -2273,7 +2273,7 @@
     Sons.lire('livre:' + id).then(function (blob) {
       if (!blob) { ui.msg = { text: 'Le fichier de ce livre n’est plus sur cet appareil.' }; return render(); }
       var vu = 0, tard = null;
-      Livres.ouvrir({ livre: l, blob: blob, couv: Sons.lire('couv:' + l.id).catch(function () { return null; }), teinte: teinte(l.titre), reglages: state.lvReglages,
+      Livres.ouvrir({ livre: l, blob: blob, couv: Sons.lire('couv:' + l.id).catch(function () { return null; }), teinte: teinteTitre(l.titre), reglages: state.lvReglages,
         regle: function () { save(); },
         suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); clearTimeout(tard); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } else tard = setTimeout(function () { vu = Date.now(); save(); }, 900); miniMaj(); },
         marque: function (pos, label) { if (!l.marques) l.marques = []; if (!l.marques.some(function (m) { return m.pos === pos; })) l.marques.push({ pos: pos, label: label, at: Date.now() }); save(); },
@@ -3035,22 +3035,7 @@
   }
 
   /* ---------- Marchés, Plus, Réglages, Santé ---------- */
-  /* ---------- Pluie et orages : la carte Windy (widget gratuit embed.windy.com), centrée sur le Maroc ---------- */
-  var WINDY_COUCHES = [
-    ['rain', 'Pluie et orages', 'Pluie prévue (mm par heure), les orages sont marqués d’un éclair.'],
-    ['thunder', 'Foudre', 'Risque d’orages et densité d’éclairs prévus.'],
-    ['radar', 'Radar', 'La pluie qui tombe en ce moment, vue par les radars (là où il y en a).'],
-    ['rainAccu', 'Cumul', 'Quantité de pluie totale prévue sur les prochains jours.']];
-  var WINDY_LAT = 32.517, WINDY_LON = -6.888, WINDY_ZOOM = 6;
-  var carteWindy = null;
-  function coucheWindy() {
-    var c = ui.pluieCouche || 'rain';
-    return WINDY_COUCHES.filter(function (x) { return x[0] === c; })[0] || WINDY_COUCHES[0];
-  }
-  function srcWindy(c) {
-    return 'https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh' +
-      '&zoom=' + WINDY_ZOOM + '&overlay=' + c + '&product=ecmwf&level=surface&lat=' + WINDY_LAT + '&lon=' + WINDY_LON + '&message=true';
-  }
+  /* ---------- Pluie : carte dessinée par BLESS (pluie.js) et les 7 jours. Pluie seule, aucun orage montré. ---------- */
   /* Prévision jour par jour (Open-Meteo, gratuit) : mêmes points que l'alerte du facteur. */
   var PLUIE_ZONES = [
     { id: 'fes', nom: 'Fès', pts: [[34.062, -4.979], [34.033, -5.000], [33.990, -5.030], [34.040, -4.930], [34.010, -5.060]] },
@@ -3092,7 +3077,7 @@
     var cell = function (j) {
       if (!j) return '<td>–</td>';
       var pl = j.orage || (j.mm >= 1 && j.proba >= 40), niv = !pl ? 0 : j.mm >= 10 ? 3 : j.mm >= 4 ? 2 : 1;
-      return '<td class="p7 n' + niv + '"><span class="p7i">' + (j.orage ? '⛈️' : pl ? '🌧️' : j.mm >= 0.2 ? '🌦️' : '☀️') + '</span>' +
+      return '<td class="p7 n' + niv + '"><span class="p7i">' + (pl ? '🌧️' : j.mm >= 0.2 ? '🌦️' : '☀️') + '</span>' +
         '<b>' + Math.round(j.proba) + ' %</b><small>' + (j.mm >= 0.1 ? String(Math.round(j.mm * 10) / 10).replace('.', ',') + ' mm' : '0 mm') + '</small></td>';
     };
     return '<div class="pluie7"><table><thead><tr><th></th>' + g.zones.map(function (z) { return '<th>' + esc(z.nom) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -3103,35 +3088,11 @@
       '<small class="pluie-aide">% = chance de pluie, mm = quantité sur la journée (le point le plus arrosé de la zone ; Sefrou = 15 km autour). Mis à jour ' + hhmm(new Date(g.at)) + ' · Open-Meteo.</small>';
   }
   function vPluie() {
-    var c = coucheWindy();
-    var horsLigne = navigator.onLine === false;
     chargerPluie7();
-    return page('Pluie et orages', 'Fès, El Hajeb, Sefrou : les 7 jours, puis la carte Windy.',
+    return page('Pluie', 'La pluie au Maroc, heure par heure.',
+      PluieCarte.html() +
       '<h2>Les 7 prochains jours</h2><div id="pluie7-place">' + grillePluie7() + '</div>' +
-      '<h2>Carte Windy</h2><div class="pluie-choix">' + WINDY_COUCHES.map(function (x) {
-        return '<button class="choix' + (x[0] === c[0] ? ' on' : '') + '" data-act="pluiecouche" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === c[0]) + '">' + x[1] + '</button>';
-      }).join('') + '</div>' +
-      '<small class="pluie-aide">' + c[2] + '</small>' +
-      (horsLigne ? '<div class="note alerte">Pas de connexion : la carte Windy s’affichera dès le retour d’internet.</div>'
-        : '<div class="pluie-carte" id="windy-place"></div>') +
-      '<small class="pluie-aide">Glisse la carte avec un doigt, pince pour zoomer. Le curseur du bas change l’heure de la prévision.</small>' +
-      '<a class="secondaire pluie-lien" href="https://www.windy.com/?' + c[0] + ',' + WINDY_LAT + ',' + WINDY_LON + ',' + WINDY_ZOOM + '" target="_blank" rel="noopener">Ouvrir dans Windy</a>' +
-      '<small>Données et carte : Windy.com. Elles ne passent pas par BLESS et rien n’est gardé sur l’iPhone.</small>');
-  }
-  /* La carte ne se recharge pas à chaque redessin de l'écran : on garde le même cadre tant que la couche ne change pas. */
-  function placerWindy() {
-    var place = ui.view === 'pluie' && document.getElementById('windy-place');
-    if (!place) return;
-    var src = srcWindy(coucheWindy()[0]);
-    if (!carteWindy || carteWindy.getAttribute('src') !== src) {
-      carteWindy = document.createElement('iframe');
-      carteWindy.setAttribute('src', src);
-      carteWindy.setAttribute('title', 'Carte Windy : pluie et orages au Maroc');
-      carteWindy.setAttribute('loading', 'lazy');
-      carteWindy.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
-      carteWindy.setAttribute('allowfullscreen', '');
-    }
-    place.appendChild(carteWindy);
+      '<a class="secondaire pluie-lien" href="https://www.windy.com/?rain,33.900,-5.000,7" target="_blank" rel="noopener">Ouvrir Windy (pluie)</a>');
   }
   function vMarches() {
     var f = ficheFao();
@@ -3676,7 +3637,7 @@
     app.innerHTML = html;
     if (ui.anim) { ui.anim = false; if (app.firstElementChild) app.firstElementChild.classList.add('entre'); }
     if (ui.view === 'heure') calerRoues();
-    placerWindy();
+    if (ui.view === 'pluie') PluieCarte.monter();
     placerCours();
   }
   /* Quelle version est installée, et le stockage est-il protégé ? */
@@ -4001,7 +3962,6 @@
     },
     news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
-    pluiecouche: function (v) { ui.pluieCouche = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     majapp: function () { location.reload(); },

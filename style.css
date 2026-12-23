@@ -603,15 +603,11 @@ small.centre { text-align: center; }
   .ferie .fx { display: none; }
 }
 
-/* mc-24 : onglet Pluie et orages (carte Windy) */
+/* mc-24 : onglet Pluie et orages */
 .onglets.six .onglet { font-size: 10px; }
 .onglets.six .onglet .ico { width: 44px; }
-.pluie-choix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.pluie-choix .choix { padding: 9px 2px; font-size: 13px; line-height: 1.15; }
 .pluie-aide { display: block; margin: 8px 2px; }
-.pluie-carte { position: relative; width: 100%; height: min(62vh, 520px); min-height: 320px; border-radius: 18px; overflow: hidden; background: #e9eef6; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-.pluie-carte iframe { display: block; width: 100%; height: 100%; border: 0; }
-.pluie-lien { display: block; text-align: center; text-decoration: none; margin: 10px 0; }
+.pluie-lien { display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 10px 0; }
 @media (max-width: 350px) { .onglets.six .onglet { font-size: 9px; letter-spacing: -.25px; } .onglets.six .onglet .ico { width: 40px; } }
 
 .pluie7 { border-radius: 18px; overflow: hidden; background: var(--boite, rgba(255,255,255,.85)); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
@@ -1433,3 +1429,16 @@ html.vd-ouvert, html.vd-ouvert body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .piste-onde i, .sons-rond.tourne svg { animation: none; } }
 .aide-verrou .aide-verrou { padding-left: 12px; }
 .alb-infos .principalb, .alb-tete ~ .principalb { min-height: 44px; border-radius: 14px; font-size: 15px; animation: none; }
+/* mc-67 : carte de la pluie (pluie.js) */
+#pluie-carte { display: flex; flex-direction: column; gap: 12px; } #pluie-carte [hidden] { display: none !important; }
+.cp { position: relative; height: min(48vh, 400px); min-height: 280px; border-radius: 18px; overflow: hidden; background: #bcd9ee; box-shadow: 0 2px 10px rgba(0, 0, 0, .1); }
+.cp canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cp-z { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 6px; } .cp-z button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .94); color: #16324a; font-size: 24px; font-weight: 700; line-height: 1; box-shadow: 0 1px 5px rgba(0, 0, 0, .18); }
+.cp-l { position: absolute; left: 10px; bottom: 10px; width: 126px; padding: 7px 9px; border-radius: 11px; background: rgba(255, 255, 255, .92); color: #16324a; font-size: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 0; pointer-events: none; } .cp-l i { flex-basis: 100%; height: 7px; border-radius: 4px; background: linear-gradient(90deg, #a8d4ff, #3e82f0, #18228c); }
+.cp-info { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .94); color: #16324a; font-size: 14px; font-weight: 600; } .cp-re { min-height: 44px; padding: 0 14px; border: 0; border-radius: 11px; background: var(--bleu); color: #fff; font-weight: 700; }
+.cp-t { display: flex; gap: 14px; align-items: center; } .cp-t > div { flex: 1; min-width: 0; } .cp-t input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--bleu); } .cp-j { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--bleu); color: #fff; font-size: 17px; }
+.cp-f { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 10px; padding: 12px 14px; border: 1px solid var(--bord); border-radius: 16px; background: var(--boite); } .cp-v { color: var(--bleu); font-size: 19px; } .cp-p { flex-basis: 100%; }
+.cp-b { flex-basis: 100%; height: 46px; display: flex; align-items: flex-end; gap: 2px; } .cp-b i { flex: 1; min-width: 0; border-radius: 2px; background: var(--bord); } .cp-b i.sec { opacity: .45; } .cp-b i.on { background: var(--rouge); opacity: 1; }
+
+/* mc-67 : thème complet, le fond de la page prend aussi la couleur de la photo (en clair ; en sombre il la prenait déjà) */
+@media (prefers-color-scheme: light) { :root { --fond: hsl(var(--h) calc(75% * var(--sk)) 91%); --voilec: var(--fond); --boite: hsl(var(--h) calc(80% * var(--sk)) 97% / .88); } }

@@ -1,8 +1,8 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-66';
+const VERSION = 'mc-67';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
-const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
+const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'pluie.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
 
 self.addEventListener('install', (e) => {
