@@ -1,8 +1,8 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-70';
+const VERSION = 'mc-71';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
-const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'pluie.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
+const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/meteo/jour-brouillard.webp', 'img/meteo/jour-neige.webp', 'img/meteo/jour-nuages.webp', 'img/meteo/jour-orage.webp', 'img/meteo/jour-pluie.webp', 'img/meteo/jour-soleil.webp', 'img/meteo/lune.webp', 'img/meteo/nuit-brouillard.webp', 'img/meteo/nuit-neige.webp', 'img/meteo/nuit-nuages.webp', 'img/meteo/nuit-orage.webp', 'img/meteo/nuit-pluie.webp', 'img/meteo/nuit-soleil.webp', 'img/meteo/soir.webp', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -41,20 +41,25 @@ function morceau(req, plage) {
   });
 }
 
+/* Celles qui ouvrent directement l'app, sans l'affichage en entier. */
+const DIRECTES = /^(salat|adhan:|prise|medoc)/;
 /* Notifications envoyées par le facteur. */
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch (err) { m = { titre: 'BLESS', texte: e.data ? e.data.text() : '' }; }
-  const montrer = self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: m.tag || undefined, icon: 'img/icone-192.png', badge: 'img/icone-192.png', data: { lien: lienSur(m.lien) } });
+  /* mc-71 : chaque notification garde sa place sur l'iPhone (avant, une nouvelle « flash » remplaçait la précédente). Salats, médocs et prises : inchangés. */
+  const at = Date.now(), t = String(m.tag || ''), seule = !DIRECTES.test(t);
+  const montrer = self.registration.showNotification(m.titre || 'BLESS', { body: m.texte || '', tag: seule ? t + '#' + at : t, icon: 'img/icone-192.png', badge: 'img/icone-192.png', data: { at: seule ? at : 0, lien: lienSur(m.lien), liens: liensSurs(m.liens), tag: t } });
   /* 3 tapotements : si BLESS est ouverte, elle va chercher la prise tout de suite. */
   const prevenir = (m.tag || '').indexOf('prise:') === 0
     ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((c) => c.postMessage({ prise: 'oui' })))
     : Promise.resolve();
-  e.waitUntil(Promise.all([montrer, prevenir, garder(m)]));
+  e.waitUntil(Promise.all([montrer, prevenir, garder(m, at)]));
 });
 /* mc-33 : l'adresse d'un article (facultative) : seulement https. */
 function lienSur(u) { return typeof u === 'string' && /^https:\/\/[^\s"'<>]{4,600}$/.test(u) ? u : null; }
-/* mc-31 : chaque notification (sauf les salats) est gardée pour la cloche de l'accueil, 7 jours, 80 au plus. */
+function liensSurs(l) { return Array.isArray(l) ? l.slice(0, 12).map((x) => ({ titre: String((x && x.titre) || '').slice(0, 200), lien: lienSur(x && x.lien) })).filter((x) => x.lien) : []; }
+/* mc-31 : chaque notification (sauf les salats) est gardée pour la cloche : 7 jours, 300 au plus, et toujours les 40 dernières. */
 function journalDB() {
   return new Promise((ok, ko) => {
     const r = indexedDB.open('bless-journal', 1);
@@ -62,31 +67,47 @@ function journalDB() {
     r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
   });
 }
-function garder(m) {
-  const tag = m.tag || '';
+function garder(m, at) {
+  const tag = String(m.tag || '');
   if (tag === 'salat' || tag.indexOf('adhan:') === 0) return Promise.resolve();
-  const n = { at: Date.now(), titre: String(m.titre || 'BLESS').slice(0, 200), texte: String(m.texte || '').slice(0, 800), tag: tag.slice(0, 80) };
+  const n = { at, titre: String(m.titre || 'BLESS').slice(0, 200), texte: String(m.texte || '').slice(0, 800), tag: tag.slice(0, 80) };
   const lien = lienSur(m.lien); if (lien) n.lien = lien;
-  if (Array.isArray(m.liens)) n.liens = m.liens.slice(0, 12).map((x) => ({ titre: String((x && x.titre) || '').slice(0, 200), lien: lienSur(x && x.lien) })).filter((x) => x.lien);
+  if (Array.isArray(m.liens)) n.liens = liensSurs(m.liens);
   return journalDB().then((db) => new Promise((ok) => {
     const tx = db.transaction('notifs', 'readwrite'), st = tx.objectStore('notifs');
     st.add(n);
     const tous = st.getAll();
     tous.onsuccess = () => {
       const l = tous.result.sort((a, b) => b.at - a.at), limite = Date.now() - 7 * 86400000;
-      l.forEach((x, i) => { if (i >= 80 || x.at < limite) st.delete(x.id); });
+      l.forEach((x, i) => { if (i >= 300 || (i >= 40 && x.at < limite)) st.delete(x.id); });
     };
     tx.oncomplete = () => { db.close(); ok(); }; tx.onerror = () => { db.close(); ok(); };
   })).then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
     .then((l) => l.forEach((c) => c.postMessage({ journal: 1 })))
     .catch(() => { /* rien : la notification s'affiche quand même */ });
 }
+/* Marque dans la base la notification touchée : l'app l'ouvre même si iOS la relance sans l'adresse demandée. */
+function marquer(at) {
+  return journalDB().then((db) => new Promise((ok) => {
+    const tx = db.transaction('notifs', 'readwrite'), st = tx.objectStore('notifs'), q = st.getAll();
+    q.onsuccess = () => { const x = q.result.filter((y) => y.at === at)[0]; if (x) { x.clic = Date.now(); st.put(x); } };
+    tx.oncomplete = tx.onerror = () => { db.close(); ok(); };
+  })).catch(() => {});
+}
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const t = e.notification.tag || '', adhan = t.indexOf('adhan:') === 0 ? t.slice(6) : null;
   const prise = /^prise:\d+$/.test(t) ? t.slice(6) : null;
-  const lien = e.notification.data && lienSur(e.notification.data.lien);
-  if (lien && !adhan && !prise) { e.waitUntil(self.clients.openWindow(lien)); return; }
+  /* mc-71 : toucher une notification l'ouvre en entier dans BLESS ; l'article s'ouvre de là. */
+  const d = e.notification.data || {};
+  if (d.at) {
+    const n = { at: d.at, titre: e.notification.title, texte: e.notification.body, tag: d.tag, lien: d.lien, liens: d.liens };
+    e.waitUntil(marquer(d.at).then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true })).then((l) => {
+      if (l.length) { l[0].postMessage({ notif: d.at, n }); return l[0].focus(); }
+      return self.clients.openWindow('./?notif=' + d.at);
+    }));
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
     if (l.length) { if (adhan) l[0].postMessage({ adhan }); if (prise) l[0].postMessage({ prise }); return l[0].focus(); }
     return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : prise ? './?prise=' + prise : './');

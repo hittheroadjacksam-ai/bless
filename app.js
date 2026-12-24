@@ -765,18 +765,30 @@
       r.onsuccess = function () { ok(r.result); }; r.onerror = function () { ko(r.error); };
     });
   }
+  /* mc-71 : la cloche montre toujours au moins 20 notifications. Celles qu'il a retirées complètent la liste, en bas. */
+  var JMIN = 20, RETIREES = [];
+  function trierJournal(tous) {
+    var cache = notifMasquees();
+    tous = tous.filter(function (x) { return x.tag !== 'salat' && String(x.tag || '').indexOf('adhan:') !== 0; }).sort(function (a, b) { return b.at - a.at; });
+    JOURNAL = tous.filter(function (x) { return !cache[x.id]; });
+    RETIREES = tous.filter(function (x) { return cache[x.id]; }).slice(0, Math.max(0, JMIN - JOURNAL.length));
+  }
   function chargerJournal() {
-    journalDB().then(function (db) {
-      var tx = db.transaction('notifs', 'readonly'), q = tx.objectStore('notifs').getAll();
-      q.onsuccess = function () {
-        var cache = notifMasquees();
-        var l = (q.result || []).filter(function (x) { return !cache[x.id] && x.tag !== 'salat' && String(x.tag || '').indexOf('adhan:') !== 0; }).sort(function (a, b) { return b.at - a.at; });
-        var change = l.length !== JOURNAL.length || (l[0] && JOURNAL[0] && l[0].id !== JOURNAL[0].id);
-        JOURNAL = l; db.close();
-        if (change) redessiner();
-      };
+    return journalDB().then(function (db) {
+      return new Promise(function (ok) {
+        var tx = db.transaction('notifs', 'readwrite'), st = tx.objectStore('notifs'), q = st.getAll(), avant = JOURNAL.length + '|' + (JOURNAL[0] || {}).id, touchee = null;
+        q.onsuccess = function () {
+          var tous = q.result || [];
+          /* sw.js marque la notification touchée sur l'iPhone : on l'ouvre une seule fois, même si iOS a relancé l'app. */
+          tous.forEach(function (x) { if (!x.clic) return; if (Date.now() - x.clic < 120000 && (!touchee || x.clic > touchee.clic)) touchee = Object.assign({}, x); delete x.clic; st.put(x); });
+          trierJournal(tous);
+        };
+        tx.oncomplete = function () { db.close(); if (avant !== JOURNAL.length + '|' + (JOURNAL[0] || {}).id) redessiner(); if (touchee) voirNotif(touchee); ok(); };
+        tx.onerror = function () { db.close(); ok(); };
+      });
     }).catch(function () { /* pas de base : la cloche montre seulement les marchés */ });
   }
+  function notifPar(cle, v) { return JOURNAL.concat(RETIREES).filter(function (x) { return x[cle] === Number(v); })[0]; }
   /* v2 étape E : notifications masquées (glisser à gauche ou ✕). Masquer seulement : rien n'est effacé. */
   var NMASQ = 'bless-notif-masquees';
   function notifMasquees() { try { var o = {}; (JSON.parse(localStorage.getItem(NMASQ) || '[]')).forEach(function (i) { o[i] = 1; }); return o; } catch (e) { return {}; } }
@@ -784,8 +796,7 @@
     var l; try { l = JSON.parse(localStorage.getItem(NMASQ) || '[]'); } catch (e) { l = []; }
     l = l.concat(ids.map(Number)).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(-500);
     try { localStorage.setItem(NMASQ, JSON.stringify(l)); } catch (e) { /* plein */ }
-    var m = {}; ids.forEach(function (i) { m[i] = 1; });
-    JOURNAL = JOURNAL.filter(function (x) { return !m[x.id]; });
+    trierJournal(JOURNAL.concat(RETIREES));
   }
   function journalVu() { return Number(localStorage.getItem(JVU) || 0); }
   function journalNeufs() { var v = journalVu(); return JOURNAL.filter(function (x) { return x.at > v; }).length; }
@@ -810,7 +821,6 @@
   /* L'écran à ouvrir quand on touche une notification de la cloche (null = on l'ouvre en entier sur place). */
   function cibleNotif(x) {
     var tag = String(x.tag || '');
-    if (x.lien) return { mot: 'Lire l’article', aller: function () {} };
     if (x.liens && x.liens.length) return null;
     if (tag.indexOf('news:') === 0 && tag.length > 5) return { mot: 'Voir les news', aller: function () { ACT.news(tag.slice(5).replace(/:\d+$/, '')); } };
     if (tag === 'pluie') return { mot: 'Voir la pluie', aller: function () { ouvrir('pluie'); } };
@@ -827,22 +837,49 @@
     var k = L.dayKey(new Date(at)), t = today();
     return (k === t ? 'Aujourd’hui' : k === L.addDays(t, -1) ? 'Hier' : dateCourte(k)) + ' · ' + hhmm(at).replace(':', ' h ');
   }
+  var EMO_NOTIF = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
+  function teteNotif(x) {
+    var g = genreNotif(x.tag);
+    return '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO_NOTIF[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small></span>';
+  }
   function corpsJournal() {
     var vu = ui.journalVuAvant || 0;
-    if (!JOURNAL.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
-    return '<div class="notifs">' + JOURNAL.map(function (x) {
-      var cible = cibleNotif(x), g = genreNotif(x.tag), EMO = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
-      var haut = '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small>' + (cible ? '<i class="ouvre">' + cible.mot + ' ›</i>' : '') + '</span>' +
-        '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span class="notif-txt">' + esc(x.texte) + '</span>' : '');
-      var cls = 'notif' + (x.at > vu ? ' neuve' : '') + (ui.notifOuverte === x.id ? ' ouverte' : '');
-      /* mc-33 : toucher une notification ouvre l'article, ou l'écran qui va avec ; sinon elle s'ouvre en entier. */
-      var el;
-      if (x.lien) el = '<a class="' + cls + '" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener">' + haut + '</a>';
-      else if (x.liens && x.liens.length) el = '<div class="' + cls + ' avec-liens">' + haut + '<div class="notif-liens">' + x.liens.map(function (l) {
-        return '<a href="' + esc(lienSur(l.lien)) + '" target="_blank" rel="noopener">' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div></div>';
-      else el = '<button class="' + cls + '" data-act="notifvoir" data-arg="' + x.id + '">' + haut + '</button>';
-      return '<div class="notif-w" data-nid="' + x.id + '"><span class="notif-retirer" aria-hidden="true">Retirer</span>' + el + '<button class="notif-x" data-act="notifmasquer" data-arg="' + x.id + '" aria-label="Retirer cette notification">✕</button></div>';
-    }).join('') + '</div>';
+    if (!JOURNAL.length && !RETIREES.length) return '<p class="vide-notif">Aucune notification gardée pour l’instant. Les prochaines (news, pluie, marchés…) s’afficheront ici. Les salats n’y sont pas.</p>';
+    var une = function (x, retiree) {
+      return '<div class="notif-w' + (retiree ? ' retiree' : '') + '" data-nid="' + x.id + '"><span class="notif-retirer" aria-hidden="true">Retirer</span>' +
+        '<button class="notif' + (x.at > vu && !retiree ? ' neuve' : '') + '" data-act="notifvoir" data-arg="' + x.id + '">' + teteNotif(x) + '<strong>' + esc(x.titre) + '</strong>' + (x.texte ? '<span class="notif-txt">' + esc(x.texte) + '</span>' : '') + '</button>' +
+        (retiree ? '' : '<button class="notif-x" data-act="notifmasquer" data-arg="' + x.id + '" aria-label="Retirer cette notification">✕</button>') + '</div>';
+    };
+    return '<div class="notifs">' + JOURNAL.slice(0, 120).map(function (x) { return une(x); }).join('') +
+      (RETIREES.length ? '<small class="notif-sep">Déjà retirées</small>' + RETIREES.map(function (x) { return une(x, true); }).join('') : '') + '</div>';
+  }
+  /* mc-71 : une notification en entier, par-dessus l'app. Toucher le texte ouvre l'article ; Fermer rend l'app. */
+  function fermerNotif() { var f = document.getElementById('notif-plein'); if (f) f.remove(); }
+  function voirNotif(x) {
+    fermerNotif();
+    var lien = x.lien && lienSur(x.lien) !== '#' ? lienSur(x.lien) : null, liens = (x.liens || []).filter(function (l) { return lienSur(l.lien) !== '#'; }), c = cibleNotif(x);
+    var texte = '<h2 dir="auto">' + esc(x.titre) + '</h2>' + (x.texte ? '<p dir="auto">' + esc(x.texte) + '</p>' : ''), ext = ' target="_blank" rel="noopener"';
+    var f = document.createElement('div');
+    f.id = 'notif-plein';
+    f.innerHTML = '<div class="np" role="dialog" aria-modal="true" aria-label="Notification"><div class="np-haut">' + teteNotif(x) + '<button class="np-x" data-np="fermer" aria-label="Fermer">✕</button></div>' +
+      '<div class="np-corps">' + (lien || liens[0] ? '<a href="' + esc(lien || lienSur(liens[0].lien)) + '"' + ext + '>' + texte + '</a>' : texte) +
+      (liens.length ? '<div class="np-liens">' + liens.map(function (l) { return '<a href="' + esc(lienSur(l.lien)) + '"' + ext + '>' + esc(l.titre || l.lien) + ' ›</a>'; }).join('') + '</div>' : '') + '</div>' +
+      '<div class="np-bas">' + (lien ? '<a class="principalb" href="' + esc(lien) + '"' + ext + '>Lire l’article</a>' : c ? '<button class="principalb" data-np="aller">' + c.mot + '</button>' : '') + '<button class="secondaire" data-np="fermer">Fermer</button></div></div>';
+    f.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-np]');
+      if (ev.target === f || (b && b.dataset.np === 'fermer')) return fermerNotif();
+      if (b) { fermerNotif(); ui.panel = null; c.aller(); }
+    });
+    document.body.appendChild(f);
+    f.querySelector('.np-x').focus({ preventScroll: true });
+  }
+  /* Notification touchée sur l'iPhone : son heure exacte (at) la désigne. n = son contenu, au cas où elle n'est pas dans la base. */
+  function voirNotifTouchee(at, n) {
+    chargerJournal().then(function () {
+      if (document.getElementById('notif-plein')) return;
+      var x = notifPar('at', at) || (n && n.titre ? n : null);
+      if (x) voirNotif(x); else { ui.view = 'main'; ui.panel = 'avis'; render(); }
+    });
   }
   var avisAt = 0;
   function chargerAvis() {
@@ -965,7 +1002,7 @@
         }).join('') +
         '<small>Les fêtes religieuses (Aïds, Mawlid, nouvel an hégirien) s’ajoutent ici dès que les Habous confirment leur date.</small></div>';
     }
-    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><div class="cloche-tete">' + ICO3D.cloche + '<h2>Notifications</h2>' + (JOURNAL.length ? '<small>' + JOURNAL.length + '</small><button class="notif-tout" data-act="notiftout" aria-label="Fermer toutes les notifications" title="Tout fermer">✕</button>' : '') + '</div>' + corpsJournal() +
+    if (ui.panel === 'avis') return '<div class="panneau droit cloche" role="dialog" aria-label="Notifications et marchés"><div class="cloche-tete">' + ICO3D.cloche + '<h2>Notifications</h2>' + (JOURNAL.length + RETIREES.length ? '<small>' + (JOURNAL.length + RETIREES.length) + '</small>' : '') + '<button class="notif-tout" data-act="panneau" data-arg="avis" aria-label="Fermer la cloche">✕</button>' + '</div>' + corpsJournal() +
       (marchesOn() ? '<h2 class="sep">Sefrou · INDH</h2>' + corpsAvis() : '') + '</div>';
     return '';
   }
@@ -3047,7 +3084,7 @@
   }
 
   /* ---------- Marchés, Plus, Réglages, Santé ---------- */
-  /* ---------- Pluie : carte dessinée par BLESS (pluie.js) et les 7 jours. Pluie seule, aucun orage montré. ---------- */
+  /* ---------- Pluie : la carte Windy, couche pluie seule (widget gratuit embed.windy.com), et les 7 jours. ---------- */
   /* Prévision jour par jour (Open-Meteo, gratuit) : mêmes points que l'alerte du facteur. */
   var PLUIE_ZONES = [
     { id: 'fes', nom: 'Fès', pts: [[34.062, -4.979], [34.033, -5.000], [33.990, -5.030], [34.040, -4.930], [34.010, -5.060]] },
@@ -3101,10 +3138,26 @@
   }
   function vPluie() {
     chargerPluie7();
-    return page('Pluie', 'La pluie au Maroc, heure par heure.',
-      PluieCarte.html() +
+    return page('Pluie', 'La pluie au Maroc, sur la carte Windy.',
+      (navigator.onLine === false && !carteWindy ? '<div class="note alerte">Pas de connexion : la carte Windy s’affichera dès le retour d’internet.</div>' : '<div class="pluie-carte" id="windy-place"></div>') +
+      '<small class="pluie-aide">Touche un endroit pour voir la pluie en mm. ▶ en bas fait avancer les heures.</small>' +
       '<h2>Les 7 prochains jours</h2><div id="pluie7-place">' + grillePluie7() + '</div>' +
-      '<a class="secondaire pluie-lien" href="https://www.windy.com/?rain,33.900,-5.000,7" target="_blank" rel="noopener">Ouvrir Windy (pluie)</a>');
+      '<a class="secondaire pluie-lien" href="https://www.windy.com/?rain,33.000,-6.300,6" target="_blank" rel="noopener">Ouvrir Windy en grand</a>');
+  }
+  /* Le cadre Windy vit hors de l'écran redessiné (comme TradingView) : il ne se recharge pas à chaque visite. */
+  var carteWindy = null;
+  function placerWindy() {
+    var place = ui.view === 'pluie' && document.getElementById('windy-place');
+    if (!place) { if (carteWindy) carteWindy.style.visibility = 'hidden'; return; }
+    if (!carteWindy) {
+      carteWindy = document.createElement('div'); carteWindy.id = 'windy';
+      carteWindy.innerHTML = '<iframe title="Carte Windy : pluie au Maroc" referrerpolicy="no-referrer-when-downgrade" allowfullscreen src="https://embed.windy.com/embed.html?type=map&amp;location=coordinates&amp;metricRain=mm&amp;metricTemp=%C2%B0C&amp;metricWind=km%2Fh&amp;zoom=5&amp;overlay=rain&amp;product=ecmwf&amp;level=surface&amp;lat=32.3&amp;lon=-6.6"></iframe>';
+      app.parentNode.appendChild(carteWindy);
+    }
+    /* offsetLeft / offsetTop : justes même pendant l'animation d'entrée de l'écran. */
+    var x = 0, y = 0, e = place, s = carteWindy.style;
+    while (e && e !== carteWindy.offsetParent) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+    s.left = x + 'px'; s.top = y + 'px'; s.width = place.offsetWidth + 'px'; s.height = place.offsetHeight + 'px'; s.visibility = 'visible';
   }
   function vMarches() {
     var f = ficheFao();
@@ -3655,10 +3708,12 @@
     ui.minute = hhmm(new Date());
     var html;
     try { html = VUES[ui.view](); } catch (e) { noterErreur(e && e.message); html = vOups(); }
+    var pan = app.querySelector('.panneau.cloche'), haut = pan ? pan.scrollTop : 0;
     app.innerHTML = html;
+    if (haut && (pan = app.querySelector('.panneau.cloche'))) pan.scrollTop = haut;
     if (ui.anim) { ui.anim = false; if (app.firstElementChild) app.firstElementChild.classList.add('entre'); }
     if (ui.view === 'heure') calerRoues();
-    if (ui.view === 'pluie') PluieCarte.monter();
+    placerWindy();
     placerCours();
   }
   /* Quelle version est installée, et le stockage est-il protégé ? */
@@ -4020,17 +4075,12 @@
     panneau: function (p) {
       ui.panel = ui.panel === p ? null : p;
       ui.msg = null;
-      if (p === 'avis' && ui.panel) { avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) state.seen.avis.push(a.id); }); save(); ui.journalVuAvant = journalVu(); ui.notifOuverte = null; marquerJournalLu(); }
+      if (p === 'avis' && ui.panel) { avisOuverts().forEach(function (a) { if (state.seen.avis.indexOf(a.id) < 0) state.seen.avis.push(a.id); }); save(); ui.journalVuAvant = journalVu(); marquerJournalLu(); }
       render();
     },
     montrer: function (id) { state.show[id] = !state.show[id]; save(); render(); },
-    notifvoir: function (id) {
-      var x = JOURNAL.filter(function (n) { return n.id === Number(id); })[0], c = x && cibleNotif(x);
-      if (c) return c.aller();
-      ui.notifOuverte = ui.notifOuverte === Number(id) ? null : Number(id); render();
-    },
+    notifvoir: function (id) { var x = notifPar('id', id); if (x) voirNotif(x); },
     notifmasquer: function (id) { masquerNotifs([id]); render(); },
-    notiftout: function () { masquerNotifs(JOURNAL.map(function (x) { return x.id; })); render(); },
     notifeffacer: function () { if (confirm('Effacer toutes les notifications de la liste ?')) { effacerJournal(); render(); } },
     cible: function (arg) {
       var p = arg.split(':'), c = { day: p[0], slot: p[1] };
@@ -4476,7 +4526,7 @@
     preparerSon();
     if (sansClic) { sansClic = false; ev.preventDefault(); ev.stopPropagation(); return; }
     var b = ev.target.closest('[data-act]');
-    var dansPanneau = ev.target.closest('.panneau');
+    var dansPanneau = ev.target.closest('.panneau, #notif-plein');
     if (ui.panel && !dansPanneau && !(b && b.getAttribute('data-act') === 'panneau')) {
       ui.panel = null; ui.msg = null;
       ev.preventDefault(); ev.stopPropagation();
@@ -4564,7 +4614,7 @@
     var ignorerTirage = c.closest && c.closest('button:not(.touche), a, input, textarea, select, form, .panneau, .roue, iframe, [data-glisse]');
     tirerCours = ev.touches.length === 1 && app.contains(c) && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0 && !ignorerTirage
       ? { x: t.clientX, y: t.clientY } : null;
-    tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
+    tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, #notif-plein, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
   }, { passive: true });
   document.addEventListener('touchmove', function (ev) {
     if (!tirerCours || ev.touches.length !== 1 || window.scrollY > 0) return;
@@ -4730,7 +4780,9 @@
   setInterval(function () { if (!document.hidden && ui.view === 'marches') redessiner(); }, 60000);
   setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 10000 + 1000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
-  window.addEventListener('resize', placerCours);
+  window.addEventListener('resize', function () { placerCours(); placerWindy(); });
+  window.addEventListener('online', function () { if (ui.view === 'pluie') render(); });
+  try { localStorage.removeItem('bless-pluie48'); } catch (e) { /* rien */ }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
   window.addEventListener('online', function () { if (/^(musique|coran)$/.test(ui.view)) synchroMusique(true); });
   setTimeout(signalerVisite, 4000);
@@ -4746,10 +4798,15 @@
   var q = new URLSearchParams(location.search);
   if (q.get('adhan')) { var nomAdhan = q.get('adhan'); history.replaceState(null, '', location.pathname); setTimeout(function () { proposerAdhan(nomAdhan); }, 0); }
   if (q.get('prise')) { var tPrise = q.get('prise'); history.replaceState(null, '', location.pathname); priseAVoir = Number(tPrise) || null; }
+  if (q.get('notif')) { var nTouchee = q.get('notif'); history.replaceState(null, '', location.pathname); setTimeout(function () { voirNotifTouchee(nTouchee); }, 600); }
+  /* mc-71 : l'ancien ✕ de la cloche cachait toute la liste au lieu de fermer : on remet une fois ce qu'il a caché. */
+  try { if (!localStorage.getItem('bless-cloche-71')) { localStorage.removeItem(NMASQ); localStorage.setItem('bless-cloche-71', '1'); } } catch (e) { /* plein */ }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fermerNotif(); });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) {
     if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan);
     if (ev.data && ev.data.prise) recupererPrises(ev.data.prise === 'oui' ? null : ev.data.prise);
-    if (ev.data && ev.data.journal) chargerJournal();
+    if (ev.data && ev.data.notif) voirNotifTouchee(ev.data.notif, ev.data.n);
+    else if (ev.data && ev.data.journal) chargerJournal();
   });
   lireVersion();
   if (localStorage.getItem('bless-appv') !== APPV) copieAvant('Avant la mise à jour ' + APPV).then(function () { try { localStorage.setItem('bless-appv', APPV); } catch (e) { /* plein */ } });
