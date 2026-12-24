@@ -1573,6 +1573,13 @@
   }
   /* ---------- mc-49 : reconnaître tout seul les versets d'une récitation (versets.js + facteur). x.versets = [[seconde, sourate, verset], …] ---------- */
   var VER = { file: [], id: null, txt: '', montre: '' };
+  /* mc-72 : petites icônes au trait (album, paroles, plein écran). */
+  var TRAITS = {
+    expand: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>', liste: '<path d="M4 6h16M4 12h16M4 18h10"/>', change: '<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/>', crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    corbeille: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', croix: '<path d="M6 6l12 12M18 6 6 18"/>', points: '<path stroke-width="3.4" d="M5 12h.01M12 12h.01M19 12h.01"/>' };
+  function trait(k) { return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + TRAITS[k] + '</svg>'; }
+  function boutonPlein(quoi, id) { return '<button class="ico-b" data-act="pleinson" data-arg="' + quoi + ':' + esc(id) + '" aria-label="Plein écran">' + trait('expand') + '</button>'; }
   function sonId(id) { return (state.sons || []).filter(function (s) { return s.id === id; })[0]; }
   function versetsRendre() {
     var a = document.activeElement;
@@ -1622,7 +1629,7 @@
     if (x.versets) {
       var l = Versets.passages(x.versets);
       if (!l.length) return '<span class="versets-etat">Aucun verset reconnu.</span><button class="puce" data-act="versets" data-arg="' + esc(x.id) + '">↻ Réessayer</button>';
-      return l.map(function (p) { var c = CORAN && CORAN[p.s - 1]; return '<button class="puce verte" data-act="sourateVoir" data-arg="' + p.s + '">📖 ' + (c ? esc(c[1]) : 'Sourate') + ' ' + p.s + ':' + p.a + (p.b > p.a ? '-' + p.b : '') + '</button>'; }).join('');
+      return l.map(function (p) { var c = CORAN && CORAN[p.s - 1]; return '<button class="puce verte" data-act="sourateVoir" data-arg="' + p.s + '">📖 ' + (c ? esc(c[1]) : 'Sourate') + ' ' + p.s + ':' + p.a + (p.b > p.a ? '-' + p.b : '') + '</button>'; }).join('') + boutonPlein('coran', x.id);
     }
     if (!FACTEUR || !accesPF()) return '';
     return (x.versetsErr ? '<span class="versets-etat">' + esc(x.versetsErr) + '</span>' : '') + '<button class="puce" data-act="versets" data-arg="' + esc(x.id) + '">' + (x.versetsErr ? '↻ Reprendre' : '🔎 Reconnaître les versets') + '</button>';
@@ -1674,15 +1681,16 @@
   /* L'état, sous chaque morceau de la liste. */
   function parolesLigne(x, cadre) {
     if (!cadre && Sons.etat().id === x.id && !parolesALire(x)) return '';   /* morceau ouvert : la case sous le lecteur le dit déjà */
-    var id = esc(x.id), etat = function (t) { return '<span class="versets-etat">' + t + '</span>'; }, puce = function (act, t, c) { return '<button class="puce' + (c || '') + '" data-act="' + act + '" data-arg="' + id + '">' + t + '</button>'; }, h = '';
+    var id = esc(x.id), etat = function (t) { return '<span class="versets-etat">' + t + '</span>'; }, puce = function (act, t, c) { return '<button class="puce' + (c || '') + '" data-act="' + act + '" data-arg="' + id + '">' + t + '</button>'; }, h = '',
+      lien = function (t, b) { return '<button class="par-lien" data-act="paroleschoix" data-arg="' + id + '"><i></i>' + t + ' · <b>' + b + ' ›</b></button>'; };
     if (PAR.id === x.id) h = '<span class="versets-etat par-prog" role="status">' + esc(PAR.txt) + '</span>';
     else if (PAR.file.indexOf(x.id) >= 0) h = etat('Paroles : en attente…');
     else if (ui.parChoix === x.id && (cadre || Sons.etat().id !== x.id)) h = parolesChoix(x);
     else if (x.par === 'ok' || x.par === 'choisi') h = puce('paroleslire', '✓ Paroles', ' verte');
     else if (x.par === 'titre') h = puce('paroleslire', 'Paroles') + etat(x.parErr ? esc(x.parErr) : 'Trouvées par le titre, non vérifiées à l’écoute.');
-    else if (x.par === 'doute') h = etat('Titre trouvé, mais pas sûr :') + puce('paroleschoix', 'Choisir la bonne version');
+    else if (x.par === 'doute') h = lien('Paroles à vérifier', 'Choisir');
     else if (x.par === 'instru') h = etat('Morceau sans paroles.');
-    else if (x.par === 'inconnu') h = etat('Paroles introuvables.') + puce('paroleschoix', '✏️ Écrire titre et artiste');
+    else if (x.par === 'inconnu') h = lien('Paroles introuvables', 'Écrire le titre');
     else if (x.parErr) h = etat(esc(x.parErr)) + puce('paroles', '↻ Réessayer');
     return h ? '<div class="sourate-liens par-ligne">' + h + '</div>' : '';
   }
@@ -1700,13 +1708,14 @@
   function parolesCadre() {
     var e = Sons.etat(), x = e.genre === 'musique' && sonId(e.id), id = x && esc(x.id);
     if (!x || PAR.id === x.id || PAR.file.indexOf(x.id) >= 0) return x ? '<div class="boite large paroles"><b>Paroles</b><span class="versets-etat' + (PAR.id === x.id ? ' par-prog' : '') + '">' + esc(PAR.id === x.id ? PAR.txt : 'En attente…') + '</span><small>Garde BLESS ouverte jusqu’à la fin.</small></div>' : '';
-    if (!parolesALire(x)) return x.par ? '<div class="boite large paroles"><b>Paroles</b>' + parolesLigne(x, true) + '</div>' : parolesBouton(x);
+    if (!parolesALire(x)) return !x.par ? parolesBouton(x) : ui.parChoix === x.id ? '<div class="boite large paroles">' + parolesLigne(x, true) + '</div>' : '<div class="paroles mince">' + parolesLigne(x, true) + '</div>';
     var r = parolesLues(x), f = r && r.choix[r.i];
     if (!f) return '';
-    return '<div class="boite large paroles"><div class="par-tete"><b>Paroles</b><span class="par-etat' + (x.par === 'titre' ? '' : ' sure') + '">' + (x.par === 'ok' ? '✓ Confirmées à l’écoute' : x.par === 'choisi' ? '✓ Choisies par toi' : 'Non vérifiées à l’écoute') + '</span></div>' +
-      '<div id="par-texte"' + (ui.parTout ? ' class="tout"' : '') + '>' + parolesTexte(r, f, e.t) + '</div>' +
-      '<div class="par-outils">' + (f.lignes ? '<button class="puce" data-act="parolesvue">' + (ui.parTout ? 'Suivre la musique' : 'Tout le texte') + '</button>' : '') + '<button class="puce" data-act="paroleschoix" data-arg="' + id + '">Pas la bonne chanson ?</button></div>' +
-      (ui.parChoix === x.id ? parolesChoix(x) : '') + '<small class="versets-aide">Texte : LRCLIB.</small></div>';
+    return '<div class="boite large paroles"><div class="par-tete"><b>Paroles</b><span class="par-etat' + (x.par === 'titre' ? '' : ' sure') + '">' + (x.par === 'ok' ? '✓ Vérifiées' : x.par === 'choisi' ? '✓ Choisies' : 'Non vérifiées') + '</span><span class="par-icos">' +
+      (f.lignes ? '<button class="ico-b' + (ui.parTout ? ' on' : '') + '" data-act="parolesvue" aria-pressed="' + !!ui.parTout + '" aria-label="Tout le texte">' + trait('liste') + '</button>' : '') +
+      '<button class="ico-b' + (ui.parChoix === x.id ? ' on' : '') + '" data-act="paroleschoix" data-arg="' + id + '" aria-expanded="' + (ui.parChoix === x.id) + '" aria-label="Pas la bonne chanson ?">' + trait('change') + '</button>' + boutonPlein('musique', x.id) + '</span></div>' +
+      (ui.parChoix === x.id ? parolesChoix(x) : '') +
+      '<div id="par-texte"' + (ui.parTout ? ' class="tout"' : '') + '>' + parolesTexte(r, f, e.t) + '</div>' + '</div>';
   }
   function parolesTexte(r, f, t) {
     PAR.montre = f.lignes && !ui.parTout ? String(Paroles.actuelle(f.lignes, t, r.decal)) : 'tout';
@@ -1730,7 +1739,7 @@
     VER.montre = v ? v[1] + ':' + v[2] : '-';
     var c = v && CORAN && CORAN[v[1] - 1], w = c && c[3][v[2] - 1];
     if (!w) return '<small>Le verset récité s’affichera ici.</small>';
-    return '<small><b>' + esc(c[1]) + ' · ' + c[0] + '</b> · verset ' + v[2] + '</small><p class="ar" dir="rtl" lang="ar" style="font-size:' + (state.coranTaille || 26) + 'px">' + esc(w[0]) + ' <span class="num">﴿' + chiffresArabes(v[2]) + '﴾</span></p>' +
+    return '<small><b>' + esc(c[1]) + ' · ' + c[0] + '</b> · verset ' + v[2] + boutonPlein('coran', Sons.etat().id) + '</small><p class="ar" dir="rtl" lang="ar" style="font-size:' + (state.coranTaille || 26) + 'px">' + esc(w[0]) + ' <span class="num">﴿' + chiffresArabes(v[2]) + '﴾</span></p>' +
       (state.coranFr !== false ? '<p class="fr">' + esc(w[1]) + '</p>' : '') + '<small class="versets-aide">Reconnu automatiquement : une erreur est possible.</small>';
   }
   function versetMaj(e) {
@@ -1741,6 +1750,7 @@
   Sons.regler(state.lecture || {});
   Sons.ecouter(function (quoi) {
     if (quoi === 'temps') return majLecteur();
+    pleinMaj();
     /* Un seul son à la fois : un morceau ou une radio démarre, le livre lu s'arrête (sa place est gardée). */
     if (Sons.etat().joue) { if (Livres.cache()) Livres.fermer(); else if ((Voix.etat() || {}).joue) Voix.pause(); }
     if (quoi === 'absent') { ui.msg = { text: 'Ce morceau n’est plus sur l’iPhone : retire-le de la liste.' }; }
@@ -1753,12 +1763,66 @@
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.type !== 'range') return majLecteur();
     if (/^(main|coran|musique|album|radio|radiosrc)$/.test(ui.view)) render();
   });
+  /* ---------- mc-72 : plein écran, le verset récité ou les paroles ---------- */
+  var PLEIN = null;
+  function pleinOuvrir(genre, id) {
+    var x = sonId(id); if (!x) return;
+    pleinFermer();
+    if (genre === 'coran') coranCharger();
+    if (Sons.etat().id !== id) ACT.sonlancer(id);
+    var el = document.createElement('div');
+    el.id = 'plein-son'; el.className = genre; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', genre === 'coran' ? 'Coran en plein écran' : 'Paroles en plein écran');
+    el.innerHTML = '<span class="pls-fond" aria-hidden="true"></span><div class="pls-haut"></div><div class="pls-corps"></div>' +
+      '<div class="pls-bas"><input type="range" min="0" max="1000" value="0" aria-label="Position dans le morceau"><div class="pls-cmd"></div></div>';
+    PLEIN = { el: el, genre: genre, id: id, haut: '', corps: '', cmd: '', ligne: -2 };
+    var ra = el.querySelector('input');
+    ra.addEventListener('change', function () { Sons.avancer(+ra.value / 1000); ra.blur(); });
+    document.body.appendChild(el); document.documentElement.classList.add('plein-ouvert');
+    pleinMaj(); var c = el.querySelector('[data-act="pleinfermer"]'); if (c) c.focus({ preventScroll: true });
+  }
+  function pleinFermer() { if (!PLEIN) return; PLEIN.el.remove(); PLEIN = null; document.documentElement.classList.remove('plein-ouvert'); }
+  function pleinMaj() {
+    if (!PLEIN) return;
+    var P = PLEIN, e = Sons.etat();
+    if (e.id && e.genre !== P.genre || !e.id && P.vu) return pleinFermer();
+    if (e.id) { P.vu = true; P.id = e.id; }
+    var x = sonId(P.id); if (!x) return pleinFermer();
+    var q = function (c) { return P.el.querySelector(c); }, poser = function (cle, sel, h) { if (P[cle] === h) return false; P[cle] = h; q(sel).innerHTML = h; return true; };
+    var fermer = '<button class="ico-b" data-act="pleinfermer" aria-label="Fermer le plein écran">' + trait('croix') + '</button>', titre, sous, outils = '', corps, suivi = -1;
+    if (P.genre === 'coran') {
+      var v = Versets.actuel(x.versets, e.t), reconnu = x.versets && Versets.passages(x.versets).length, c = CORAN && (v ? CORAN[v[1] - 1] : !reconnu && x.sourate ? CORAN[x.sourate - 1] : null), t = Math.round((state.coranTaille || 26) * (v ? 1.6 : 1.15)), fr = state.coranFr !== false;
+      titre = c ? c[1] + ' · ' + c[0] : x.nom; sous = v ? 'Verset ' + v[2] : c ? 'Fais défiler le texte' : x.artiste || 'Récitation';
+      outils = '<button class="ico-b" data-act="corantaille" data-arg="-2" aria-label="Texte plus petit">A−</button><button class="ico-b" data-act="corantaille" data-arg="2" aria-label="Texte plus grand">A+</button>';
+      var un = function (w, n) { return '<div class="pls-v"><p class="ar" dir="rtl" lang="ar" style="font-size:' + t + 'px">' + esc(w[0]) + ' <span class="num">﴿' + chiffresArabes(n) + '﴾</span></p>' + (fr ? '<p class="fr">' + esc(w[1]) + '</p>' : '') + '</div>'; };
+      if (v && c && c[3][v[2] - 1]) corps = un(c[3][v[2] - 1], v[2]) + '<small class="pls-note">Reconnu automatiquement : une erreur est possible.</small>';
+      else if (c) corps = c[3].map(function (w, i) { return un(w, i + 1); }).join('');
+      else corps = '<p class="pls-rien">' + (reconnu ? 'Le verset récité s’affichera ici.' : ui.coranErreur ? 'Le texte du Coran n’a pas pu être lu.' : 'Lecture du Coran…') + '</p>';
+    } else {
+      var r = parolesALire(x) && parolesLues(x), f = r && r.choix[r.i], img = pochetteSon(x.id);
+      titre = x.nom; sous = x.artiste || 'Musique';
+      if (P.img !== img) { P.img = img; q('.pls-fond').style.backgroundImage = img ? 'url("' + img + '")' : ''; }
+      if (f && f.lignes) { suivi = Paroles.actuelle(f.lignes, e.t, r.decal); corps = f.lignes.map(function (l) { return '<p dir="auto">' + (esc(l[1]) || '♪') + '</p>'; }).join(''); }
+      else corps = f ? '<div class="pls-libre">' + String(f.texte || '').split('\n').map(function (l) { return l.trim() ? '<p dir="auto">' + esc(l) + '</p>' : '<br>'; }).join('') + '</div>' : '<p class="pls-rien">Pas de paroles pour ce morceau.</p>';
+    }
+    poser('haut', '.pls-haut', (P.genre === 'musique' && P.img ? '<img src="' + P.img + '" alt="">' : '') + '<div><b dir="auto">' + esc(titre) + '</b><small dir="auto">' + esc(sous) + '</small></div>' + outils + fermer);
+    var z = q('.pls-corps');
+    if (poser('corps', '.pls-corps', corps)) { z.scrollTop = 0; P.ligne = -2; }
+    if (suivi !== P.ligne && P.genre === 'musique') {
+      P.ligne = suivi;
+      Array.prototype.forEach.call(z.children, function (p, i) { p.classList.toggle('on', i === suivi); });
+      var on = z.children[Math.max(0, suivi)];
+      if (on && suivi > -1) z.scrollTo({ top: on.offsetTop - (z.clientHeight - on.offsetHeight) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+    poser('cmd', '.pls-cmd', '<button data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button><button class="grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button><button data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button>');
+    var ra = q('input'); if (document.activeElement !== ra) ra.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
+  }
+  document.addEventListener('keydown', function (ev) { if (PLEIN && ev.key === 'Escape') pleinFermer(); });
   /* Le temps qui avance : on touche seulement la barre du lecteur (pas tout l'écran). */
   function majLecteur() {
     var e = Sons.etat(), t = document.getElementById('lect-t'), r = document.getElementById('lect-r');
     if (t) t.textContent = minSec(e.t) + ' / ' + minSec(e.d);
     if (r && document.activeElement !== r) r.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
-    versetMaj(e); parolesMaj(e); miniTemps(e);
+    versetMaj(e); parolesMaj(e); miniTemps(e); pleinMaj();
   }
   /* ---------- mc-58 : petit lecteur dans le vide d'Aujourd'hui ---------- */
   /* Ce qui joue (ou est en pause) : un livre lu à voix haute et rangé, ou un son (musique, récitation, radio, podcast). */
@@ -1911,7 +1975,7 @@
       if (g === 'coran') {
         var reconnus = x.versets && Versets.passages(x.versets).length, enTravail = VER.id === x.id || VER.file.indexOf(x.id) >= 0;   /* les passages reconnus remplacent la sourate devinée d'après le nom */
         if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + id + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
-        else if (!reconnus && x.sourate && CORAN) sour = '<div class="sourate-liens"><button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button></div>';
+        else if (!reconnus && x.sourate && CORAN) sour = '<div class="sourate-liens"><button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' + boutonPlein('coran', x.id) + '</div>';
         if (reconnus || enTravail || x.versetsErr) sour += '<div class="sourate-liens">' + versetsLigne(x) + '</div>';
         else plus = versetsLigne(x);
         if (!reconnus) plus = '<button class="puce" data-act="sourateChoisir" data-arg="' + id + '">📖 ' + (x.sourate ? 'Changer la sourate' : 'Quelle sourate ?') + '</button>' + plus;
@@ -2495,13 +2559,15 @@
     if (!a) return page('Album', '', '<div class="boite large">Cet album n’existe plus.</div>' + retour());
     var tous = mesSons('musique'), e = Sons.etat();
     var morceaux = a.pistes.map(function (id) { return tous.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
-    var tete = '<div class="alb-tete">' + grandePochette(a, 'alb-poch grand') + '<div class="alb-infos">' +
-      (ui.albumForm === 'renommer' ? '<form class="alb-renommer" data-act="albumrenommer"><input id="alb-nom" maxlength="40" value="' + esc(a.nom) + '" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' : '<h2 dir="auto">' + esc(a.nom) + '</h2>') +
+    var menu = ui.albumMenu ? '<div class="alb-menu" role="group" aria-label="Options de l’album"><label>' + trait('image') + 'Changer la pochette<input id="alb-image" type="file" accept="image/*"></label>' +
+        '<button data-act="albumform" data-arg="renommer">' + trait('crayon') + 'Renommer</button>' +
+        '<button class="danger" data-act="albumsupprimer">' + trait('corbeille') + (ui.sure === 'album' ? 'Oui, supprimer l’album' : 'Supprimer l’album') + '</button>' +
+        (ui.sure === 'album' ? '<small>Tes morceaux restent dans Musique : seul l’album disparaît.</small>' : '') + '</div>' : '';
+    var tete = '<div class="alb-tete' + (ui.albumMenu ? ' ouverte' : '') + '">' + grandePochette(a, 'alb-poch grand') + '<div class="alb-infos">' +
+      (ui.albumForm === 'renommer' ? '<form class="alb-renommer" data-act="albumrenommer"><input id="alb-nom" maxlength="40" value="' + esc(a.nom) + '" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' : '<div class="alb-nom-l"><h2 dir="auto">' + esc(a.nom) + '</h2><button class="ico-b" data-act="albummenu" aria-expanded="' + !!ui.albumMenu + '" aria-label="Options de l’album">' + trait('points') + '</button>' + menu + '</div>') +
       '<small>' + plural(morceaux.length, 'morceau').replace('morceaus', 'morceaux') + '</small>' +
-      (morceaux.length ? '<button class="principalb" data-act="albumlire">▶ Lire l’album</button>' : '') + '</div></div>' +
-      '<div class="alb-outils"><label class="puce">🖼 Pochette<input id="alb-image" type="file" accept="image/*" hidden></label><button class="puce" data-act="albumform" data-arg="renommer">✏️ Renommer</button>' +
-      '<button class="puce danger" data-act="albumsupprimer">' + (ui.sure === 'album' ? 'Oui, supprimer l’album' : '🗑 Supprimer l’album') + '</button></div>' +
-      (ui.sure === 'album' ? '<small>Tes morceaux restent dans Musique : seul l’album disparaît.</small>' : '');
+      (morceaux.length ? '<button class="principalb" data-act="albumlire">▶ Lire l’album</button>' : '') + '</div>' +
+      '</div>';
     var liste = morceaux.length ? '<div class="pistes fine">' + morceaux.map(function (x) {
       return '<div class="piste' + (e.id === x.id ? ' en-cours' : '') + '">' + pisteTete(x, 'albumpiste') +
         '<button class="piste-x" data-act="albumretirer" data-arg="' + esc(x.id) + '" aria-label="Retirer ' + esc(x.nom) + ' de l’album">−</button></div>';
@@ -3116,7 +3182,7 @@
       });
       try { localStorage.setItem(CLE_PLUIE7, JSON.stringify({ at: Date.now(), zones: zones })); } catch (e) {}
       ui.pluie7Erreur = false;
-    }).catch(function () { ui.pluie7Erreur = true; }).then(function () { pluie7EnCours = false; var place = ui.view === 'pluie' && document.getElementById('pluie7-place'); if (place) place.innerHTML = grillePluie7(); });
+    }).catch(function () { ui.pluie7Erreur = true; }).then(function () { pluie7EnCours = false; var place = ui.view === 'pluie' && document.getElementById('pluie7-place'); if (place) { place.innerHTML = grillePluie7(); placerWindy(); } });
   }
   function grillePluie7() {
     var g = lirePluie7();
@@ -3138,10 +3204,10 @@
   }
   function vPluie() {
     chargerPluie7();
-    return page('Pluie', 'La pluie au Maroc, sur la carte Windy.',
+    return page('Pluie', 'Les 7 jours, puis la carte Windy.',
+      '<h2>Les 7 prochains jours</h2><div id="pluie7-place">' + grillePluie7() + '</div><h2>Carte Windy</h2>' +
       (navigator.onLine === false && !carteWindy ? '<div class="note alerte">Pas de connexion : la carte Windy s’affichera dès le retour d’internet.</div>' : '<div class="pluie-carte" id="windy-place"></div>') +
       '<small class="pluie-aide">Touche un endroit pour voir la pluie en mm. ▶ en bas fait avancer les heures.</small>' +
-      '<h2>Les 7 prochains jours</h2><div id="pluie7-place">' + grillePluie7() + '</div>' +
       '<a class="secondaire pluie-lien" href="https://www.windy.com/?rain,33.000,-6.300,6" target="_blank" rel="noopener">Ouvrir Windy en grand</a>');
   }
   /* Le cadre Windy vit hors de l'écran redessiné (comme TradingView) : il ne se recharge pas à chaque visite. */
@@ -3760,7 +3826,7 @@
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
-    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.albumMenu = false; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -3791,7 +3857,7 @@
       ui.sure = null; save(); ACT.retour();
     },
     coranfr: function () { state.coranFr = state.coranFr === false; save(); render(); },
-    corantaille: function (d) { state.coranTaille = Math.min(40, Math.max(18, (state.coranTaille || 26) + Number(d))); save(); render(); },
+    corantaille: function (d) { state.coranTaille = Math.min(40, Math.max(18, (state.coranTaille || 26) + Number(d))); save(); render(); pleinMaj(); },
     sonlancer: function (id) {
       var x = (state.sons || []).filter(function (s) { return s.id === id; })[0];
       if (!x) return;
@@ -3832,7 +3898,7 @@
       Sons.effacer('pochette:' + id).catch(function () {}).then(function () { if (/^blob:/.test(POCH[id] || '')) URL.revokeObjectURL(POCH[id]); POCH[id] = ''; render(); });
     },
     musonglet: function (v) { ui.musOnglet = v; ui.albumForm = null; ui.msg = null; ui.sure = null; ui.sonMenu = null; render(); },
-    albumform: function (v) { ui.albumForm = v || null; ui.sure = null; render(); if (v) setTimeout(function () { var i = document.getElementById('alb-nom'); if (i) { i.focus(); i.select(); } }, 30); },
+    albumform: function (v) { ui.albumForm = v || null; ui.albumMenu = false; ui.sure = null; render(); if (v) setTimeout(function () { var i = document.getElementById('alb-nom'); if (i) { i.focus(); i.select(); } }, 30); },
     albumcreer: function () {
       var n = (document.getElementById('alb-nom').value || '').trim().slice(0, 40);
       if (!n) { ui.msg = { text: 'Donne un nom à l’album.' }; return render(); }
@@ -3847,6 +3913,7 @@
       if (a && n) { a.nom = n; save(); }
       ui.albumForm = null; render();
     },
+    albummenu: function () { ui.albumMenu = !ui.albumMenu; ui.sure = null; render(); },
     albumsupprimer: function () {
       if (ui.sure !== 'album') { ui.sure = 'album'; return render(); }
       var id = ui.albumId;
@@ -3872,6 +3939,8 @@
     },
     versets: function (id) { versetsLancer(id); render(); },
     paroles: function (id) { parolesLancer([id]); render(); },
+    pleinson: function (v) { var k = v.indexOf(':'); pleinOuvrir(v.slice(0, k), v.slice(k + 1)); },
+    pleinfermer: function () { pleinFermer(); },
     parolesvue: function () { ui.parTout = !ui.parTout; render(); },
     paroleschoix: function (id) { ui.parChoix = id && ui.parChoix !== id ? id : null; render(); },
     paroleslire: function (id) {
@@ -4532,7 +4601,8 @@
       ev.preventDefault(); ev.stopPropagation();
       render(); return;
     }
-    if (!b || b.tagName === 'FORM' || !app.contains(b)) return;
+    if (ui.albumMenu && !ev.target.closest('.alb-menu, [data-act="albummenu"]')) { ui.albumMenu = false; ui.sure = null; ev.preventDefault(); ev.stopPropagation(); render(); return; }
+    if (!b || b.tagName === 'FORM' || !(app.contains(b) || (PLEIN && PLEIN.el.contains(b)))) return;
     ACT[b.getAttribute('data-act')](b.getAttribute('data-arg'));
   }, true);
   app.addEventListener('submit', function (ev) {
@@ -4579,7 +4649,7 @@
       if (sid) poserPochette(sid, ev.target.files[0]).then(function () { var sx = sonId(sid); if (sx) { sx.img = 'perso'; delete sx.imgUrl; save(); } NOMFICHE.i = -1; ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     }
     if (ev.target.id === 'alb-image' && ev.target.files[0] && albumCourant()) {
-      poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
+      poserPochette(ui.albumId, ev.target.files[0]).then(function () { ui.albumMenu = false; ui.msg = null; render(); }).catch(function () { ui.msg = { text: 'Cette image n’a pas pu être lue.' }; render(); });
     }
     if (ev.target.id === 'lect-r') { Sons.avancer(+ev.target.value / 1000); ev.target.blur(); }
     if (ev.target.id === 'bio-a') { ui.bioA = ev.target.value; render(); }
@@ -4614,7 +4684,7 @@
     var ignorerTirage = c.closest && c.closest('button:not(.touche), a, input, textarea, select, form, .panneau, .roue, iframe, [data-glisse]');
     tirerCours = ev.touches.length === 1 && app.contains(c) && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0 && !ignorerTirage
       ? { x: t.clientX, y: t.clientY } : null;
-    tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, #notif-plein, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
+    tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, #notif-plein, #plein-son, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
   }, { passive: true });
   document.addEventListener('touchmove', function (ev) {
     if (!tirerCours || ev.touches.length !== 1 || window.scrollY > 0) return;
@@ -4653,8 +4723,78 @@
       if (l.length > 1 && k >= 0 && k < l.length) { ui.pfP = l[k].p; render(); return; }
       if (dx < 0) return;
     }
-    if (dx > 0 && ui.view !== 'main') { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else if (TOP[ui.view] || ui.view === 'apres') ouvrir('main'); else ACT.retour(); }
+    if (dx > 0 && ui.view !== 'main') reculer();
   }, { passive: true });
+  /* L'écran d'avant, depuis n'importe quel écran. */
+  function reculer() { if (ui.view === 'matin') ACT.commencer(); else if (ui.view === 'soir') ACT.continuer(); else if (TOP[ui.view] || ui.view === 'apres') ouvrir('main'); else ACT.retour(); }
+
+  /* ---------- mc-72 : glisser depuis le bord gauche = retour, partout. La page suit le doigt, celle d'avant apparaît dessous. ---------- */
+  var BORD = 24, bord = null;
+  /* Ce qui est ouvert au premier plan, et comment le fermer. */
+  function auPremierPlan() {
+    var e, clic = function (el, sel) { var b = el.querySelector(sel); return b && { el: el, fait: function () { b.click(); } }; };
+    if (document.getElementById('porte')) return null;
+    if ((e = document.getElementById('notif-plein'))) return { el: e, fait: fermerNotif };
+    if (PLEIN) return { el: PLEIN.el, fait: pleinFermer };
+    if ((e = document.querySelector('.cv-calque'))) return clic(e, '[data-c="ferme"]');
+    if ((e = document.querySelector('.vd-calque'))) return clic(e, '[data-v="fermer"]');
+    if (Livres.ouvert() && !Livres.cache()) return clic(document.querySelector('.lv-calque'), '[aria-label="Fermer le livre"]');
+    if (ui.panel && (e = app.querySelector('.panneau'))) return { el: e, fait: function () { ui.panel = null; ui.msg = null; render(); } };
+    return ui.view === 'main' ? null : { el: null, fait: reculer };
+  }
+  function dessous() {
+    var d = document.createElement('div'), v = ui.view, h = '';
+    d.id = 'dessous'; d.setAttribute('aria-hidden', 'true'); d.inert = true;
+    ui.view = TOP[v] || /^(matin|soir|apres)$/.test(v) ? 'main' : ui.pile[ui.pile.length - 1] || 'main';
+    try { h = VUES[ui.view](); } catch (e) { h = ''; }
+    ui.view = v;
+    d.innerHTML = '<div>' + h + '</div>'; d.querySelectorAll('[id]').forEach(function (e) { e.removeAttribute('id'); }); document.body.appendChild(d);
+    return d;
+  }
+  function bordPoser(x) { var b = bord; if (b.el) b.el.style.transform = x ? 'translateX(' + x + 'px)' : ''; else racineEl.style.left = x ? x + 'px' : ''; b.x = x; }
+  var racineEl = document.getElementById('racine');
+  function bordFinir(oui) {
+    var b = bord, de = b.x, vers = oui ? window.innerWidth : 0, t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170;
+    b.fin = true;
+    (function pas() {
+      var k = ms ? Math.min(1, (performance.now() - t0) / ms) : 1;
+      bordPoser(de + (vers - de) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) return requestAnimationFrame(pas);
+      if (oui) { b.fait(); if (!b.el && app.firstElementChild) app.firstElementChild.classList.remove('entre'); }
+      bordPoser(0); if (b.sous) b.sous.remove(); racineEl.classList.remove('tire'); document.documentElement.classList.remove('bord-tire'); bord = null;
+    })();
+  }
+  document.addEventListener('touchstart', function (ev) {
+    if (bord) { if (!bord.fin && ev.touches.length > 1) { if (bord.pris) bordFinir(false); else bord = null; } return; }
+    var t = ev.touches[0]; if (ev.touches.length !== 1 || t.clientX > BORD || ev.target.type === 'range') return;
+    bord = { x0: t.clientX, y0: t.clientY, x: 0, v: 0, lx: t.clientX, lt: ev.timeStamp, cible: ev.target };
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    var b = bord; if (!b) return;
+    if (b.fin) { ev.stopPropagation(); return; }
+    var t = ev.touches[0], dx = t.clientX - b.x0, dy = t.clientY - b.y0;
+    if (!b.pris) {
+      if (Math.hypot(dx, dy) < 9) return;
+      var c = dx > Math.abs(dy) * 1.2 && !glisse && ev.cancelable && auPremierPlan();
+      if (!c) { bord = null; return; }
+      /* les autres gestes en cours (onglets, tâches, cloche, page du livre) sont annulés */
+      b.cible.dispatchEvent(new Event('touchcancel', { bubbles: true }));
+      tx = null; gN = null; finGlisse();
+      b.pris = true; b.el = c.el; b.fait = c.fait;
+      document.documentElement.classList.add('bord-tire');
+      if (!b.el) { b.sous = dessous(); racineEl.classList.add('tire'); }
+    }
+    ev.preventDefault(); ev.stopPropagation();
+    b.v = b.v * 0.4 + (t.clientX - b.lx) / Math.max(1, ev.timeStamp - b.lt) * 0.6; b.lx = t.clientX; b.lt = ev.timeStamp;
+    bordPoser(Math.max(0, dx));
+  }, { capture: true, passive: false });
+  document.addEventListener('touchend', function (ev) {
+    var b = bord; if (!b) return;
+    if (!b.pris) { bord = null; return; }
+    ev.stopPropagation(); if (ev.cancelable) ev.preventDefault();
+    if (!b.fin) bordFinir(b.x > window.innerWidth * 0.35 || (b.v > 0.5 && b.x > 40 && ev.timeStamp - b.lt < 90));
+  }, { capture: true, passive: false });
+  document.addEventListener('touchcancel', function (ev) { if (bord && ev.isTrusted && !bord.fin) { if (bord.pris) bordFinir(false); else bord = null; } }, true);
   document.addEventListener('touchcancel', function () { tirerCours = null; cacherIndicateurCours(); }, { passive: true });
 
   /* ---------- déplacer une tâche ou une photo : garder le doigt dessus, puis glisser ----------
@@ -4781,6 +4921,8 @@
   setInterval(function () { if (!document.hidden && ui.view === 'cote') chargerCote(); }, 10000 + 1000);
   setInterval(function () { if (!document.hidden && ui.view === 'news') chargerNews(ui.newsNom); }, 10 * 60000 + 3000);
   window.addEventListener('resize', function () { placerCours(); placerWindy(); });
+  /* La carte est sous la grille des 7 jours : elle suit si la grille change de hauteur. */
+  if (window.ResizeObserver) new ResizeObserver(function () { placerWindy(); }).observe(app);
   window.addEventListener('online', function () { if (ui.view === 'pluie') render(); });
   try { localStorage.removeItem('bless-pluie48'); } catch (e) { /* rien */ }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
