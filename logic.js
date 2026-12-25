@@ -171,6 +171,33 @@
       .filter(function (f) { return f.dans >= 0 && f.dans <= jours; })
       .sort(function (a, b) { return a.dans - b.dans; });
   }
+  /* ---- Bourse de Casablanca : fermée le week-end et les jours fériés ---- */
+  function bourseFermee(day, confirmes) {
+    var j = new Date(day + 'T12:00:00Z').getUTCDay(), f = feries(day, 0, confirmes)[0];
+    return f ? f.nom : (j === 0 || j === 6) ? 'week-end' : null;
+  }
+  /* La séance suivante (sens = 1) ou précédente (sens = -1), sans compter `day`. */
+  function seanceVoisine(day, sens, confirmes) {
+    for (var i = 1; i < 30; i++) { var k = addDays(day, sens * i); if (!bourseFermee(k, confirmes)) return k; }
+    return addDays(day, sens);
+  }
+  /* ---- rappel de prise oubliée ----
+     r = { on, matin, midi, soir ('HH:MM'), deux (minutes, 0 = pas de deuxième) }, meds = médicaments en cours.
+     Rend les créneaux qui ne sont pas entièrement notés, d'hier à J+6 : { day, slot, t, deux, reste, prevus }. */
+  var RAPPELS = { on: true, matin: '10:00', midi: '14:30', soir: '22:30', deux: 60 };
+  function rappelsPrises(state, meds, r, now) {
+    var out = [], j = dayKey(now);
+    if (!r || !r.on) return out;
+    for (var k = -1; k < 7; k++) SLOTS.forEach(function (s) {
+      var day = addDays(j, k), prevus = expected(meds, day, s);
+      var reste = prevus.filter(function (m) { return !entryFor(state.entries, m.id, day, s); });
+      if (!reste.length || (state.firstDay && day < state.firstDay)) return;
+      var d = day.split('-').map(Number), h = String(r[s] || RAPPELS[s]).split(':').map(Number);
+      var t = new Date(d[0], d[1] - 1, d[2], h[0], h[1]).getTime();
+      out.push({ day: day, slot: s, t: t, deux: r.deux ? t + r.deux * 60000 : null, reste: reste.length, prevus: prevus.length });
+    });
+    return out;
+  }
   /* ---- documents médicaux : tri, regroupement, filtre ---- */
   function normNom(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   /* Du plus récent au plus ancien (à date égale, le dernier ajouté d'abord). */
@@ -360,7 +387,7 @@
   }
   var api = { BIO: BIO, bioParam: bioParam, lireNombre: lireNombre, familleUnite: familleUnite, bioPreparer: bioPreparer, bioEnregistrer: bioEnregistrer, bioTriees: bioTriees,
     bioSerie: bioSerie, bioCourbe: bioCourbe, bioHors: bioHors, bioComparer: bioComparer, bioDoses: bioDoses, doseLe: doseLe, periodePreparer: periodePreparer, heureMoyenne: heureMoyenne, bioMedDefaut: bioMedDefaut, bioVide: bioVide, bioNormaliser: bioNormaliser,
-    normNom: normNom, docsTries: docsTries, docsGroupes: docsGroupes, docsFiltrer: docsFiltrer, feries: feries, ecart: ecart, vide: vide, copier: copier, aRestaurer: aRestaurer, rappelCopie: rappelCopie, annulable: annulable, SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
+    bourseFermee: bourseFermee, seanceVoisine: seanceVoisine, RAPPELS: RAPPELS, rappelsPrises: rappelsPrises, normNom: normNom, docsTries: docsTries, docsGroupes: docsGroupes, docsFiltrer: docsFiltrer, feries: feries, ecart: ecart, vide: vide, copier: copier, aRestaurer: aRestaurer, rappelCopie: rappelCopie, annulable: annulable, SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);

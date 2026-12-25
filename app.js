@@ -11,9 +11,10 @@
   function blank() {
     return { v: 1, meds: [], entries: [], tasks: [], nextId: 1, firstDay: null, lastPress: [],
       show: { masi: true, or: true, brent: true, fao: true }, ville: 'Sefrou', villePos: null, geo: true, geoRefus: false, pos: null, notif: null, adhan: { voix: null }, hijri: 0, seen: { ayah: [], mot: [], avis: [] },
-      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [], livres: [], collections: [], formations: [], videoVit: 1 };
+      morning: null, evening: null, photo: { day: null, index: 0, used: [], ordre: null, aleatoire: false }, lastPressAt: 0, sauve: null, rappels: null, marches: false, docs: [], bio: L.bioVide(), sons: [], passages: [], radioFav: [], albums: [], livres: [], collections: [], formations: [], videoVit: 1 };
   }
-  function load() {
+  function load() { return avecRappels(lireEtat()); }
+  function lireEtat() {
     var raw = null;
     try {
       localStorage.setItem(KEY + '-test', '1');
@@ -32,7 +33,7 @@
       /* mc-26 : il a demandé l'ayah du matin et le mot du soir en notification : allumés une fois (il peut les couper dans Plus). */
       if (etat.notif && etat.notif.choix && !etat.notif.mc26) { etat.notif.choix.ayah = true; etat.notif.choix.mot = true; etat.notif.mc26 = true; }
       etat.bio = L.bioNormaliser(s.bio);   /* mc-12 : analyses de la thyroïde, vides au départ */
-      return etat;
+      return avecRappels(etat);
     } catch (e) {
       try { localStorage.setItem(KEY + '-abime', raw); } catch (e2) { /* plein */ }
       avertissement = 'Les anciennes données étaient illisibles : une copie est gardée, l’app repart de zéro.';
@@ -40,31 +41,96 @@
     }
   }
   /* Une copie ou une sauvegarde redevient l'état de l'app (une ancienne, sans analyses, en reçoit une liste vide). */
-  function depuis(x) { var e = Object.assign(blank(), x); e.bio = L.bioNormaliser(x.bio); return e; }
+  function depuis(x) { var e = Object.assign(blank(), x); e.bio = L.bioNormaliser(x.bio); return avecRappels(e); }
+  /* mc-76 : le rappel par créneau remplace celui des 9 h (coupé une seule fois, il peut le rallumer). */
+  function avecRappels(e) {
+    if (!e.rappels) { e.rappels = Object.assign({}, L.RAPPELS); if (e.notif && e.notif.choix) e.notif.choix.medoc = false; }
+    return e;
+  }
   var state = load();
   var mesPhotos = [];
-  /* Copies de sécurité : une par jour, gardées dans l'app (les 14 dernières). */
-  var COPIES = 'bless-copies', ERREURS = 'bless-erreurs';
-  function lireCopies() {
+  /* Copies de sécurité : une par jour, les 14 dernières.
+     mc-76 : elles vivent dans la grande mémoire (IndexedDB, « jour:AAAA-MM-JJ »), plus dans la petite où sont écrites les prises.
+     COPIESM en est l'image en mémoire ; l'ancienne case n'est vidée qu'une fois les copies relues dans la nouvelle. */
+  var COPIES = 'bless-copies', ERREURS = 'bless-erreurs', COPIESM = copiesPetites();
+  function copiesPetites() {
     try { var l = JSON.parse(localStorage.getItem(COPIES) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
   }
+  function lireCopies() { return COPIESM; }
+  function rangerCopie(c) {
+    var t = JSON.stringify(c), k = 'jour:' + c.day;
+    return Sons.garder(k, new Blob([t], { type: 'application/json' })).then(function () { return Sons.lire(k); }).then(function (b) { return b.text(); })
+      .then(function (lu) { if (lu !== t) throw new Error('copie'); });
+  }
   function copierAuto() {
-    var l = lireCopies(), auj = L.dayKey(new Date()), c = l.filter(function (x) { return x.day === auj; })[0];
-    if (c && Date.now() - c.at < 10 * 60000) return;
-    var n = L.copier(l, state, new Date());
-    if (n === l) return;
-    while (n.length) {
-      try { localStorage.setItem(COPIES, JSON.stringify(n)); return; } catch (e) { n = n.slice(1); }
+    var auj = L.dayKey(new Date()), c = COPIESM.filter(function (x) { return x.day === auj; })[0];
+    if (c && c.prises === state.entries.length && Date.now() - c.at < 10 * 60000) return;
+    var n = L.copier(COPIESM, state, new Date());
+    if (n === COPIESM) return;
+    var parties = COPIESM.filter(function (x) { return !n.some(function (y) { return y.day === x.day; }); });
+    COPIESM = n;
+    rangerCopie(n.filter(function (x) { return x.day === auj; })[0]).then(function () {
+      return Promise.all(parties.map(function (x) { return Sons.effacer('jour:' + x.day); }));
+    }).catch(copiesSecours);
+  }
+  /* La grande mémoire refuse : les copies restent dans la petite, comme avant. */
+  function copiesSecours() {
+    var n = COPIESM;
+    while (n.length) { try { localStorage.setItem(COPIES, JSON.stringify(n)); return; } catch (e) { n = n.slice(1); } }
+  }
+  /* Au démarrage : réunit les deux mémoires (la plus récente de chaque jour), range tout dans la grande, puis libère la petite. */
+  function chargerCopies() {
+    return Sons.cles().then(function (cl) {
+      var ks = cl.filter(function (k) { return /^jour:\d{4}-\d\d-\d\d$/.test(k); });
+      return Promise.all(ks.map(function (k) { return Sons.lire(k).then(function (b) { return b.text(); }).then(JSON.parse).catch(function () { return null; }); }));
+    }).then(function (l) {
+      var par = {}, dedans = {};
+      l.forEach(function (c) { if (c && c.day && c.data) { par[c.day] = c; dedans[c.day] = c.at; } });
+      COPIESM.forEach(function (c) { if (!par[c.day] || c.at > par[c.day].at) par[c.day] = c; });
+      var tous = Object.keys(par).sort();
+      COPIESM = tous.slice(-14).map(function (k) { return par[k]; });
+      return Promise.all(COPIESM.filter(function (c) { return dedans[c.day] !== c.at; }).map(rangerCopie)).then(function () {
+        try { localStorage.removeItem(COPIES); } catch (e) { /* rien */ }
+        return Promise.all(tous.slice(0, -14).map(function (k) { return Sons.effacer('jour:' + k); }));
+      });
+    }).catch(function () { /* l'ancienne case reste en place */ }).then(function () { if (ui.view === 'main' || ui.view === 'sante') redessinerCopies(); });
+  }
+  function redessinerCopies() { if (ui.view === 'sante') render(); else if (L.aRestaurer(COPIESM, state)) redessiner(); }
+  /* Écrit les données et les relit. Si la place manque : la plus vieille copie restée dans la petite mémoire part, et on réessaie. */
+  var pasGarde = false;
+  function ecrireEtat() {
+    var t = JSON.stringify(state);
+    for (;;) {
+      try { localStorage.setItem(KEY, t); if (localStorage.getItem(KEY) === t) { pasGarde = false; return true; } } catch (e) { /* plein ou bloqué */ }
+      var l = copiesPetites();
+      if (!l.length) return false;
+      try { localStorage.removeItem(COPIES); if (l.length > 1) localStorage.setItem(COPIES, JSON.stringify(l.slice(1))); } catch (e) { return false; }
     }
   }
   /* Rend vrai si c'est bien écrit dans la mémoire de l'iPhone. */
   function save() {
-    var ok = true;
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { ok = false; avertissement = 'Impossible d’enregistrer : la mémoire du navigateur est pleine ou bloquée.'; }
+    var ok = ecrireEtat();
+    if (!ok) pasGarde = true;
     if (ok) { copierAuto(); if (typeof apresSauvegarde === 'function') apresSauvegarde(); }
     if (state.notif && state.notif.on) setTimeout(function () { synchroniser(false); }, 0);
     return ok;
+  }
+  /* Place prise dans la petite mémoire, en % : 5 Mo au plus, 2 octets par lettre (le cas le moins favorable). */
+  function placePrises() {
+    var n = 0;
+    try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); n += k.length + (localStorage.getItem(k) || '').length; } } catch (e) { return null; }
+    return Math.min(100, Math.max(1, Math.round(n * 2 / 5242880 * 100)));
+  }
+  /* La dernière prise, relue dans la mémoire de l'iPhone (pas dans l'écran). */
+  function dernierePriseGardee() {
+    if (!state.entries.length) return null;
+    var d = state.entries.reduce(function (a, b) { return b.at > a.at ? b : a; });
+    try { return JSON.parse(localStorage.getItem(KEY)).entries.some(function (e) { return e.id === d.id && e.at === d.at; }) ? d : false; } catch (e) { return false; }
+  }
+  function notePasGarde() {
+    if (!pasGarde && !ui.reessai) return '';
+    return '<div class="note alerte avec-bouton pas-garde" role="alert"><span>' + (ui.reessai ? 'Ta prise n’a PAS été gardée.' : 'Le dernier changement n’a PAS été gardé.') +
+      ' Ne ferme pas BLESS et touche « Réessayer ».</span><button class="pilule" data-act="reessayer">Réessayer</button></div>';
   }
   function noterErreur(m) {
     try {
@@ -288,7 +354,7 @@
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
-  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['medoc', 'Rappel 9 h après une prise'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
     ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
@@ -327,6 +393,12 @@
       if (r.getHours() < 6) r = new Date(r.getFullYear(), r.getMonth(), r.getDate(), 6);
       items.push({ t: r.getTime(), titre: 'Rappel BLESS', texte: '9 h depuis ta dernière prise (' + hhmm(new Date(der)) + '). Pense à noter la suivante.', tag: 'medoc' });
     }
+    /* mc-76 : prise oubliée. Le facteur les enlève lui-même après 3 tapotements (étiquette medoc:jour:créneau). Jamais de nom de médicament. */
+    L.rappelsPrises(state, actifs(), state.rappels, now).forEach(function (x) {
+      var titre = NOM[x.slot] + (x.reste < x.prevus ? ' : pas tout noté' : ' pas encore noté'), tag = 'medoc:' + x.day + ':' + x.slot;
+      items.push({ t: x.t, titre: titre, texte: 'Touche pour ouvrir BLESS et noter la prise.', tag: tag });
+      if (x.deux) items.push({ t: x.deux, titre: titre, texte: 'Deuxième rappel. Touche pour ouvrir BLESS et noter la prise.', tag: tag });
+    });
     /* Stock bas : ces textes partent au facteur, donc jamais de nom de médicament, seulement un compte.
        Envoyé uniquement si « Boîte presque vide » est choisi. */
     if (c.stock !== false) {
@@ -357,10 +429,12 @@
     return out;
   }
   function fuseau() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } }
-  var envoiEnCours = false;
+  var envoiEnCours = false, envoiARefaire = false;
   /* Donne la liste au facteur s'il y a du nouveau, ou toutes les 12 heures. */
   function synchroniser(force, sub, essai) {
     var n = state.notif;
+    /* Une prise notée pendant un envoi : on renvoie juste après, sinon son rappel partirait quand même. */
+    if (envoiEnCours) envoiARefaire = true;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
     var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), news: marchesOn() && choisi('news'), pluie: choisi('pluie') };
     var creneaux = etatCreneaux(new Date()), tz = fuseau();
@@ -369,8 +443,9 @@
     envoiEnCours = true;
     return (sub ? Promise.resolve(sub) : navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })).then(function (s) {
       if (!s) throw new Error('abonnement');
-      return fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, choix: choix, creneaux: creneaux, tz: tz, essai: !!essai }) });
+      var corps = JSON.stringify({ id: n.id, cle: n.cle, sub: s.toJSON(), items: items, choix: choix, creneaux: creneaux, tz: tz, essai: !!essai });
+      /* keepalive : l'envoi finit même si BLESS est refermée aussitôt (l'iPhone l'accepte jusqu'à 64 Ko). */
+      return fetch(FACTEUR, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corps, keepalive: new Blob([corps]).size < 60000 });
     }).then(function (r) { return r.json(); }).then(function (r) {
       if (r.ok) { n.empreinte = empreinte; n.at = Date.now(); n.erreur = null; }
       else n.erreur = 'Le facteur a refusé (' + (r.erreur || r.code) + ').';
@@ -380,7 +455,8 @@
       return null;
     }).then(function (r) {
       envoiEnCours = false;
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* plein */ }
+      if (!pasGarde) ecrireEtat();
+      if (envoiARefaire) { envoiARefaire = false; setTimeout(function () { synchroniser(false); }, 0); }
       return r;
     });
   }
@@ -398,7 +474,7 @@
     }).then(function (sub) {
       var n = state.notif || {};
       state.notif = { on: true, id: n.id || auHasard(), cle: n.cle || auHasard(), graine: n.graine || Math.floor(Math.random() * 1000),
-        choix: n.choix || { salat: true, medoc: true, ayah: true }, empreinte: null, at: 0 };
+        choix: n.choix || { salat: true, medoc: false, ayah: true }, empreinte: null, at: 0 };
       return synchroniser(true, sub, true);
     }).then(function (r) {
       ui.msg = { text: r && r.ok ? 'C’est prêt : une notification d’essai arrive.' : (state.notif.erreur || 'Le facteur ne répond pas.') };
@@ -420,12 +496,37 @@
     return '<h2>Notifications</h2>' +
       (on ? CHOIX.filter(function (x) { return marchesOn() || ['masi', 'semaine', 'fao', 'marches', 'news'].indexOf(x[0]) < 0; }).map(function (x) {
         return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + choisi(x[0]) + '"><span>' + x[1] + '</span><b>' + (choisi(x[0]) ? 'Oui' : 'Non') + '</b></button>';
-      }).join('') + '<button class="ligne" data-act="voir" data-arg="tapotements"><span>Noter avec 3 tapotements au dos</span><b>›</b></button>' +
+      }).join('') + '<button class="ligne" data-act="voir" data-arg="rappels"><span>Rappels de prise</span><b>' + (state.rappels.on || choisi('medoc') ? 'Oui' : 'Non') + ' ›</b></button>' +
+        '<button class="ligne" data-act="voir" data-arg="tapotements"><span>Noter avec 3 tapotements au dos</span><b>›</b></button>' +
         '<button class="ligne" data-act="coupernotif"><span>Tout couper</span></button>' +
         (n.erreur ? '<div class="note alerte">' + esc(n.erreur) + '</div>' : '')
         : '<button class="bleu" data-act="activernotif">Activer les notifications</button>') +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       '<small>Le facteur (Cloudflare) reçoit seulement les heures et les textes à envoyer.</small>';
+  }
+
+  /* ---------- mc-76 : rappels de prise oubliée ---------- */
+  function interr(act, arg, on, titre, sous) {
+    return '<button class="ligne interr" role="switch" aria-checked="' + !!on + '" data-act="' + act + '" data-arg="' + arg + '"><span>' + titre + (sous ? '<small>' + sous + '</small>' : '') + '</span><i class="inter' + (on ? ' on' : '') + '" aria-hidden="true"><b></b></i></button>';
+  }
+  function vRappels() {
+    var r = state.rappels, n = state.notif, on = !!(n && n.on);
+    return page('Rappels de prise', 'Seulement si la prise n’est pas notée.',
+      (on ? '' : '<div class="note alerte avec-bouton"><span>Les notifications sont coupées : aucun rappel ne peut arriver.</span><button class="pilule" data-act="activernotif">Activer les notifications</button></div>') +
+      (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
+      interr('rappelon', '', r.on, 'Me rappeler une prise oubliée') +
+      (r.on ? L.SLOTS.map(function (s) {
+        return '<label class="ligne interr champ-heure"><span>' + NOM[s] + '<small>me prévenir à</small></span><input type="time" id="rappel-' + s + '" value="' + r[s] + '" aria-label="' + NOM[s] + ' : me prévenir à"></label>';
+      }).join('') + '<label class="ligne interr champ-heure"><span>Deuxième rappel<small>si toujours rien de noté</small></span><select id="rappel-deux" aria-label="Deuxième rappel">' +
+        [[0, 'Non'], [30, '30 min après'], [60, '1 h après'], [120, '2 h après']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === r.deux ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' : '') +
+      (on ? interr('choixnotif', 'medoc', choisi('medoc'), 'Ancien rappel', '9 h après la dernière prise') : '') +
+      '<small>Le nom du médicament n’est jamais envoyé. Sans internet, un rappel peut arriver alors que la prise est déjà notée.</small>' + retour());
+  }
+  /* Sur l'accueil : une ligne pour le dernier créneau dont l'heure de rappel est passée. */
+  function bandeOubli() {
+    if (ui.chosen) return '';
+    var now = Date.now(), l = L.rappelsPrises(state, actifs(), state.rappels, new Date()).filter(function (x) { return x.day === today() && x.t <= now; }), x = l[l.length - 1];
+    return x ? '<div class="oubli"><b>' + NOM[x.slot] + (x.reste < x.prevus ? ' : pas tout noté' : ' pas encore noté') + '</b><button class="pilule" data-act="oublinote" data-arg="' + x.slot + '">Oui, je l’ai pris</button></div>' : '';
   }
 
   /* ---------- adhan : joué dans l'app (l'iPhone ne laisse pas une web app changer le son des notifications) ---------- */
@@ -515,18 +616,20 @@
     var l = pfTous();
     return l.filter(function (q) { return q.p === (ui.pfP || 1); })[0] || l[0] || null;
   }
-  /* Séance de la Bourse de Casablanca : du lundi au vendredi, 9 h 30 - 15 h 30 (heure du Maroc). Jours fériés non connus. */
+  /* Séance de la Bourse de Casablanca : du lundi au vendredi, 9 h 30 - 15 h 30 (heure du Maroc), sauf jours fériés. */
   function seanceOuverte(d) {
     d = d || new Date(); var j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
-    return j >= 1 && j <= 5 && mn >= 570 && mn <= 935;
+    return j >= 1 && j <= 5 && mn >= 570 && mn <= 935 && !L.bourseFermee(L.dayKey(d), D.releves.feries || []);
   }
   function delaiBourse() { return seanceOuverte() ? 25000 + Math.random() * 3000 : 10 * 60000; }
   function heureSec(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
   function etatBourse(at) {
-    var d = new Date(), ouv = seanceOuverte(d), j = d.getDay(), mn = d.getHours() * 60 + d.getMinutes();
-    var reouv = (j >= 1 && j <= 5 && mn < 570) ? 'aujourd’hui à 9 h 30' : (j >= 1 && j <= 4) ? 'demain à 9 h 30' : 'lundi à 9 h 30';
-    return '<div class="etat-bourse' + (ouv ? ' ouverte' : '') + '"><span><b>' + (ouv ? '● Bourse ouverte' : '○ Bourse fermée') + '</b><small>' +
-      (ouv ? (at ? 'Cours de ' + heureSec(at) + ' · ' : '') + 'actualisés toutes les 30 secondes' : 'Derniers cours de la séance' + (at ? ' (' + hhmm(at) + ')' : '') + '. Réouverture ' + reouv + '.') +
+    var d = new Date(), ouv = seanceOuverte(d), mn = d.getHours() * 60 + d.getMinutes();
+    var k = L.dayKey(d), cf = D.releves.feries || [], ferme = L.bourseFermee(k, cf), ferie = ferme && ferme !== 'week-end' ? ferme : '';
+    var suite = !ferme && mn < 570 ? k : L.seanceVoisine(k, 1, cf), dans = L.ecart(k, suite), der = !ferme && mn >= 570 ? k : L.seanceVoisine(k, -1, cf);
+    var reouv = (dans === 0 ? 'aujourd’hui' : dans === 1 ? 'demain' : dans < 7 ? fromKey(suite).toLocaleDateString('fr-FR', { weekday: 'long' }) : 'le ' + dateCourte(suite)) + ' à 9 h 30';
+    return '<div class="etat-bourse' + (ouv ? ' ouverte' : '') + '"><span><b>' + (ouv ? '● Bourse ouverte' : '○ Bourse fermée' + (ferie ? ' · ' + ferie : '')) + '</b><small>' +
+      (ouv ? (at ? 'Cours de ' + heureSec(at) + ' · ' : '') + 'actualisés toutes les 30 secondes' : 'Derniers cours de la séance ' + (der === k ? 'd’aujourd’hui' : 'du ' + dateCourte(der)) + '. Réouverture ' + reouv + '.') +
       '</small></span><button class="puce" data-act="actualiser" aria-label="Actualiser les cours">↻ Actualiser</button></div>';
   }
   /* Accès aux portefeuilles : celui donné par le mot de passe (2e téléphone), sinon celui des notifications (1er téléphone). */
@@ -810,7 +913,7 @@
     if (tag === 'flash') return 'Flash news';
     if (tag.indexOf('news:') === 0) return 'News PF';
     if (tag === 'pluie') return 'Pluie';
-    if (tag === 'medoc' || tag === 'stock' || tag === 'prise-info' || tag.indexOf('prise:') === 0) return 'Médocs';
+    if (tag.indexOf('medoc') === 0 || tag === 'stock' || tag === 'prise-info' || tag.indexOf('prise:') === 0) return 'Médocs';
     if (tag === 'ayah') return 'Ayah';
     if (tag === 'mot') return 'Mot du soir';
     if (tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0) return 'Marchés';
@@ -829,6 +932,7 @@
     if (tag === 'cal' && marchesOn()) return { mot: 'Voir le calendrier', aller: function () { ouvrir('calendrier'); } };
     if (tag === 'ayah') return { mot: 'Lire', aller: function () { ouvrir('matin'); } };
     if (tag === 'mot') return { mot: 'Lire', aller: function () { ouvrir('soir'); } };
+    if (tag.indexOf('medoc:') === 0) return { mot: 'Noter la prise', aller: function () { ouvrir('main'); } };
     if (tag === 'stock' || tag === 'medoc') return { mot: 'Voir Médocs', aller: function () { ouvrir('dose'); } };
     if (tag.indexOf('prise') === 0) return { mot: 'Voir l’historique', aller: function () { ouvrir('historique'); } };
     return null;
@@ -1067,7 +1171,7 @@
   }
   function bandeCopie() {
     var j = L.rappelCopie(state, new Date());
-    return j === null ? '' : '<div class="note rappel avec-bouton"><span>Pas de copie dans Fichiers depuis ' + plural(j, 'jour') + '.</span><span class="rang centre"><button class="pilule" data-act="sauvegarder">Envoyer une copie</button><button class="lien" data-act="pluscopie">Plus tard</button></span></div>';
+    return j === null ? '' : '<div class="note rappel avec-bouton"><span>Pas de copie dans Fichiers depuis ' + plural(j, 'jour') + '.</span><span class="rang centre"><button class="pilule" data-act="voir" data-arg="copie">Envoyer une copie</button><button class="lien" data-act="pluscopie">Plus tard</button></span></div>';
   }
   function vMain() {
     var x = contexte();
@@ -1086,8 +1190,8 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal avec-onglets">' + fond() + bandeMaj() + entete() + panneau() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
-      (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
+    return '<div class="ecran principal avec-onglets">' + fond() + bandeMaj() + entete() + panneau() + bandeOubli() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
+      notePasGarde() + (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
       '<div class="zone-message" role="status">' + message(x) + (L.annulable(state, new Date()) ? '<button class="lien annuler-rapide" data-act="annuler">Annuler la dernière prise (' + hhmm(Math.max.apply(null, state.entries.filter(function (e) { return state.lastPress.indexOf(e.id) >= 0; }).map(function (e) { return e.at; }))) + ')</button>' : '') + '</div>' +
@@ -1107,7 +1211,7 @@
     var ids = prevus.filter(function (m) { return !ui.off[m.id]; }).map(function (m) { return m.id; });
     var r = L.record(state, when, ids, s, day);
     if (!r.added.length) {
-      ui.view = 'main';
+      ui.view = 'main'; ui.reessai = null;
       if (!prevus.length) ui.msg = { text: 'Rien n’est prévu ' + LE[s] + '.', autres: true };
       else if (r.duplicates.length) {
         var e = L.entryFor(state.entries, r.duplicates[0], day, s);
@@ -1123,9 +1227,11 @@
     /* Jamais de « C'est noté » si l'iPhone n'a pas pu l'écrire. */
     if (!save()) {
       Object.assign(state, avant);
-      ui.view = 'main'; ui.msg = { text: '⚠ PAS enregistré : la mémoire de l’iPhone refuse d’écrire. Ne compte pas sur cette prise, réessaie.' };
+      ui.reessai = { at: when.getTime(), slot: s, jour: day };
+      ui.view = 'main'; ui.msg = null;
       return render();
     }
+    ui.reessai = null;
     vibrer();
     ui.apres = { n: r.added.length, slot: s, at: when.getTime(), hier: day < L.dayKey(when) };
     ui.chosen = null; ui.cible = null; ui.off = {}; ui.msg = null; ui.view = 'apres';
@@ -1288,16 +1394,144 @@
       retour());
   }
 
-  /* Envoie une copie dans Fichiers / iCloud (feuille de partage de l'iPhone). Noté « fait » seulement si le partage va au bout. */
-  function sauvegarder() {
-    var nom = 'bless-' + today() + '.json';
-    var file = new File([JSON.stringify(state)], nom, { type: 'application/json' });
-    function fait() { state.sauve = { at: Date.now() }; save(); if (ui.view === 'main' || ui.view === 'sante') render(); }
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(fait, function () { /* annulé */ }); return; }
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(file); a.download = nom;
-    document.body.appendChild(a); a.click(); a.remove();
-    fait();
+  /* ---------- mc-76 : envoyer une copie, avec les documents ----------
+     Le fichier est du texte, une ligne par morceau : 1) l'en-tête { bless:'complet', v, chiffre, sel, lignes:[longueurs], docs, photos } ;
+     2) les données ; 3) un document ou une photo par ligne. On ne garde donc jamais tout en mémoire d'un coup.
+     Avec mot de passe, chaque morceau est chiffré à part (AES-GCM), lié à sa place dans le fichier. */
+  function clesDocs() {
+    var vus = {}, l = [];
+    state.docs.forEach(function (d) { (d.pages || []).forEach(function (p) { if (p.cle && !vus[p.cle]) { vus[p.cle] = 1; l.push(p.cle); } }); });
+    return l;
+  }
+  function enSuite(l, f) { return l.reduce(function (p, x, i) { return p.then(function () { return f(x, i); }); }, Promise.resolve()); }
+  function mesurerCopie() {
+    var r = { docs: 0, perdus: 0, photos: 0, nPhotos: 0 };
+    return enSuite(clesDocs(), function (k) { return Live.docs.lire(k).catch(function () { return null; }).then(function (b) { if (b) r.docs += b.size; else r.perdus++; }); })
+      .then(function () { return Live.photos.brutes().catch(function () { return []; }); })
+      .then(function (l) { r.nPhotos = l.length; l.forEach(function (x) { r.photos += x.blob.size; }); ui.copieInfos = r; if (ui.view === 'copie') render(); });
+  }
+  /* Taille du fichier : le texte prend un tiers de plus que les images. */
+  function copieTaille() {
+    var i = ui.copieInfos; if (!i) return null;
+    return JSON.stringify(state).length * (ui.copieMdp ? 1.34 : 1) + ((ui.copieDocs ? i.docs : 0) + (ui.copiePhotos ? i.photos : 0)) * 1.34;
+  }
+  function copieBouton() {
+    if (ui.copiePrep) return 'Préparation…';
+    if (ui.fichierPret) return 'Envoyer la copie (' + taillePlace(ui.fichierPret.size) + ')';
+    var t = copieTaille();
+    return 'Préparer la copie' + (t ? ' (' + taillePlace(t) + ')' : '');
+  }
+  function vCopie() {
+    var i = ui.copieInfos, nd = state.docs.length;
+    return page('Envoyer une copie', 'Dans Fichiers, puis iCloud Drive.',
+      '<div class="ligne interr"><span>Prises, analyses, réglages<small>toujours inclus</small></span><b class="bien">✓</b></div>' +
+      (nd ? interr('copieopt', 'copieDocs', ui.copieDocs, 'Documents médicaux', plural(nd, 'document') + (i ? ' · ' + taillePlace(i.docs) : '')) : '<div class="ligne interr"><span>Documents médicaux<small>aucun pour le moment</small></span></div>') +
+      (i && i.nPhotos ? interr('copieopt', 'copiePhotos', ui.copiePhotos, 'Mes photos', plural(i.nPhotos, 'photo') + ' · ' + taillePlace(i.photos)) : '') +
+      (i && i.perdus && ui.copieDocs ? '<div class="note alerte">' + plural(i.perdus, 'page') + ' de document introuvable' + (i.perdus > 1 ? 's' : '') + ' sur cet iPhone : pas dans la copie.</div>' : '') +
+      '<label class="champ">Mot de passe (conseillé)<input id="cp-mdp" type="password" autocomplete="new-password" placeholder="6 caractères au moins" value="' + esc(ui.copieMdp || '') + '"></label>' +
+      '<small>Il n’est gardé nulle part. Si tu le perds, la copie est illisible. Sans mot de passe, celui qui a le fichier peut tout lire.</small>' +
+      (ui.msg ? '<div class="note" role="status">' + esc(ui.msg.text) + '</div>' : '') +
+      '<button class="principalb" id="cp-ok" data-act="copieenvoi"' + (ui.copiePrep ? ' disabled' : '') + '>' + copieBouton() + '</button>' +
+      '<small>Quand le menu de l’iPhone s’ouvre, choisis « Enregistrer dans Fichiers » puis iCloud Drive. Musique, livres et vidéos ne sont pas inclus : trop lourds.</small>' + retour());
+  }
+  function scelle(k, u8, place) {
+    if (!k) return Promise.resolve({ d: b64(u8) });
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(place) }, k, u8).then(function (c) { return { iv: b64(iv), d: b64(new Uint8Array(c)) }; });
+  }
+  function descelle(k, x, place) {
+    if (!k) return Promise.resolve(deb64(x.d));
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(x.iv), additionalData: new TextEncoder().encode(place) }, k, deb64(x.d)).then(function (b) { return new Uint8Array(b); });
+  }
+  function octetsDe(blob) { return new Response(blob).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  function fabriquerCopie(mdp, avecDocs, avecPhotos) {
+    var sel = mdp ? crypto.getRandomValues(new Uint8Array(16)) : null, k = null, morceaux = [], tailles = [], nd = 0, np = 0;
+    function ligne(o) { var b = new Blob([JSON.stringify(o) + '\n']); morceaux.push(b); tailles.push(b.size); }
+    function piece(genre, cle, blob) {
+      return octetsDe(blob).then(function (u) { return scelle(k, u, genre + ':' + cle); }).then(function (s) { s.k = genre; s.c = cle; s.t = blob.type || ''; ligne(s); });
+    }
+    return (mdp ? cleMdp(mdp, sel) : Promise.resolve(null)).then(function (c) {
+      k = c; return scelle(k, new TextEncoder().encode(JSON.stringify(state)), 'etat');
+    }).then(function (s) { s.k = 'etat'; ligne(s); return avecDocs ? clesDocs() : []; }).then(function (l) {
+      return enSuite(l, function (cle) { return Live.docs.lire(cle).then(function (b) { if (b) { nd++; return piece('doc', cle, b); } }); });
+    }).then(function () { return avecPhotos ? Live.photos.brutes() : []; }).then(function (l) {
+      return enSuite(l, function (x) { np++; return piece('photo', x.cle, x.blob); });
+    }).then(function () {
+      var tete = { bless: 'complet', v: 1, le: today(), chiffre: !!mdp, lignes: tailles, docs: nd, photos: np };
+      if (sel) tete.sel = b64(sel);
+      return new File([JSON.stringify(tete) + '\n'].concat(morceaux), 'bless-' + today() + (mdp ? '-chiffre' : '') + '.json', { type: 'application/json' });
+    });
+  }
+  /* Un toucher prépare et ouvre le partage. Si l'iPhone a trouvé la préparation trop longue, un deuxième toucher l'ouvre. */
+  function envoyerCopie() {
+    if (ui.copiePrep) return;
+    if (ui.fichierPret) return partagerCopie(ui.fichierPret);
+    var mdp = ui.copieMdp || '';
+    if (mdp && mdp.length < 6) { ui.msg = { text: 'Mot de passe : 6 caractères au moins.' }; return render(); }
+    ui.copiePrep = true; ui.msg = null; render();
+    fabriquerCopie(mdp, ui.copieDocs, ui.copiePhotos).then(function (f) {
+      ui.copiePrep = false;
+      if (ui.view !== 'copie') return;
+      ui.fichierPret = f; ui.msg = { text: 'Copie prête. Touche « Envoyer la copie ».' }; render();
+      if (navigator.canShare && navigator.canShare({ files: [f] })) partagerCopie(f);
+    }).catch(function () { ui.copiePrep = false; ui.msg = { text: 'La copie n’a pas pu être préparée. Essaie sans les photos ou sans les documents.' }; if (ui.view === 'copie') render(); });
+  }
+  function partagerCopie(f) {
+    /* Noté « fait » seulement si le partage va au bout. */
+    function fait() { state.sauve = { at: Date.now() }; ui.fichierPret = null; ui.copieMdp = ''; save(); ui.msg = { text: 'Copie envoyée.' }; if (ui.view === 'copie' || ui.view === 'main' || ui.view === 'sante') render(); }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).then(fait, function () { /* annulé, ou deuxième toucher nécessaire */ }); return; }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); fait();
+  }
+  /* ---- relire une copie complète ---- */
+  function lireTete(file) {
+    return file.slice(0, 1048576).text().then(function (t) {
+      var i = t.indexOf('\n'), x = JSON.parse(t.slice(0, i)), pos = new Blob([t.slice(0, i + 1)]).size;
+      if (x.v !== 1 || !Array.isArray(x.lignes)) throw new Error('format');
+      x.pos = x.lignes.map(function (n) { var p = pos; pos += n; return p; });
+      if (pos !== file.size) throw new Error('incomplet');
+      x.file = file;
+      return x;
+    });
+  }
+  function ligneCopie(x, i) { return x.file.slice(x.pos[i], x.pos[i] + x.lignes[i]).text().then(JSON.parse); }
+  function ouvrirComplet(x, mdp) {
+    return (x.chiffre ? cleMdp(mdp, deb64(x.sel)) : Promise.resolve(null)).then(function (k) {
+      x.k = k;
+      return ligneCopie(x, 0).then(function (l) { return descelle(k, l, 'etat'); });
+    }).then(function (u) {
+      ui.restaurer = verifierSauvegarde(JSON.parse(new TextDecoder().decode(u))); ui.restaurerFichier = x; ui.aDechiffrer = null; ui.msg = null; render();
+    }).catch(function () { ui.msg = { text: x.chiffre ? 'Mot de passe faux, ou fichier abîmé.' : 'Ce fichier est abîmé.' }; render(); });
+  }
+  /* Les documents d'abord ; les données ne changent que si tout est rangé. */
+  function restaurerComplet() {
+    var x = ui.restaurerFichier, data = ui.restaurer, noms = {}, neufs = [], photosNeuves = [], pris = {};
+    ui.restaurer = null; ui.restaurerFichier = null; ui.msg = { text: 'Restauration… ne ferme pas BLESS.' }; render();
+    return copieAvant('Avant de restaurer un fichier').then(function () { return x.photos ? Live.photos.brutes() : []; }).then(function (l) {
+      l.forEach(function (p) { pris[p.cle] = p.blob.size; });
+      return enSuite(x.lignes.slice(1), function (n, i) {
+        return ligneCopie(x, i + 1).then(function (o) {
+          return descelle(x.k, o, o.k + ':' + o.c).then(function (u) {
+            var b = new Blob([u], { type: o.t });
+            if (o.k === 'doc') return Live.docs.lire(o.c).then(function (la) {
+              if (la && la.size === b.size) return;
+              return Live.docs.remettre(o.c, b).then(function () { if (!la) neufs.push(o.c); });
+            });
+            if (o.k === 'photo' && pris[o.c] !== b.size) return Live.photos.ajouter(b).then(function (p) { noms[o.c] = p.cle; photosNeuves.push(p.cle); });
+          });
+        });
+      });
+    }).then(function () {
+      var avant = state;
+      state = depuis(data);
+      ['ordre', 'cachees'].forEach(function (c) { if (Array.isArray(state.photo[c])) state.photo[c] = state.photo[c].map(function (k) { return noms[k] || k; }); });
+      if (!save()) { state = avant; throw new Error('place'); }
+      return Live.photos.toutes().then(function (p) { mesPhotos = p; }).catch(function () {});
+    }).then(function () { ui.msg = { text: 'Sauvegarde restaurée' + (x.docs ? ', avec ' + plural(x.docs, 'page') + ' de documents' : '') + '.' }; render(); }).catch(function () {
+      neufs.forEach(function (c) { Live.docs.supprimer(c).catch(function () {}); });
+      photosNeuves.forEach(function (c) { Live.photos.supprimer(c).catch(function () {}); });
+      pasGarde = false;
+      ui.msg = { text: 'Restauration impossible (fichier abîmé ou place insuffisante). Rien n’a été changé.' }; render();
+    });
   }
   /* ---------- v2 étape A : copies avant changement (IndexedDB, les 5 dernières) + sauvegarde chiffrée ---------- */
   var APPV = 'v2', COPIESAV = [];
@@ -1323,30 +1557,10 @@
       return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations: 250000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     });
   }
-  function chiffrer(txt, mdp) {
-    var sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    return cleMdp(mdp, sel).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(txt)); })
-      .then(function (c) { return JSON.stringify({ bless: 'chiffre', v: 1, algo: 'AES-GCM-256 / PBKDF2-SHA256-250000', sel: b64(sel), iv: b64(iv), d: b64(new Uint8Array(c)) }); });
-  }
+  /* Anciennes copies chiffrées (avant mc-76) : toujours lisibles. */
   function dechiffrer(x, mdp) {
     return cleMdp(mdp, deb64(x.sel)).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(x.iv) }, k, deb64(x.d)); })
       .then(function (b) { return new TextDecoder().decode(b); });
-  }
-  /* Le mot de passe n'est gardé nulle part : perdu = sauvegarde illisible. */
-  function sauvegarderChiffre() {
-    var el = document.getElementById('sv-mdp'), mdp = el ? el.value : '';
-    if (mdp.length < 6) { ui.msg = { text: 'Mot de passe : 6 caractères au moins.' }; return render(); }
-    ui.msg = { text: 'Chiffrement…' }; render();
-    chiffrer(JSON.stringify(state), mdp).then(function (t) {
-      ui.fichierPret = new File([t], 'bless-' + today() + '-chiffre.json', { type: 'application/json' });
-      ui.msg = { text: 'Copie chiffrée prête. Appuie sur « Envoyer la copie chiffrée ».' }; render();
-    }).catch(function () { ui.msg = { text: 'Le chiffrement n’a pas marché sur cet appareil.' }; render(); });
-  }
-  function envoyerPret() {
-    var file = ui.fichierPret; if (!file) return;
-    function fait() { state.sauve = { at: Date.now() }; ui.fichierPret = null; save(); ui.msg = { text: 'Copie chiffrée envoyée.' }; render(); }
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(fait, function () {}); return; }
-    var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); fait();
   }
   function verifierSauvegarde(x) {
     var idOk = /^[\w-]+$/;
@@ -1355,11 +1569,18 @@
     return x;
   }
   function lireSauvegarde(file) {
-    file.text().then(function (t) {
-      var x = JSON.parse(t);
-      if (x && x.bless === 'chiffre') { ui.aDechiffrer = x; ui.restaurer = null; ui.msg = null; return render(); }
-      ui.restaurer = verifierSauvegarde(x); ui.aDechiffrer = null; ui.msg = null; render();
-    }).catch(function () { ui.restaurer = null; ui.msg = { text: 'Ce fichier n’est pas une sauvegarde de l’app.' }; render(); });
+    ui.restaurerFichier = null; ui.restaurer = null; ui.aDechiffrer = null;
+    file.slice(0, 40).text().then(function (d) {
+      if (d.indexOf('{"bless":"complet"') === 0) return lireTete(file).then(function (x) {
+        if (x.chiffre) { ui.aDechiffrer = x; ui.msg = null; return render(); }
+        return ouvrirComplet(x);
+      });
+      return file.text().then(function (t) {
+        var x = JSON.parse(t);
+        if (x && x.bless === 'chiffre') { ui.aDechiffrer = x; ui.msg = null; return render(); }
+        ui.restaurer = verifierSauvegarde(x); ui.msg = null; render();
+      });
+    }).catch(function (e) { ui.restaurer = null; ui.msg = { text: e.message === 'incomplet' ? 'Ce fichier est incomplet : la copie n’a pas été envoyée en entier.' : 'Ce fichier n’est pas une sauvegarde de l’app.' }; render(); });
   }
 
   /* ---------- ma dose ---------- */
@@ -3518,6 +3739,11 @@
       etat('Version', ui.version ? 'Version ' + ui.version + (ui.maj ? ' · une plus récente est prête' : ' · à jour') : '…', !ui.maj) +
       etat('Données', plural(state.entries.length, 'prise') + ' · ' + plural(actifs().length, 'médicament') + (state.bio.analyses.length ? ' · ' + plural(state.bio.analyses.length, 'analyse') : ''), true) +
       etat('Stockage protégé', ui.stockage === true ? 'Oui' : ui.stockage === false ? 'Non garanti' : '…', ui.stockage === false ? false : (ui.stockage === true ? true : null)) +
+      (function () {
+        var p = placePrises(), g = dernierePriseGardee();
+        return (p === null ? '' : '<div class="boite large place"><div class="rang"><b>Place pour tes prises</b><span class="' + (p < 80 ? 'bien' : 'mal') + '">' + (p < 80 ? '✓ tout va bien' : 'bientôt plein') + '</span></div><div class="jauge" role="img" aria-label="Environ ' + p + ' % utilisés"><i style="width:' + p + '%"></i></div><small>Environ ' + p + ' % utilisés.</small></div>') +
+          (g === null ? '' : etat('Dernière prise', g ? (g.day === today() ? '' : dateCourte(g.day) + ' · ') + hhmm(g.at) + ' · ✓ gardée' : 'PAS gardée', !!g)) + notePasGarde();
+      })() +
       etat('Copies dans l’app', copies.length ? plural(copies.length, 'copie') + ' · dernière : ' + dateCourte(der.day) : 'pas encore', copies.length > 0) +
       etat('Copie dans Fichiers', state.sauve && state.sauve.at ? ilYa(state.sauve.at) : 'jamais', rappel === null) +
       notif +
@@ -3526,14 +3752,11 @@
       (err.length ? '<small>' + err.slice(-3).map(function (e) { return hhmm(e.at) + ' · ' + esc(e.m); }).join('<br>') + '</small><button class="lien" data-act="effacererreurs">Effacer la liste</button>' : '') +
       (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       '<h2>Sauvegarde</h2>' +
-      '<button class="principalb petit-bouton" data-act="sauvegarder">Envoyer une copie dans Fichiers</button>' +
-      '<small>Choisis « Enregistrer dans Fichiers » puis iCloud Drive. C’est cette copie qui te protège si l’icône est supprimée.</small>' +
-      '<details class="aide-verrou"' + (ui.fichierPret ? ' open' : '') + '><summary>Copie chiffrée (avec mot de passe)</summary><form class="rang" data-act="sauvechiffre"><input id="sv-mdp" type="password" autocomplete="new-password" placeholder="Mot de passe (6 caractères au moins)"><button class="puce" type="submit">Chiffrer</button></form>' +
-        (ui.fichierPret ? '<button class="principalb petit-bouton" data-act="sauvepret">Envoyer la copie chiffrée</button>' : '') +
-        '<small>Sans ce mot de passe, personne ne peut lire la copie, même toi : il n’est gardé nulle part.</small></details>' +
+      '<button class="principalb petit-bouton" data-act="voir" data-arg="copie">Envoyer une copie dans Fichiers</button>' +
+      '<small>C’est cette copie qui te protège si l’icône est supprimée. Elle contient aussi tes documents médicaux.</small>' +
       '<div class="rang"><label class="puce fichier">Restaurer depuis un fichier<input id="restaurer" type="file" accept=".json,application/json"></label></div>' +
       (ui.aDechiffrer ? '<form class="rang" data-act="dechiffrer"><input id="dc-mdp" type="password" autocomplete="current-password" placeholder="Mot de passe de la copie"><button class="puce" type="submit">Ouvrir</button></form>' : '') +
-      (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
+      (ui.restaurer ? '<div class="note">Remplacer tout ce qui est noté par cette sauvegarde (' + plural(ui.restaurer.entries.length, 'prise') + (ui.restaurerFichier && ui.restaurerFichier.docs ? ', ' + plural(ui.restaurerFichier.docs, 'page') + ' de documents' : '') + ') ?</div><button class="puce danger" data-act="remplacer">Oui, remplacer</button>' : '') +
       '<h2>Copies gardées dans l’app</h2>' +
       (copies.length ? copies.slice().reverse().slice(0, 7).map(function (c) {
         return '<button class="ligne" data-act="copiechoix" data-arg="' + c.day + '" aria-pressed="' + (ui.restaurerCopie === c.day) + '"><span>' + dateLongue(fromKey(c.day)) + '<small>' + plural(c.prises, 'prise') + ' · ' + plural(c.meds, 'médicament') + (c.analyses ? ' · ' + plural(c.analyses, 'analyse') : '') + '</small></span><b>' + (ui.restaurerCopie === c.day ? '✓' : 'Restaurer') + '</b></button>';
@@ -3817,7 +4040,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = {matieres: vMatieres, main: vMain, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation };
+  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation };
   /* Pose les cadres TradingView sur leur place : taille réglée sur la largeur, pour que rien ne soit coupé. */
   function placerCours() {
     var b = document.getElementById('cours'), place = document.getElementById('tv-place');
@@ -3888,6 +4111,8 @@
     /* La pile garde d'où on vient : Retour ramène à l'écran d'avant. Un écran de la barre du bas la vide. */
     if (!sansPile) { if (TOP[v]) ui.pile = []; else if (v !== ui.view) ui.pile.push(ui.view); }
     if (v === 'docs' && TOP[ui.view]) ui.docFiltre = null;
+    if (v === 'copie') { ui.copieDocs = true; ui.copiePhotos = false; ui.copieMdp = ''; ui.copieInfos = null; ui.fichierPret = null; mesurerCopie(); }
+    if (v !== 'copie') { ui.copieMdp = ''; ui.fichierPret = null; }
     if (v === 'heure') { ui.h = localValue(ui.chosen || new Date()); ui.autreJour = false; }
     if (v === 'marches') {
       chargerMasi(); avisAt = 0; chargerAvis(); coursAt = 0; chargerCours(); chargerPF();
@@ -3903,7 +4128,7 @@
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
-    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.doseForm = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.albumMenu = false; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.doseForm = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.albumMenu = false; ui.syVoir = false; ui.restaurer = null; ui.restaurerFichier = null; ui.aDechiffrer = null; ui.restaurerAv = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -4326,12 +4551,12 @@
         render();
       });
     },
-    sauvegarder: sauvegarder,
-    sauvechiffre: sauvegarderChiffre,
-    sauvepret: envoyerPret,
+    copieopt: function (k) { ui[k] = !ui[k]; ui.fichierPret = null; render(); },
+    copieenvoi: envoyerCopie,
     dechiffrer: function () {
       var el = document.getElementById('dc-mdp'), x = ui.aDechiffrer;
       if (!x || !el || !el.value) return;
+      if (x.bless === 'complet') return ouvrirComplet(x, el.value);
       dechiffrer(x, el.value).then(function (t) { ui.restaurer = verifierSauvegarde(JSON.parse(t)); ui.aDechiffrer = null; ui.msg = { text: 'Copie ouverte.' }; render(); })
         .catch(function () { ui.msg = { text: 'Mot de passe faux, ou fichier abîmé.' }; render(); });
     },
@@ -4345,6 +4570,7 @@
     },
     remplacer: function () {
       if (!ui.restaurer) return;
+      if (ui.restaurerFichier) return restaurerComplet();
       copieAvant('Avant de restaurer un fichier');
       state = depuis(ui.restaurer);
       ui.restaurer = null; save(); ui.msg = { text: 'Sauvegarde restaurée.' }; render();
@@ -4352,6 +4578,13 @@
     cocher: function (id) { ui.off[id] = !ui.off[id]; ui.msg = null; render(); },
     noter: function () { ui.panel = null; noter(ui.chosen || new Date()); },
     forcer: function (slot) { noter(ui.chosen || new Date(), slot); },
+    oublinote: function (s) { ui.panel = null; noter(new Date(), s, today()); },
+    reessayer: function () {
+      var r = ui.reessai;
+      if (r) return noter(new Date(r.at), r.slot, r.jour);
+      ui.msg = save() ? { text: 'C’est gardé maintenant.' } : null; render();
+    },
+    rappelon: function () { state.rappels.on = !state.rappels.on; save(); render(); },
     maintenant: function () { ui.chosen = null; ui.msg = null; render(); },
     jourh: function (k) { ui.h = k + ui.h.slice(10); ui.autreJour = false; render(); },
     autrejour: function () { ui.autreJour = true; render(); },
@@ -4701,6 +4934,7 @@
     if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
     if (ev.target.id === 'livre-q') { ui.livreQ = ev.target.value.slice(0, 60); var z = document.getElementById('lv-liste'); if (z) z.innerHTML = grilleLivres(); }
     if (/^bio-d(du|au|matin|midi|soir|note)$/.test(ev.target.id)) { var bd = document.getElementById('bio-dok'), fd = capterDose(); if (bd) bd.textContent = doseBouton(fd); }
+    if (ev.target.id === 'cp-mdp') { ui.copieMdp = ev.target.value; if (ui.fichierPret) { ui.fichierPret = null; var bp = document.getElementById('cp-ok'); if (bp) bp.textContent = copieBouton(); } }
     if (ev.target.id === 'nm-t') NOMFICHE.t = ev.target.value;
     if (ev.target.id === 'nm-a') NOMFICHE.a = ev.target.value;
     if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);
@@ -4713,6 +4947,13 @@
     if (ev.target.id === 'quand-jour' && ev.target.value) { ui.h = ev.target.value + ui.h.slice(10); ui.autreJour = true; render(); }
     if (ev.target.id === 'fichier' && ev.target.files[0]) ajouterPhotos(Array.from(ev.target.files));
     if ((ev.target.id === 'doc-camera' || ev.target.id === 'doc-fichier') && ev.target.files[0]) ajouterPagesDoc(Array.from(ev.target.files));
+    var mr = /^rappel-(matin|midi|soir|deux)$/.exec(ev.target.id);
+    if (mr) {
+      if (mr[1] === 'deux') state.rappels.deux = Number(ev.target.value) || 0;
+      else if (/^\d\d:\d\d$/.test(ev.target.value)) state.rappels[mr[1]] = ev.target.value;
+      else ev.target.value = state.rappels[mr[1]];
+      save();
+    }
     if (ev.target.id === 'restaurer' && ev.target.files[0]) lireSauvegarde(ev.target.files[0]);
     if (/^videos-(neuves|dossier|plus)$/.test(ev.target.id) && ev.target.files.length) importerVideos(Array.prototype.slice.call(ev.target.files), ev.target.id === 'videos-plus' ? formationCourante() : null);
     if (/^vr-/.test(ev.target.id) && formationCourante()) {
@@ -5008,7 +5249,7 @@
   window.addEventListener('resize', function () { placerCours(); placerWindy(); });
   /* La carte est sous la grille des 7 jours : elle suit si la grille change de hauteur. */
   if (window.ResizeObserver) new ResizeObserver(function () { placerWindy(); }).observe(app);
-  window.addEventListener('online', function () { if (ui.view === 'pluie') render(); });
+  window.addEventListener('online', function () { if (ui.view === 'pluie') render(); synchroniser(false); });
   try { localStorage.removeItem('bless-pluie48'); } catch (e) { /* rien */ }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
   window.addEventListener('online', function () { if (/^(musique|coran)$/.test(ui.view)) synchroMusique(true); });
@@ -5030,12 +5271,13 @@
   try { if (!localStorage.getItem('bless-cloche-71')) { localStorage.removeItem(NMASQ); localStorage.setItem('bless-cloche-71', '1'); } } catch (e) { /* plein */ }
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fermerNotif(); });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.accueil && ui.view !== 'main') ouvrir('main');
     if (ev.data && ev.data.adhan) proposerAdhan(ev.data.adhan);
     if (ev.data && ev.data.prise) recupererPrises(ev.data.prise === 'oui' ? null : ev.data.prise);
     if (ev.data && ev.data.notif) voirNotifTouchee(ev.data.notif, ev.data.n);
     else if (ev.data && ev.data.journal) chargerJournal();
   });
-  lireVersion();
+  lireVersion(); chargerCopies();
   if (localStorage.getItem('bless-appv') !== APPV) copieAvant('Avant la mise à jour ' + APPV).then(function () { try { localStorage.setItem('bless-appv', APPV); } catch (e) { /* plein */ } });
   else lireCopiesAvant();
   Live.son().then(function (u) { monAdhan = u; }).catch(function () {});

@@ -1,5 +1,5 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-75';
+const VERSION = 'mc-76';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
 const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
@@ -109,7 +109,7 @@ self.addEventListener('notificationclick', (e) => {
     return;
   }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
-    if (l.length) { if (adhan) l[0].postMessage({ adhan }); if (prise) l[0].postMessage({ prise }); return l[0].focus(); }
+    if (l.length) { if (/^medoc/.test(t)) l[0].postMessage({ accueil: 1 }); if (adhan) l[0].postMessage({ adhan }); if (prise) l[0].postMessage({ prise }); return l[0].focus(); }
     return self.clients.openWindow(adhan ? './?adhan=' + encodeURIComponent(adhan) : prise ? './?prise=' + prise : './');
   }));
 });

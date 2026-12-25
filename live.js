@@ -159,6 +159,16 @@ window.Live = (function () {
       });
     });
   }
+  /* Pour la copie dans Fichiers : [{ cle: 'b:N', blob }]. */
+  function photosBrutes() {
+    return ouvrir().then(function (db) {
+      return new Promise(function (oui, non) {
+        var l = [], r = db.transaction('photos').objectStore('photos').openCursor();
+        r.onsuccess = function () { var c = r.result; if (!c) return oui(l); l.push({ cle: 'b:' + c.key, blob: c.value }); c.continue(); };
+        r.onerror = function () { non(r.error); };
+      });
+    });
+  }
   /* Retire pour de bon une photo ajoutée (clé « b:N »). */
   function supprimerPhoto(cle) {
     var k = Number(String(cle).replace('b:', ''));
@@ -195,6 +205,8 @@ window.Live = (function () {
     var cle = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     return docsOp('readwrite', function (st) { return st.put(blob, cle); }).then(function () { return cle; });
   }
+  /* Restaurer une copie : le document reprend exactement sa clé. */
+  function docRemettre(cle, blob) { return docsOp('readwrite', function (st) { return st.put(blob, cle); }); }
   function docLire(cle) { return docsOp('readonly', function (st) { return st.get(cle); }); }
   function docSupprimer(cle) { return docsOp('readwrite', function (st) { return st.delete(cle); }); }
   /* Une photo de document reste assez grande pour être lue (2200 px) ; un PDF est gardé tel quel (15 Mo au plus). */
@@ -229,5 +241,5 @@ window.Live = (function () {
     });
   }
 
-  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, ajouter: ajouterPhoto, reduire: reduire, supprimer: supprimerPhoto }, docs: { ajouter: docAjouter, lire: docLire, supprimer: docSupprimer, reduire: docReduire }, son: son };
+  return { position: { lire: lirePosition, nommer: nommer }, meteo: { lire: lire, trouve: trouve, rafraichir: rafraichir }, cours: { placer: placer, tourner: tourner }, photos: { toutes: photos, brutes: photosBrutes, ajouter: ajouterPhoto, reduire: reduire, supprimer: supprimerPhoto }, docs: { ajouter: docAjouter, remettre: docRemettre, lire: docLire, supprimer: docSupprimer, reduire: docReduire }, son: son };
 })();

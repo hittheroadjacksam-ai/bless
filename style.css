@@ -1542,3 +1542,13 @@ html.bord-tire, html.bord-tire body { overflow-x: clip; } html.bord-tire body { 
 /* mc-75 */
 .pls-eveil{display:block;text-align:center;margin-top:8px;opacity:.75}
 .pls-eveil[hidden]{display:none}
+
+/* mc-76 : prise oubliée, rappels, place */
+.oubli { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 6px 14px; border-radius: 16px; background: var(--boite); border: 1.5px solid var(--bord); }
+.oubli .pilule { min-height: 44px; padding: 0 16px; flex: none; }
+.champ-heure input, .champ-heure select { flex: none; width: auto; min-width: 104px; min-height: 44px; font-weight: 700; text-align: center; }
+.place { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.place .rang { justify-content: space-between; }
+.jauge { height: 12px; border-radius: 9px; background: rgba(120, 120, 128, .28); overflow: hidden; }
+.jauge i { display: block; height: 100%; border-radius: 9px; background: var(--vert); }
+.place .bien { color: var(--vert); font-weight: 700; } .place .mal { color: var(--rouge); font-weight: 700; }
