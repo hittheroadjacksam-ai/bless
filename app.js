@@ -1773,14 +1773,35 @@
     var el = document.createElement('div');
     el.id = 'plein-son'; el.className = genre; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', genre === 'coran' ? 'Coran en plein écran' : 'Paroles en plein écran');
     el.innerHTML = '<span class="pls-fond" aria-hidden="true"></span><div class="pls-haut"></div><div class="pls-corps"></div>' +
-      '<div class="pls-bas"><input type="range" min="0" max="1000" value="0" aria-label="Position dans le morceau"><div class="pls-cmd"></div></div>';
+      '<div class="pls-bas"><input type="range" min="0" max="1000" value="0" aria-label="Position dans le morceau"><div class="pls-cmd"></div><small class="pls-eveil" hidden>L’iPhone refuse de garder l’écran allumé.</small></div>';
     PLEIN = { el: el, genre: genre, id: id, haut: '', corps: '', cmd: '', ligne: -2 };
     var ra = el.querySelector('input');
     ra.addEventListener('change', function () { Sons.avancer(+ra.value / 1000); ra.blur(); });
+    el.addEventListener('click', function () { EVEIL.pause = 0; eveilMaj(); });
     document.body.appendChild(el); document.documentElement.classList.add('plein-ouvert');
-    pleinMaj(); var c = el.querySelector('[data-act="pleinfermer"]'); if (c) c.focus({ preventScroll: true });
+    eveilMaj(); pleinMaj(); var c = el.querySelector('[data-act="pleinfermer"]'); if (c) c.focus({ preventScroll: true });
   }
-  function pleinFermer() { if (!PLEIN) return; PLEIN.el.remove(); PLEIN = null; document.documentElement.classList.remove('plein-ouvert'); }
+  function pleinFermer() { if (!PLEIN) return; PLEIN.el.remove(); PLEIN = null; document.documentElement.classList.remove('plein-ouvert'); eveilMaj(); }
+  /* mc-75 : écran gardé allumé tant que le plein écran est ouvert. En pause depuis 10 min : l'iPhone peut se mettre en veille.
+     L'iPhone retire ce droit quand on quitte l'app : il est redemandé au retour et à chaque toucher. */
+  var EVEIL = { v: null, attente: false, pause: 0, minut: 0 }, EVEIL_PAUSE = 6e5;
+  function eveilVoulu() { return !!PLEIN && !document.hidden && (!EVEIL.pause || Date.now() - EVEIL.pause < EVEIL_PAUSE); }
+  function eveilNote(refus) { var b = PLEIN && PLEIN.el.querySelector('.pls-eveil'); if (b) b.hidden = !refus; }
+  function eveilMaj() {
+    if (!PLEIN || Sons.etat().joue) { EVEIL.pause = 0; clearTimeout(EVEIL.minut); EVEIL.minut = 0; }
+    else if (!EVEIL.pause) { EVEIL.pause = Date.now(); EVEIL.minut = setTimeout(eveilMaj, EVEIL_PAUSE + 50); }
+    if (!eveilVoulu()) { var v = EVEIL.v; EVEIL.v = null; if (v) v.release().catch(function () {}); return; }
+    if (EVEIL.v || EVEIL.attente) return;
+    if (!navigator.wakeLock) return eveilNote(true);
+    EVEIL.attente = true;
+    navigator.wakeLock.request('screen').then(function (v) {
+      EVEIL.attente = false;
+      if (!eveilVoulu()) return v.release();
+      EVEIL.v = v; eveilNote(false);
+      v.addEventListener('release', function () { if (EVEIL.v === v) EVEIL.v = null; });
+    }).catch(function () { EVEIL.attente = false; if (!document.hidden) eveilNote(true); });
+  }
+  document.addEventListener('visibilitychange', eveilMaj);
   function pleinMaj() {
     if (!PLEIN) return;
     var P = PLEIN, e = Sons.etat();
@@ -1815,6 +1836,7 @@
     }
     poser('cmd', '.pls-cmd', '<button data-act="sonprec" aria-label="Précédent">' + LB.prec + '</button><button class="grand" data-act="' + (e.joue ? 'sonpause' : 'sonjouer') + '" aria-label="' + (e.joue ? 'Pause' : 'Lecture') + '">' + (e.joue ? LB.pause : LB.jouer) + '</button><button data-act="sonsuiv" aria-label="Suivant">' + LB.suiv + '</button>');
     var ra = q('input'); if (document.activeElement !== ra) ra.value = e.d ? Math.round(1000 * e.t / e.d) : 0;
+    if (P.joue !== e.joue) { P.joue = e.joue; eveilMaj(); }
   }
   document.addEventListener('keydown', function (ev) { if (PLEIN && ev.key === 'Escape') pleinFermer(); });
   /* Le temps qui avance : on touche seulement la barre du lecteur (pas tout l'écran). */
