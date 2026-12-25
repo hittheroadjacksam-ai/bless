@@ -2387,6 +2387,7 @@
       if (!blob) { ui.msg = { text: 'Le fichier de ce livre n’est plus sur cet appareil.' }; return render(); }
       var vu = 0, tard = null;
       Livres.ouvrir({ livre: l, blob: blob, couv: Sons.lire('couv:' + l.id).catch(function () { return null; }), teinte: teinteTitre(l.titre), reglages: state.lvReglages,
+        soleil: function () { return Priere.nuit(lieu(), new Date()); },
         regle: function () { save(); },
         suivi: function (pos, pct, total) { l.pos = pos; l.pct = pct; if (total) l.total = total; l.lu = Date.now(); clearTimeout(tard); if (Date.now() - vu > 4000) { vu = Date.now(); save(); } else tard = setTimeout(function () { vu = Date.now(); save(); }, 900); miniMaj(); },
         marque: function (pos, label) { if (!l.marques) l.marques = []; if (!l.marques.some(function (m) { return m.pos === pos; })) l.marques.push({ pos: pos, label: label, at: Date.now() }); save(); },

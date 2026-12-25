@@ -141,5 +141,23 @@ window.Priere = (function () {
     return h ? { h: h, source: source, ville: maroc ? v.nom : (lieu.nom || 'Ma position') } : null;
   }
 
-  return { NOMS: NOMS, VILLES: VILLES, proche: proche, auMaroc: auMaroc, jour: jour, charger: charger };
+  /* Lever et coucher (Maghrib) du soleil d'un jour ; sans ville connue, 7 h et 19 h. */
+  function soleil(lieu, date) {
+    var y = date.getFullYear(), m = date.getMonth(), j = date.getDate(), s = { lever: new Date(y, m, j, 7), coucher: new Date(y, m, j, 19) };
+    if (lieu.lat == null) return s;
+    var maroc = auMaroc(lieu), h = jour(lieu, date), l = maroc && (cache[cle(proche(lieu.lat, lieu.lon).code, date)] || [])[j - 1];
+    if (h) s.coucher = h.h[3];
+    if (l) { var p = l[1].split(':'); s.lever = new Date(Date.UTC(y, m, j, Number(p[0]), Number(p[1]))); }
+    else { var A = window.adhan, t = new A.PrayerTimes(new A.Coordinates(lieu.lat, lieu.lon), date, A.CalculationMethod.MuslimWorldLeague()).sunrise; if (!isNaN(t)) s.lever = t; }
+    return s;
+  }
+  /* { nuit, fin } : fait-il nuit, et quand cela change */
+  function nuit(lieu, now) {
+    var s = soleil(lieu, now);
+    if (now < s.lever) return { nuit: true, fin: s.lever };
+    if (now < s.coucher) return { nuit: false, fin: s.coucher };
+    return { nuit: true, fin: soleil(lieu, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12)).lever };
+  }
+
+  return { nuit: nuit, NOMS: NOMS, VILLES: VILLES, proche: proche, auMaroc: auMaroc, jour: jour, charger: charger };
 })();

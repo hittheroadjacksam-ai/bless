@@ -403,7 +403,7 @@ var Voix = (function () {
     var bar = document.createElement('div'); bar.className = 'lv-ecoute'; bar.dataset.vue = 'paroles';
     bar.innerHTML = '<div class="lv-e-haut"><button class="lv-b lv-e-bas0" data-x="paroles" aria-label="Fermer le grand lecteur">' + trait('M5 9l7 7 7-7') + '</button>' +
       '<button class="lv-e-titre" data-x="grand" aria-label="Voix, vitesse et couverture"><span class="lv-vign"></span><span><b dir="auto"></b><small dir="auto">' + esc(o.livre.titre) + '</small></span></button>' +
-      '<button class="lv-b lv-lune" data-x="lune" aria-label="Minuteur de sommeil" hidden></button><button class="lv-b" data-x="liste" aria-label="Chapitres, marque-pages et recherche">' + trait('M4 7h16M4 12h16M4 17h10') + '</button><button class="lv-b" data-x="texte" aria-label="Voir la page du livre">' + trait('M6 3.5h9l3.5 3.5v13.5H6zM9 11h6.5M9 14h6.5M9 17h4') + '</button></div>' +
+      (lec.couleur ? '<button class="lv-b lv-coul" data-x="couleur" aria-label="Couleur de fond"><i></i></button>' : '') + '<button class="lv-b lv-lune" data-x="lune" aria-label="Minuteur de sommeil" hidden></button><button class="lv-b" data-x="liste" aria-label="Chapitres, marque-pages et recherche">' + trait('M4 7h16M4 12h16M4 17h10') + '</button><button class="lv-b" data-x="texte" aria-label="Voir la page du livre">' + trait('M6 3.5h9l3.5 3.5v13.5H6zM9 11h6.5M9 14h6.5M9 17h4') + '</button></div>' +
       '<div class="lv-paroles" aria-label="Texte lu"></div>' +
       '<div class="lv-pochette"><span class="lv-vign"></span><b dir="auto">' + esc(o.livre.titre) + '</b><small dir="auto">' + esc(o.livre.auteur || '') + '</small><div class="lv-e-l"><span>Voix</span><div class="lv-e-seg"></div></div>' +
       '<label class="lv-e-l lv-vit"><span>Vitesse</span><input type="range" data-vitesse min="' + VMIN + '" max="' + VMAX + '" step="0.05" aria-label="Vitesse de la voix"><button data-x="un" type="button" title="Revenir à 1×" aria-label="Revenir à la vitesse normale"></button></label></div>' +
@@ -428,7 +428,7 @@ var Voix = (function () {
       else if (x === 'avant') sauter(-1); else if (x === 'apres') sauter(1);
       else if (x === 'un') { ev.preventDefault(); changerVitesse(1); }
       else if (x === 'paroles' || x === 'grand') vue(x); else if (x === 'texte') vue('');
-      else if (x === 'lune') panLune(); else if (x === 'liste') { if (lec.table) lec.table(); }
+      else if (x === 'lune') panLune(); else if (x === 'couleur') lec.couleur(); else if (x === 'liste') { if (lec.table) lec.table(); }
       else if (x === 'aller') { var z = b.getBoundingClientRect(); if (z.width && ev.clientX) allerA(Math.max(0, Math.min(1, (ev.clientX - z.left) / z.width))); }
       else if (!pan.hidden && pan.dataset.cle === 'voix') pan.hidden = true; else panVoix();
     };

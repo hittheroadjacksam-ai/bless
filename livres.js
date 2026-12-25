@@ -160,11 +160,12 @@ var Livres = (function () {
   function message(t, ms) { var m = cal && cal.querySelector('.lv-msg'); if (!m) return; m.textContent = t; m.hidden = !t; clearTimeout(m._t); if (t) m._t = setTimeout(function () { m.hidden = true; }, ms || 3500); }
 
   /* Couleurs du lecteur : la teinte la plus présente de la couverture pour le fond, une autre bien visible pour les boutons. */
+  var CLES = ['--c-fond', '--c-pan', '--c-trait', '--c-dit', '--c-doux', '--c-vif', '--c-enc', '--lv-f', '--lv-t', '--lv-2'], couvC = {}, teinture = null;
   function habit(url, secours) {
     function poser(h, s, h2) {
-      if (!cal) return; var st = cal.style;
-      st.setProperty('--c-fond', 'hsl(' + h + ' ' + s + '% 15%)'); st.setProperty('--c-pan', 'hsl(' + h + ' ' + Math.round(s * 0.8) + '% 24%)'); st.setProperty('--c-trait', 'hsl(' + h + ' ' + Math.round(s * 0.7) + '% 33%)');
-      st.setProperty('--c-dit', 'hsl(' + h + ' ' + Math.round(s * 0.45) + '% 58%)'); st.setProperty('--c-doux', 'hsl(' + h + ' ' + Math.round(s * 0.7) + '% 83%)'); st.setProperty('--c-vif', 'hsl(' + h2 + ' ' + (s < 8 ? 12 : 92) + '% 71%)');
+      if (!cal) return; var d = Math.round(s * 0.7);
+      couvC = { '--c-fond': 'hsl(' + h + ' ' + s + '% 15%)', '--c-pan': 'hsl(' + h + ' ' + Math.round(s * 0.8) + '% 24%)', '--c-trait': 'hsl(' + h + ' ' + d + '% 33%)', '--c-dit': 'hsl(' + h + ' ' + Math.round(s * 0.45) + '% 58%)', '--c-doux': 'hsl(' + h + ' ' + d + '% 83%)', '--c-vif': 'hsl(' + h2 + ' ' + (s < 8 ? 12 : 92) + '% 71%)' };
+      if (teinture) teinture();
     }
     if (!url) { var t = secours == null ? 330 : secours; poser(t, 48, (t + 60) % 360); return Promise.resolve(); }
     return new Promise(function (oui) {
@@ -188,6 +189,77 @@ var Livres = (function () {
     });
   }
 
+  /* ---------- couleur de fond au choix (mc-74) : la même pour la page, l'écoute, les barres et les panneaux ----------
+     r.fond = une clé ci-dessous ou « perso » (r.fondPerso = '#rrggbb') ; r.soir = false : pas de sombre automatique ; r.soirPause = jusqu'à quand la couleur choisie un soir reste. */
+  var FONDS = [['blanc', 'Blanc', '#ffffff', '#241c26', '#8a3257'], ['creme', 'Crème', '#faf3e3', '#33291c', '#96511c'], ['sepia', 'Sépia', '#eedcb8', '#3b2f1e', '#8a4316'], ['vert', 'Vert', '#dcebd8', '#1f3324', '#2c6b3f'], ['bleu', 'Bleu', '#dce9f6', '#1b2c40', '#235c96'],
+    ['rose', 'Rose', '#f8e2e5', '#40212a', '#a12f52'], ['livre', 'Livre'], ['gris', 'Gris', '#33363d', '#eceef2', '#f0b36a'], ['noir', 'Noir', '#121014', '#e6e0ea', '#f0b36a'], ['perso', 'La mienne']];
+  function rvb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+  function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.round(Math.max(0, Math.min(255, v))).toString(16)).slice(-2); }).join(''); }
+  function mele(a, b, t) { var x = rvb(a), y = rvb(b); return hex(x.map(function (v, i) { return v + (y[i] - v) * t; })); }
+  function lum(h) { var c = rvb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function contraste(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  /* La nuance la plus discrète qui se lit encore sur ce fond. */
+  function lisible(fond, txt, min) { for (var t = 0.3; t < 1; t += 0.03) { var c = mele(fond, txt, t); if (contraste(fond, c) >= min) return c; } return txt; }
+  /* Une couleur à lui : éclaircie ou assombrie juste assez pour que le texte se lise bien. */
+  function fondPerso(h) {
+    var clair = contraste(h, '#1d1a20') >= contraste(h, '#ffffff'), but = clair ? '#ffffff' : '#000000', t = 0, f = h, txt = clair ? '#1d1a20' : '#f4f1f6';
+    while (contraste(f, txt) < 9 && t < 1) { t += 0.04; f = mele(h, but, Math.min(1, t)); }
+    var vif = h, k = 0; while (contraste(f, vif) < 4.6 && k < 1) { k += 0.05; vif = mele(h, clair ? '#000000' : '#ffffff', k); }
+    return ['perso', 'La mienne', f, txt, vif];
+  }
+  function cleFond(r) { return r.fond || { sepia: 'sepia', sombre: 'noir' }[r.theme] || 'livre'; }
+  function fiche(r) { var k = cleFond(r); return k === 'perso' ? fondPerso(/^#[0-9a-f]{6}$/i.test(r.fondPerso || '') ? r.fondPerso : '#cfe3e0') : FONDS.filter(function (x) { return x[0] === k; })[0] || FONDS[6]; }
+  function heure(d) { return d.getHours() + '\u00a0h\u00a0' + ('0' + d.getMinutes()).slice(-2); }
+  /* { sombre, page, txt, vars } à cet instant */
+  function teinte(K) {
+    var r = K.r, x = fiche(r), dejaSombre = x[2] && lum(x[2]) < 0.18, s = K.o.soleil ? K.o.soleil() : { nuit: false }, auto = r.soir !== false && s.nuit && !dejaSombre && !(r.soirPause > Date.now()), v = {};
+    if (auto || !x[2]) {
+      Object.keys(couvC).forEach(function (k) { v[k] = couvC[k]; }); v['--c-enc'] = '#ffffff';
+      v['--lv-f'] = auto ? '#141117' : '#ffffff'; v['--lv-t'] = auto ? '#ddd6e0' : '#241c26'; v['--lv-2'] = auto ? '#a49aa9' : '#6d6270';
+    } else {
+      var f = x[2], t = x[3], pan = mele(f, t, 0.09);
+      v = { '--c-fond': f, '--c-pan': pan, '--c-trait': mele(f, t, 0.2), '--c-dit': lisible(f, t, 3.1), '--c-doux': lisible(pan, t, 4.8), '--c-vif': x[4], '--c-enc': t, '--lv-f': f, '--lv-t': t }; v['--lv-2'] = v['--c-doux'];
+    }
+    return { cle: auto ? 'soir' : x[0], sombre: !!(auto || dejaSombre), choisi: !!(x[2] && !auto), page: v['--lv-f'], txt: v['--lv-t'], vars: v, soleil: s, dejaSombre: dejaSombre };
+  }
+  function peindre(K) {
+    if (!cal) return; var t = teinte(K); K.t = t;
+    CLES.forEach(function (k) { if (t.vars[k]) cal.style.setProperty(k, t.vars[k]); else cal.style.removeProperty(k); });
+    cal.dataset.theme = t.sombre ? 'sombre' : 'clair'; cal.dataset.fond = t.choisi ? 'choisi' : 'livre';
+    if (K.habille) K.habille();
+  }
+  function couleurs(K) {
+    var r = K.r, k = cleFond(r), t = teinte(K), s = t.soleil, soir = r.soir !== false, x = fiche(r), dit;
+    if (!soir) dit = 'Ta couleur reste la même jour et nuit';
+    else if (t.dejaSombre) dit = 'Ta couleur est déjà sombre : elle ne change pas';
+    else if (t.cle === 'soir') dit = 'Il fait nuit : ta couleur (' + x[1] + ') revient à ' + heure(s.fin);
+    else if (s.nuit) dit = 'Ce soir, la couleur que tu viens de choisir reste. Demain soir, sombre à nouveau';
+    else dit = 'Du Maghrib au lever du soleil' + (s.fin ? ' : ce soir à ' + heure(s.fin) : '');
+    return '<h4 id="lv-fonds-t">Couleur de fond</h4><div class="lv-fonds" role="group" aria-labelledby="lv-fonds-t">' + FONDS.map(function (c) {
+      var on = c[0] === k, f = c[2] || (c[0] === 'livre' ? 'linear-gradient(135deg,' + (couvC['--c-vif'] || '#d98') + ' 50%,' + (couvC['--c-fond'] || '#312') + ' 50%)' : on ? x[2] : 'conic-gradient(#e8554d,#f2c14e,#5fb36a,#4b8fd6,#a565c9,#e8554d)');
+      var coche = on ? '✓' : c[0] === 'perso' ? '+' : '', enc = c[0] === 'perso' && on ? x[3] : c[3] || '#fff';
+      var rond = '<i style="background:' + f + ';color:' + enc + '">' + coche + '</i><span>' + c[1] + '</span>';
+      return c[0] === 'perso' ? '<label class="' + (on ? 'on' : '') + '">' + rond + '<input type="color" data-perso value="' + (r.fondPerso || '#cfe3e0') + '" aria-label="La mienne : choisir une couleur"></label>'
+        : '<button type="button" data-fond="' + c[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + rond + '</button>';
+    }).join('') + '</div><button type="button" class="lv-soir" data-soir role="switch" aria-checked="' + soir + '"><span>Sombre tout seul le soir<small>' + dit + '</small></span><i></i></button>';
+  }
+  function choisirFond(K, k, perso) {
+    var r = K.r, s = K.o.soleil ? K.o.soleil() : { nuit: false }; r.fond = k; if (perso) r.fondPerso = perso;
+    r.soirPause = s.nuit && r.soir !== false ? +s.fin : 0;   /* choisie la nuit : on la montre tout de suite, jusqu'au matin */
+    var x = fiche(r); r.theme = x[2] && lum(x[2]) < 0.18 ? 'sombre' : k === 'sepia' ? 'sepia' : 'clair';
+    peindre(K); K.o.regle();
+  }
+  function basculeSoir(K) { K.r.soir = K.r.soir === false; K.r.soirPause = 0; peindre(K); K.o.regle(); }
+  /* Rend vrai si le toucher concernait les couleurs. */
+  function clicCouleur(K, b) { if (b.dataset.fond) choisirFond(K, b.dataset.fond); else if ('soir' in b.dataset) basculeSoir(K); else return false; return true; }
+  function panCouleurs(K) {
+    var pan = K.pan; panneau(pan, 'fond', 'Couleur', couleurs(K));
+    pan.onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; if ('ferme' in b.dataset) pan.hidden = true; else if (clicCouleur(K, b)) refaire(K, b, function () { panCouleurs(K); }); };
+    pan.onchange = function (ev) { if ('perso' in ev.target.dataset) { choisirFond(K, 'perso', ev.target.value); panCouleurs(K); } };
+  }
+  /* Le panneau est redessiné : le bouton touché garde sa place et le curseur du clavier. */
+  function refaire(K, b, f) { var y = K.pan.scrollTop, q = b.dataset.fond ? '[data-fond=' + b.dataset.fond + ']' : 'soir' in b.dataset ? '[data-soir]' : ''; f(); K.pan.scrollTop = y; if (q) K.pan.querySelector(q).focus({ preventScroll: true }); }
+
   /* o = { livre, blob, couv, teinte, reglages, regle(), suivi(pos, pct, total), marque(pos, label), marques() -> [{pos,label}], fermer() } */
   function ouvrir(o) {
     fermer();
@@ -210,19 +282,22 @@ var Livres = (function () {
       /* t = chapitre (EPUB) ou page (PDF) */
       montrer: function (t, p, ou) {
         var pdf = o.livre.type === 'pdf'; info.textContent = !pdf && t ? t : o.livre.titre; titre.lastChild.hidden = pdf || !t || t === o.livre.titre;
-        info2.textContent = pdf ? t : ''; pct.textContent = p + ' %'; prog.querySelector('b').style.width = p + '%'; cal.dataset.theme = K.r.theme || 'clair';
+        info2.textContent = pdf ? t : ''; pct.textContent = p + ' %'; prog.querySelector('b').style.width = p + '%';
         pied.textContent = pdf ? t.replace('p. ', 'Page ').replace(' / ', ' sur ') : (ou ? ou + ' · ' : '') + p + ' %';
       } };
-    cal.dataset.theme = K.r.theme || 'clair';
+    couvC = {}; teinture = function () { peindre(K); };
+    /* la nuit tombe ou le jour se lève pendant la lecture : la couleur suit */
+    var guet = setInterval(verifier, 30000); document.addEventListener('visibilitychange', verifier);
+    function verifier() { if (cal && !document.hidden && teinte(K).cle !== (K.t || {}).cle) peindre(K); }
     document.addEventListener('keydown', clavier);
-    ferme = (function (f) { return function () { document.removeEventListener('keydown', clavier); if (urlCouv) URL.revokeObjectURL(urlCouv); f(); }; })(ferme);
+    ferme = (function (f) { return function () { clearInterval(guet); teinture = null; document.removeEventListener('visibilitychange', verifier); document.removeEventListener('keydown', clavier); if (urlCouv) URL.revokeObjectURL(urlCouv); f(); }; })(ferme);
     var urlCouv = null, x = (o.livre.type === 'pdf' ? lecteurPdf : lecteurEpub)(K);
     /* la couverture et ses couleurs habillent tout le lecteur */
     habit(null, o.teinte);
     Promise.resolve(o.couv).then(function (b) { if (b && cal && !urlCouv) { urlCouv = URL.createObjectURL(b); cal.style.setProperty('--couv', 'url("' + urlCouv + '")'); cal.classList.add('lv-imagee'); return habit(urlCouv, o.teinte); } }).catch(function () {});
-    var aa = bouton('Aa', 'Affichage : taille, couleurs, plein écran', function () { panneau(pan, 'aa', 'Affichage', x.affichage()); brancher(pan, x); }); aa.classList.add('lv-aa');
+    var aa = bouton('Aa', 'Affichage : taille, couleurs, plein écran', function () { message(''); panneau(pan, 'aa', 'Affichage', x.affichage()); brancher(pan, x, K); }); aa.classList.add('lv-aa');
     function ouvrirTable() { x.chapitres().then(function (l) { if (cal) table(pan, x, l, o); }); }
-    x.lecture.table = ouvrirTable;
+    x.lecture.table = ouvrirTable; x.lecture.couleur = function () { panCouleurs(K); };
     haut.append(bouton(IC.retour, 'Fermer le livre', quitter), el('span', 'lv-vign'), titre,
       bouton(IC.loupe, 'Chercher dans le livre', function () { recherche(pan, x); }), aa, bouton(IC.liste, 'Chapitres et marque-pages', ouvrirTable));
     bas.append(bouton(IC.retour, 'Page précédente', x.precedent), info2, prog, pct, bouton(IC.avance, 'Page suivante', x.suivant));
@@ -283,16 +358,18 @@ var Livres = (function () {
   }
   function curseur(cle, nom, min, max, pas, val, txt) { return '<label class="lv-cur"><span>' + nom + '</span><input type="range" data-r="' + cle + '" min="' + min + '" max="' + max + '" step="' + pas + '" value="' + val + '" aria-label="' + nom + '"><b>' + txt + '</b></label>'; }
   function choix(cle, l, val) { return '<div class="lv-seg">' + l.map(function (x) { return '<button data-k="' + cle + '" data-v="' + x[0] + '" class="t-' + x[0] + (x[0] === val ? ' actif' : '') + '" aria-pressed="' + (x[0] === val) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
-  var COULEURS = [['clair', 'Clair'], ['sepia', 'Sépia'], ['sombre', 'Sombre']], PLEIN = '<button class="lv-b large" data-plein>⛶ Plein écran</button>';
+  var PLEIN = '<button class="lv-b large" data-plein>⛶ Plein écran</button>';
   /* Pendant qu'on glisse, seul le chiffre bouge ; le livre se remet en page quand on lâche. */
-  function brancher(pan, x) {
+  function brancher(pan, x, K) {
     pan.oninput = function (ev) { var i = ev.target; if (i.dataset.r) i.nextElementSibling.textContent = x.texteReglage(i.dataset.r, +i.value); };
-    pan.onchange = function (ev) { var i = ev.target; if (i.dataset.r) x.changer(i.dataset.r, +i.value); };
+    pan.onchange = function (ev) { var i = ev.target; if (i.dataset.r) x.changer(i.dataset.r, +i.value); else if ('perso' in i.dataset) { choisirFond(K, 'perso', i.value); encore(); } };
+    function encore() { var y = pan.scrollTop; panneau(pan, 'aa', 'Affichage', x.affichage()); brancher(pan, x, K); pan.scrollTop = y; }
     pan.onclick = function (ev) {
       var b = ev.target.closest('button'); if (!b) return;
       if ('ferme' in b.dataset) pan.hidden = true;
       else if ('plein' in b.dataset) plein(true);
-      else if (b.dataset.k) { x.changer(b.dataset.k, b.dataset.v); var y = pan.scrollTop; panneau(pan, 'aa', 'Affichage', x.affichage()); brancher(pan, x); pan.scrollTop = y; }
+      else if (b.dataset.k) { x.changer(b.dataset.k, b.dataset.v); encore(); }
+      else if (clicCouleur(K, b)) refaire(K, b, encore);
     };
   }
   /* Recherche sans tenir compte des accents ni des majuscules ; le texte garde sa longueur, donc ses positions. */
@@ -527,7 +604,7 @@ var Livres = (function () {
     return { pret: pret, lecture: lecture, suivant: function () { tourner(page + 1); }, precedent: function () { tourner(page - 1); },
       fraction: function (f) { tourner(Math.max(1, Math.round(f * total))); }, total: function () { return total; },
       affichage: function () {
-        return curseur('zoom', 'Zoom', 50, 400, 10, Math.round(zoom * 100), Math.round(zoom * 100) + ' %') + choix('pdfAjuste', [['largeur', 'Largeur'], ['page', 'Page entière']], ajuste()) + choix('theme', COULEURS, r.theme || 'clair') + (tactile() ? '' : PLEIN) +
+        return curseur('zoom', 'Zoom', 50, 400, 10, Math.round(zoom * 100), Math.round(zoom * 100) + ' %') + choix('pdfAjuste', [['largeur', 'Largeur'], ['page', 'Page entière']], ajuste()) + couleurs(K) + (tactile() ? '' : PLEIN) +
           '<small>Un PDF garde la mise en page de son éditeur : la taille du texte se règle avec le zoom. Tu peux aussi pincer la page, ou la toucher deux fois.</small>';
       },
       texteReglage: function (k, v) { return v + ' %'; },
@@ -559,7 +636,6 @@ var Livres = (function () {
   }
 
   /* ---------- EPUB ---------- */
-  var THEMES = { clair: { fond: '#ffffff', txt: '#241c26' }, sepia: { fond: '#f3e6cc', txt: '#3b2f1e' }, sombre: { fond: '#141117', txt: '#ddd6e0' } };
   var MARGES = [['Aucune', 0, 1100], ['Petites', 8, 820], ['Moyennes', 22, 700], ['Larges', 38, 600], ['Très larges', 56, 500]];
   var police = null;
   var BLOC = 'p,li,h1,h2,h3,h4,h5,h6,blockquote,td,th,dd,dt,figcaption,pre,div,section,article,body';
@@ -574,11 +650,12 @@ var Livres = (function () {
     function placer() { var d = dims(); boite.style.left = d.x + 'px'; boite.style.width = d.w + 'px'; boite.style.height = d.h + 'px'; boite2.style.cssText = boite.style.cssText; boite2.style.transform = 'translateX(-300vw)'; return d; }
     var derniere = '';
     function retailler() { if (!rend || !cal) return; var d = placer(), k = d.w + 'x' + d.h; if (k === derniere) return; derniere = k; oublierCote(); rend.resize(d.w, d.h, ancre || undefined); }
+    function encre(re) { if (!K.t) peindre(K); re.themes.override('color', K.t.txt); re.themes.override('background', K.t.page); }
+    /* la couleur change : la page ouverte et celle d'à côté, sans les refaire */
+    K.habille = function () { if (rend && !fini) { encre(rend); if (cote.r) encre(cote.r); } };
     function habiller(re) {
       re = re || rend;
-      var t = THEMES[r.theme] || THEMES.clair;
-      cal.dataset.theme = r.theme || 'clair';
-      re.themes.override('color', t.txt); rend.themes.override('background', t.fond);
+      encre(re);
       re.themes.fontSize(r.taille + '%');
       re.themes.override('font-family', r.police === 'sans' ? '-apple-system, "Segoe UI", Roboto, sans-serif' : 'Literata, Georgia, "Times New Roman", serif');
       re.themes.override('line-height', String(r.interligne));
@@ -873,14 +950,14 @@ var Livres = (function () {
       },
       affichage: function () {
         return curseur('taille', 'Taille', 70, 300, 5, r.taille, mot('taille', r.taille)) + curseur('interligne', 'Interligne', 1.1, 2.4, 0.1, r.interligne, mot('interligne', r.interligne)) + curseur('marge', 'Marges', 0, 4, 1, r.marge, mot('marge', r.marge)) +
-          choix('theme', COULEURS, r.theme || 'clair') + choix('police', [['serif', 'Serif'], ['sans', 'Sans']], r.police || 'serif') + (tactile() ? '' : PLEIN);
+          couleurs(K) + choix('police', [['serif', 'Serif'], ['sans', 'Sans']], r.police || 'serif') + (tactile() ? '' : PLEIN);
       },
       texteReglage: mot,
       changer: function (k, v) {
         r[k] = v; if (k === 'taille') r.tailleAvant = 0; o.regle(); if (!rend) return; oublierCote();
         if (k === 'marge') return retailler();
         habiller();
-        if (k !== 'theme') setTimeout(function () { if (rend) { bouge = false; rend.display(ancre || cfiNow || undefined).catch(function () {}); } }, 60);
+        setTimeout(function () { if (rend) { bouge = false; rend.display(ancre || cfiNow || undefined).catch(function () {}); } }, 60);
       },
       chapitres: chapitres, chapitreIci: function (l) { return chapitreDe(l, ici); }, allerChapitre: function (c) { nav(rend.display(c.href)); },
       allerMarque: function (p) { nav(rend.display(p)); }, endroit: function () { return cfiNow && { pos: cfiNow, label: (chapNow || 'Passage') + ' · ' + pctNow + ' %' }; },
