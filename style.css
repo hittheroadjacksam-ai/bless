@@ -1556,3 +1556,62 @@ html.bord-tire, html.bord-tire body { overflow-x: clip; } html.bord-tire body { 
 .ecran .pistes.fine .piste-versets { font-size: 13px; padding: 0 0 0 8px; }
 .piste-versets span { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--texte) 9%, transparent); white-space: nowrap; }
 .piste-versets.on span { background: var(--bleu); color: var(--fond); }
+
+/* ---------- Coran, onglet « Apprendre » (mc-78) ---------- */
+@font-face { font-family: "WarshKF"; src: url("polices/warsh-kfgqpc-10.woff2") format("woff2"); font-display: swap; }
+.coran-onglets { flex-wrap: nowrap; }
+.coran-onglets .choix { flex: 1 1 auto; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
+.ap-c { --ap: #0b7a45; --apt: var(--vert); padding: 15px; border-radius: 20px; background: var(--boite); border: 1px solid var(--trait); display: flex; flex-direction: column; gap: 10px; }
+.ap-c small { color: var(--second); }
+.ap-titre { font-size: 20px; }
+.ap-centre { text-align: center; }
+.ap-r { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.ap-r.e > * { flex: 1; min-width: 0; }
+.ap-r > span small { display: block; }
+.ap-r .principalb, .ap-r .secondaire { min-height: 52px; font-size: 17px; }
+.ap-c .secondaire { border: 1.5px solid var(--bord); }
+.ap-r .puce { flex: none; justify-content: center; }
+.ap-r.e .puce { flex: 1; }
+.ap-j { height: 9px; flex: none; border-radius: 9px; background: var(--trait); overflow: hidden; }
+.ap-j i { display: block; height: 100%; width: 0; background: #0b7a45; }
+.principalb.ap-v { background: #0b7a45; color: #fff; animation: none; }
+.principalb.ap-stop { background: #B42318; color: #fff; animation: none; }
+.ap-e { display: flex; gap: 6px; }
+.ap-e button { flex: 1; min-height: 44px; min-width: 0; padding: 4px 2px; font-size: 12.5px; font-weight: 700; border-radius: 12px; border: 1px solid var(--bord); background: var(--boite); color: var(--texte); }
+.ap-e button.f { color: var(--vert); }
+.ap-e button.a { background: #0b7a45; border-color: #0b7a45; color: #fff; }
+.ap-choix { width: 200px; }
+.ap-liste { gap: 0; padding: 14px 14px 6px; }
+.ap-liste .ap-j { margin: 8px 0 4px; }
+.ap-regles { padding: 6px 12px; }
+.ap-l { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--trait); background: none; color: var(--texte); text-align: left; font-size: 16px; }
+.ap-regles .ap-l:first-child { border-top: 0; }
+.ap-l > span { flex: 1; min-width: 0; }
+.ap-l small { display: block; font-size: 13px; }
+.ap-l.on { background: rgba(233, 183, 60, .25); border-radius: 12px; }
+.ap-n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 14px; border: 1.5px solid var(--bord); }
+.ap-n.f { background: #0b7a45; border-color: #0b7a45; color: #fff; }
+.ap-n.c { border: 2.5px solid var(--vert); color: var(--vert); }
+.ap-l > .ap-ex { flex: none; max-width: 116px; text-align: center; }
+.ap-ar { font-family: "Amiri Quran", "Geeza Pro", serif; font-size: 38px; line-height: 2.05; text-align: center; border-radius: 14px; padding-bottom: 6px; }
+.ap-ar.wa { font-family: "WarshKF", "Geeza Pro", serif; font-size: 34px; }
+.ap-ar.on { background: rgba(233, 183, 60, .28); }
+.ap-ex .ap-ar { display: block; font-size: 21px; line-height: 2.1; padding: 0; white-space: nowrap; }
+.ap-ar u { text-decoration: none; border-radius: 8px; }
+.ap-ar u.k { text-decoration: underline dotted 2px var(--second); text-underline-offset: 14px; }
+.ap-ar u.on { background: rgba(233, 183, 60, .45); }
+.ap-ar u.bon, .ap-bon { color: var(--vert); }
+.ap-ar u.non, .ap-non { color: #a8480f; }
+.ap-ar u.non { background: rgba(224, 130, 60, .2); }
+.ap-leg { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; font-size: 13.5px; }
+.ap-leg i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.ap-leg i.k { width: 16px; height: 0; border-radius: 0; border-bottom: 2px dotted var(--second); vertical-align: 3px; }
+.ap-c { --q: #1259c4; --m: #c0261c; --n: #0b7a45; --r: #c0261c; }
+.ap-leg i.q { background: var(--q); } .ap-leg i.m, .ap-leg i.r { background: var(--m); } .ap-leg i.n { background: var(--n); }
+.ap-ar[data-couleur="q"] { --cl: var(--q); } .ap-ar[data-couleur="m"], .ap-ar[data-couleur="r"] { --cl: var(--m); } .ap-ar[data-couleur="n"] { --cl: var(--n); }
+::highlight(tartil) { color: var(--cl); }
+.ap-micro { text-align: center; }
+.ap-chrono { min-height: 40px; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ap-o { display: flex; align-items: center; gap: 2px; height: 36px; flex: 1; min-width: 0; }
+.ap-o i { flex: 1; border-radius: 3px; background: currentColor; opacity: .7; }
+@media (prefers-color-scheme: dark) { .ap-c { --q: #8db8ff; --m: #ff9d92; --n: #5FD39A; } .ap-ar u.non, .ap-non { color: #ffb07a; } }

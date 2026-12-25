@@ -1709,8 +1709,8 @@
     coranEnCours = true;
     fetch('coran/coran.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
       CORAN = d; coranEnCours = false;
-      if (/^(coran|passage)$/.test(ui.view)) render();
-    }).catch(function () { coranEnCours = false; ui.coranErreur = true; if (/^(coran|passage)$/.test(ui.view)) render(); });
+      if (/^(coran|passage|tartil|tartilregles)$/.test(ui.view)) render();
+    }).catch(function () { coranEnCours = false; ui.coranErreur = true; if (/^(coran|passage|tartil|tartilregles)$/.test(ui.view)) render(); });
   }
   function nomSourate(s) { var c = CORAN && CORAN[s - 1]; return c ? s + '. ' + c[1] + ' · ' + c[0] : 'Sourate ' + s; }
   function titrePassage(p) {
@@ -2260,9 +2260,11 @@
   }
   function vCoran() {
     coranCharger();
-    var onglet = ui.coranOnglet === 'passages' ? 'passages' : 'recit';
+    var onglet = /^(passages|apprendre)$/.test(ui.coranOnglet || '') ? ui.coranOnglet : 'recit';
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
-      '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Mes passages ' + (state.passages || []).length + '</button></div>';
+      '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Passages ' + (state.passages || []).length + '</button>' +
+      '<button class="choix' + (onglet === 'apprendre' ? ' actif' : '') + '" data-act="coranonglet" data-arg="apprendre">🎓 Apprendre</button></div>';
+    if (onglet === 'apprendre') return page('Coran', 'Apprendre à lire en tartil, 10 minutes par jour.', haut + Tartil.parcours() + retour());
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
     if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + versetCadre() + outilsSons('coran') + listeSons('coran') + aideSons('coran') + retour());
     var liste = (state.passages || []).map(function (p) {
@@ -4043,7 +4045,10 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation };
+  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation, tartil: Tartil.vLecon, tartilregles: Tartil.vRegles };
+  Tartil.relier({ get state() { return state; }, save: save, render: render, esc: esc, page: page, retour: retour, today: today, demain: function () { return L.addDays(today(), 1); }, coran: function () { return CORAN; }, acces: accesPF, envoyer: versetsEnvoyer,
+    vue: function () { return ui.view; }, ouvrir: function (v) { coranCharger(); ouvrir(v); }, sortir: function () { ACT.retour(); },
+    silence: function () { if (Sons.etat().joue) Sons.pause(); if ((Voix.etat() || {}).joue) Voix.pause(); } });
   /* Pose les cadres TradingView sur leur place : taille réglée sur la largeur, pour que rien ne soit coupé. */
   function placerCours() {
     var b = document.getElementById('cours'), place = document.getElementById('tv-place');
@@ -4110,6 +4115,7 @@
     });
   }
   function ouvrir(v, sansPile) {
+    if (/^tartil/.test(ui.view) && v !== ui.view) Tartil.quitter();
     if (v === 'marches' && !marchesOn()) v = 'main';
     /* La pile garde d'où on vient : Retour ramène à l'écran d'avant. Un écran de la barre du bas la vide. */
     if (!sansPile) { if (TOP[v]) ui.pile = []; else if (v !== ui.view) ui.pile.push(ui.view); }
@@ -4137,6 +4143,7 @@
   }
   var ACT = {
     voir: function (v) { ouvrir(v); },
+    tartil: function (v) { Tartil.agir(v); },
     coranonglet: function (v) { ui.coranOnglet = v; ui.coranForm = null; ui.msg = null; ui.sure = null; ui.sonMenu = null; render(); },
     coranform: function (v) { ui.coranForm = v || null; ui.coranS = ui.coranS || 1; ui.msg = null; render(); },
     passage: function (id) { ui.passageId = id; ouvrir('passage'); },
