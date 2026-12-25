@@ -1552,3 +1552,7 @@ html.bord-tire, html.bord-tire body { overflow-x: clip; } html.bord-tire body { 
 .jauge { height: 12px; border-radius: 9px; background: rgba(120, 120, 128, .28); overflow: hidden; }
 .jauge i { display: block; height: 100%; border-radius: 9px; background: var(--vert); }
 .place .bien { color: var(--vert); font-weight: 700; } .place .mal { color: var(--rouge); font-weight: 700; }
+/* ---------- mc-77 : versets d'une récitation repliés derrière 📖 ---------- */
+.ecran .pistes.fine .piste-versets { font-size: 13px; padding: 0 0 0 8px; }
+.piste-versets span { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--texte) 9%, transparent); white-space: nowrap; }
+.piste-versets.on span { background: var(--bleu); color: var(--fond); }

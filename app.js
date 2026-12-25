@@ -2214,16 +2214,19 @@
     if (!l.length) return '<div class="boite large vide-sons">' + (g === 'coran' ? 'Aucune récitation pour le moment. Touche ＋ pour importer un fichier son (MP3, M4A…) depuis Fichiers : par exemple une sourate récitée.' : 'Aucun morceau pour le moment. Touche ＋ pour importer tes fichiers son (MP3, M4A…) ou tes vidéos (MP4, MOV : seul le son est joué) depuis l’app Fichiers ou Photos.') + '</div>';
     return '<div class="pistes fine">' + l.map(function (x) {
       if (g === 'coran' && x.sourate === undefined && CORAN) { x.sourate = devinerSourate(x); save(); }
-      var ouvert = ui.sonMenu === x.id, id = esc(x.id), sour = '', plus = '';
+      var ouvert = ui.sonMenu === x.id, id = esc(x.id), sour = '', plus = '', replis = 0, vus = ui.versetsVus === x.id;
       if (g === 'coran') {
         var reconnus = x.versets && Versets.passages(x.versets).length, enTravail = VER.id === x.id || VER.file.indexOf(x.id) >= 0;   /* les passages reconnus remplacent la sourate devinée d'après le nom */
         if (ui.choixSourate === x.id && CORAN) sour = '<div class="sourate-choix"><select id="rs-' + id + '" aria-label="Sourate de cette récitation"><option value="0">Sourate ?</option>' + CORAN.map(function (c, i) { return '<option value="' + (i + 1) + '"' + (x.sourate === i + 1 ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(c[1]) + ' · ' + c[0] + '</option>'; }).join('') + '</select></div>';
-        else if (!reconnus && x.sourate && CORAN) sour = '<div class="sourate-liens"><button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' + boutonPlein('coran', x.id) + '</div>';
-        if (reconnus || enTravail || x.versetsErr) sour += '<div class="sourate-liens">' + versetsLigne(x) + '</div>';
+        else if (!reconnus && x.sourate && CORAN) { replis = 1; if (vus) sour = '<div class="sourate-liens"><button class="puce verte" data-act="sourateVoir" data-arg="' + x.sourate + '">📖 ' + x.sourate + '. ' + esc(CORAN[x.sourate - 1][1]) + ' · ' + CORAN[x.sourate - 1][0] + '</button>' + boutonPlein('coran', x.id) + '</div>'; }
+        /* Les passages d'une récitation restent repliés derrière 📖 ; le travail en cours et les erreurs restent visibles. */
+        if (reconnus && !enTravail) replis = reconnus;
+        if ((reconnus && vus) || enTravail || x.versetsErr) sour += '<div class="sourate-liens">' + versetsLigne(x) + '</div>';
         else plus = versetsLigne(x);
         if (!reconnus) plus = '<button class="puce" data-act="sourateChoisir" data-arg="' + id + '">📖 ' + (x.sourate ? 'Changer la sourate' : 'Quelle sourate ?') + '</button>' + plus;
       } else if (ouvert || PAR.id === x.id || PAR.file.indexOf(x.id) >= 0 || ui.parChoix === x.id) sour = parolesLigne(x);
       return '<div class="piste' + (Sons.etat().id === x.id ? ' en-cours' : '') + (ouvert ? ' ouverte' : '') + (sour || ouvert ? ' avec-sourate' : '') + '">' + pisteTete(x, 'sonlancer') +
+        (replis ? '<button class="piste-x piste-versets' + (vus ? ' on' : '') + '" data-act="versetsvoir" data-arg="' + id + '" aria-expanded="' + vus + '" aria-label="' + (vus ? 'Cacher' : 'Afficher') + ' les versets de ' + esc(x.nom) + '"><span>📖' + (replis > 1 ? ' ' + replis : '') + '</span></button>' : '') +
         '<button class="piste-x piste-plus" data-act="sonmenu" data-arg="' + id + '" aria-expanded="' + ouvert + '" aria-label="Options de ' + esc(x.nom) + '">⋯</button>' + sour +
         (ouvert ? '<div class="sourate-liens piste-menu">' + plus +
           (accesPF() && FACTEUR ? '<button class="puce" data-act="sonenvoyer" data-arg="' + id + '"' + (x.envoi ? ' disabled' : '') + '>' + (x.envoi === 2 ? '✓ Envoyé à mes appareils' : x.envoi ? 'Envoi prévu' : '⇪ Envoyer à mes appareils') + '</button>' : '') +
@@ -4308,6 +4311,7 @@
     ministop: function () { if (Livres.cache()) Livres.fermer(); else { Sons.arreter(); render(); } },
     sonstop: function () { Sons.arreter(); render(); },
     synchrovoir: function () { ui.syVoir = !ui.syVoir; render(); },
+    versetsvoir: function (id) { ui.versetsVus = ui.versetsVus === id ? null : id; render(); },
     sonmenu: function (id) { ui.sonMenu = ui.sonMenu === id ? null : id; ui.sure = null; render(); },
     synchro: function () { synchroMusique(true); render(); },
     formation: function (id) { ui.formId = id; ui.vdMode = ''; ui.sure = null; ui.msg = null; ouvrir('formation'); },
