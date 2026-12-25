@@ -1283,7 +1283,7 @@
     }).join('');
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI : ce mois-ci, année par année</button>' + (ui.masi ? grapheMasiAnnee() : '') : '') +
-      (corps || '<div class="boite large">Rien pour le moment.</div>') +
+      (corps || '<div class="boite large">Rien pour le moment.</div>') + periodesHistorique() +
       '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       retour());
   }
@@ -3578,7 +3578,8 @@
       s += '<line x1="' + g + '" x2="' + (W - dr) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" class="grille-l"/><text x="' + (g - 4) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" class="axe" text-anchor="end">' + nombre(Math.round(v * 100) / 100) + '</text>';
     });
     var basTrait = avecDose ? 230 : bas;
-    ch.forEach(function (x) {
+    ch.forEach(function (x, i) {
+      if (i && ch[i - 1].parJour === x.parJour) return;   /* une période puis la même dose : pas un changement */
       var t = fromKey(x.date).getTime();
       if (t > t0 && t <= t1) s += '<line x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + haut + '" y2="' + basTrait + '" class="chg"/>';
     });
@@ -3643,24 +3644,77 @@
       }).join('') + '</div>';
     }
     /* traitement */
-    var ch = bioChangements(), mid = bioMedId();
+    var mid = bioMedId(), ch = bioChangements();
+    /* tout ce qui a été saisi à la main reste visible (donc retirable), même si une autre dose prend le dessus à la même date */
+    var lignes = ch.filter(function (x) { return x.parJour !== null; });
+    state.bio.traitement.forEach(function (d) {
+      if ((!d.fin || !d.medId || d.medId === mid) && !lignes.some(function (x) { return x.id && x.id === d.id; })) lignes.push(Object.assign({ source: 'manuel' }, d));
+    });
+    lignes.sort(function (x, y) { return x.date < y.date ? 1 : x.date > y.date ? -1 : 0; });
     corps += '<h2>Traitement</h2><div class="boite large bio-trait">' +
       '<label class="bio-lab" for="bio-med">Médicament de BLESS suivi sur les graphes</label><select id="bio-med">' +
         state.meds.map(function (m) { return '<option value="' + esc(m.id) + '"' + (m.id === mid ? ' selected' : '') + '>' + esc(m.name) + (m.removed ? ' (retiré)' : '') + '</option>'; }).join('') +
         '<option value="aucun"' + (!mid ? ' selected' : '') + '>Aucun</option></select>' +
       (!mid ? '<small>Ajoute Dimazole dans « Mes médicaments » pour que chaque changement de dose s’inscrive ici tout seul, ou note les doses ci-dessous.</small>' : '<small>Chaque changement de dose fait dans « Mes médicaments » s’inscrit ici tout seul, à sa date.</small>') +
-      (ch.length ? '<div class="bio-doses">' + ch.slice().reverse().map(function (x) {
-        return '<div class="ligne etat"><span>' + dateComplete(x.date) + '<small>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi à la main') + (x.note ? ' · ' + esc(x.note) : '') + '</small></span><b>' + esc(cp(x.parJour)) +
+      (lignes.length ? '<div class="bio-doses">' + lignes.map(function (x) {
+        return '<div class="ligne etat"><span>' + (x.fin ? periodeTexte(x) : dateComplete(x.date)) + '<small>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi à la main') + (x.note ? ' · ' + esc(x.note) : '') + '</small>' +
+          (x.fin && x.parJour ? '<small>' + periodeHeures(x) + '</small>' : '') + '</span><b>' + esc(cp(x.parJour)) +
           (x.source === 'manuel' ? ' <button class="lien bio-x" data-act="biodosesup" data-arg="' + esc(x.id) + '">' + (ui.sure === 'd' + x.id ? 'Oui, retirer' : 'Retirer') + '</button>' : '') + '</b></div>';
       }).join('') + '</div>' : '') +
-      (ui.doseMsg ? '<div class="note">' + esc(ui.doseMsg) + '</div>' : '') +
-      '<h3>Ajouter une dose passée</h3><small>Pour les changements d’avant BLESS : date, et nombre de comprimés par jour (0 = arrêt).</small>' +
-      '<form class="bio-dose" data-act="biodose"><input id="bio-dd" type="date" max="' + today() + '" aria-label="Date du changement"><input id="bio-dn" inputmode="decimal" placeholder="cp/jour" aria-label="Comprimés par jour" autocomplete="off">' +
-        '<input id="bio-dnote" placeholder="Note (ex : Dimazole 20 mg)" maxlength="60" autocomplete="off" aria-label="Note"><button class="bleu" type="submit">Ajouter</button></form></div>';
+      (ui.doseMsg ? '<div class="note" id="bio-dmsg">' + esc(ui.doseMsg) + '</div>' : '') + formDose(mid) + '</div>';
     corps += '<button class="secondaire" data-act="voir" data-arg="bioimprimer">' + svg('page') + ' PDF pour l’endocrinologue</button>';
     if (state.docs.some(function (d) { return L.normNom(d.nature) === 'analyse'; })) corps += '<button class="lien" data-act="docfiltre" data-arg="nature|analyse">Voir mes comptes rendus (Documents médicaux) ›</button>';
     corps += AVIS_BIO;
     return page('Analyses thyroïde', l.length ? plural(l.length, 'analyse') + ' · gardées sur cet iPhone.' : 'TSH, T3, T4, TRAb, NFS · gardées sur cet iPhone.', corps + retour());
+  }
+  /* ---------- mc-73 : une dose passée sur une période ----------
+     Les heures affichées sont la moyenne des prises notées : toujours marquées « estimé », jamais ajoutées aux prises
+     (ni au récap du médecin, ni au stock). */
+  function jourMois(k, an) { return dateComplete(k).replace(/^1 /, '1er ').replace(an ? '' : / \d{4}$/, ''); }
+  function periodeTexte(x) { return x.date === x.fin ? 'Le ' + jourMois(x.date, true) : 'Du ' + jourMois(x.date, x.date.slice(0, 4) !== x.fin.slice(0, 4)) + ' au ' + jourMois(x.fin, true); }
+  function heureDe(x, s) { return L.heureMoyenne(state.entries, x.medId || bioMedId(), s); }
+  function periodeHeures(x) {
+    var une = false, t = L.SLOTS.filter(function (s) { return x[s] > 0; }).map(function (s) {
+      var h = heureDe(x, s); if (h) une = true;
+      return NOM[s] + ' ' + esc(demi(x[s])) + (h ? ' vers ' + h.heure : '');
+    }).join(' · ');
+    return t + (une ? ' (estimé)' : '');
+  }
+  function capterDose() {
+    var f = ui.doseForm || (ui.doseForm = {});
+    ['du', 'au', 'matin', 'midi', 'soir', 'note'].forEach(function (k) { var e = document.getElementById('bio-d' + k); if (e) f[k] = e.value; });
+    return f;
+  }
+  function doseBouton(f) {
+    var n = f.du && f.au && f.du <= f.au ? L.ecart(f.du, f.au) + 1 : 0;
+    return n > 1 ? 'Ajouter ces ' + n + ' jours' : 'Ajouter';
+  }
+  function formDose(mid) {
+    var m = med(mid), f = ui.doseForm;
+    /* la première période s'arrête d'habitude la veille du début dans BLESS */
+    if (!f) f = { du: '', au: m && !state.bio.traitement.some(function (x) { return x.fin; }) ? L.addDays(L.since(m), -1) : '', matin: '', midi: '', soir: '', note: '' };
+    var vues = [], hs = {};
+    L.SLOTS.forEach(function (s) { hs[s] = L.heureMoyenne(state.entries, mid, s); if (hs[s]) vues.push(hs[s].n + ' ' + (s === 'midi' ? 'à midi' : 'le ' + s)); });
+    return '<h3>Ajouter une dose passée</h3><small>Une seule saisie pour toute la période. Comprimés à chaque moment (0 = rien).</small>' +
+      '<form class="bio-dose" data-act="biodose"><div class="bio-d2">' + [['du', 'Du'], ['au', 'Au']].map(function (x) {
+        return '<label>' + x[1] + '<input id="bio-d' + x[0] + '" type="date" max="' + today() + '" value="' + esc(f[x[0]] || '') + '"></label>';
+      }).join('') + '</div><div class="bio-d3">' + L.SLOTS.map(function (s) {
+        return '<label>' + NOM[s] + '<input id="bio-d' + s + '" inputmode="decimal" placeholder="0" maxlength="4" autocomplete="off" value="' + esc(f[s] || '') + '"><small>' + (hs[s] ? 'vers ' + hs[s].heure : '—') + '</small></label>';
+      }).join('') + '</div><input id="bio-dnote" placeholder="Note (ex : Dimazole 20 mg)" maxlength="60" autocomplete="off" aria-label="Note" value="' + esc(f.note || '') + '">' +
+      '<small>' + (vues.length ? 'Heures : moyenne de tes prises déjà notées dans BLESS (' + vues.join(', ') + ').' : 'Pas encore de prise notée pour ce médicament : les heures moyennes apparaîtront après.') + '</small>' +
+      '<button class="bleu" id="bio-dok" type="submit">' + doseBouton(f) + '</button></form>';
+  }
+  /* Dans l'Historique, une période = un seul bloc, à part des prises notées. */
+  function periodesHistorique() {
+    var l = state.bio.traitement.filter(function (x) { return x.fin; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!l.length) return '';
+    return '<section class="avant-bless"><h2>Avant BLESS</h2>' + l.map(function (x) {
+      var nom = esc((med(x.medId) || { name: bioMedNom() }).name);
+      return '<h3>' + periodeTexte(x) + '</h3>' + (x.parJour ? L.SLOTS.filter(function (s) { return x[s] > 0; }).map(function (s) {
+        var h = heureDe(x, s);
+        return '<div class="moment"><b>' + NOM[s] + '</b><div><div class="ligne"><span>' + nom + ' · ' + esc(demi(x[s])) + '</span>' + (h ? '<b>~ ' + h.heure + ' <span class="estime">estimé</span></b>' : '<span>heure inconnue</span>') + '</div></div></div>';
+      }).join('') : '<div class="ligne rien"><span>' + nom + '</span><span>arrêt</span></div>') + '<small>Chaque jour, ' + plural(L.ecart(x.date, x.fin) + 1, 'jour') + '.</small>';
+    }).join('') + '<small>Saisi à la main. Les heures sont des moyennes, pas des prises notées : elles ne comptent pas dans le récap pour le médecin.</small></section>';
   }
   function vBioParam() {
     var p = L.bioParam(ui.bioParam) || L.BIO[0], c = L.bioCourbe(state.bio.analyses, p.id), ch = bioChangements();
@@ -3729,8 +3783,8 @@
         }).join('') + (ch.length ? '<td><small>' + (L.doseLe(ch, a.date) === null ? '' : esc(cp(L.doseLe(ch, a.date)))) + '</small></td>' : '') + '</tr>';
       }).join('') + '</table>' : '<div class="boite large">Aucune analyse enregistrée.</div>';
     var graphes = cols.map(function (p) { return '<section class="bio-imp-g"><h2>' + esc(p.long) + '</h2>' + grapheBio(p.id) + '</section>'; }).join('');
-    var trait = ch.length ? '<section><h2>Traitement : ' + esc(bioMedNom()) + '</h2><table class="imp"><tr><th>À partir du</th><th>Dose par jour</th><th>Source</th></tr>' +
-      ch.map(function (x) { return '<tr><td>' + dateMoyenne(x.date) + '</td><td>' + esc(cp(x.parJour).replace('cp/j', 'comprimé(s)')) + '</td><td>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi par le patient') + (x.note ? ' · ' + esc(x.note) : '') + '</td></tr>'; }).join('') + '</table></section>' : '';
+    var trait = ch.length ? '<section><h2>Traitement : ' + esc(bioMedNom()) + '</h2><table class="imp"><tr><th>Dates</th><th>Dose par jour</th><th>Source</th></tr>' +
+      ch.filter(function (x) { return x.parJour !== null; }).map(function (x) { return '<tr><td>' + (x.fin ? periodeTexte(x) : 'À partir du ' + dateMoyenne(x.date)) + '</td><td>' + esc(cp(x.parJour).replace('cp/j', 'comprimé(s)')) + '</td><td>' + (x.source === 'bless' ? 'noté dans BLESS' : 'saisi par le patient') + (x.note ? ' · ' + esc(x.note) : '') + (x.fin && x.parJour ? '<br><small>' + periodeHeures(x) + '</small>' : '') + '</td></tr>'; }).join('') + '</table></section>' : '';
     return '<div class="ecran page medecin bio-imp"><h1>Suivi biologique thyroïdien</h1>' +
       '<p class="sous">' + (b.nom ? 'Patient : <b>' + esc(b.nom) + '</b> · ' : '') + plural(l.length, 'analyse') + (l.length ? ' du ' + dateMoyenne(l[0].date) + ' au ' + dateMoyenne(l[l.length - 1].date) : '') + ' · fait le ' + dateLongue(maintenant).toLowerCase() + ' avec BLESS</p>' +
       '<div class="ecran-seul"><input id="bio-nom" placeholder="Nom du patient (facultatif, pour le document)" maxlength="60" autocomplete="name" value="' + esc(b.nom) + '"></div>' +
@@ -3826,7 +3880,7 @@
     if (v === 'matin') ui.ayah = tirer(D.ayahs.length, state.seen.ayah);
     if (v === 'soir') ui.mot = tirer(D.mots.length, state.seen.mot);
     if (v === 'coran' && ui.view !== 'passage') ui.coranForm = null;
-    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.albumMenu = false; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
+    ui.view = v; ui.panel = null; ui.pdf = null; ui.msg = null; ui.doseMsg = null; ui.doseForm = null; ui.edit = null; ui.sure = null; ui.sonMenu = null; ui.albumMenu = false; ui.syVoir = false; ui.restaurer = null; ui.aDechiffrer = null; ui.restaurerAv = null;
     render();
     window.scrollTo(0, 0);
   }
@@ -4448,11 +4502,18 @@
     },
     bioparam: function (id) { ui.bioParam = id; ouvrir('bioparam'); },
     biodose: function () {
-      var d = document.getElementById('bio-dd').value, n = L.lireNombre(document.getElementById('bio-dn').value), note = document.getElementById('bio-dnote').value.trim().slice(0, 60);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today()) ui.doseMsg = 'Choisis la date du changement de dose (passée).';
-      else if (n === null || n === false || n > 20) ui.doseMsg = 'Écris le nombre de comprimés par jour (0 pour un arrêt).';
-      else { state.bio.traitement.push({ id: 't' + Date.now().toString(36), date: d, parJour: n, note: note }); save(); ui.doseMsg = 'Dose du ' + dateComplete(d) + ' ajoutée.'; }
+      var f = capterDose(), m = med(bioMedId()) || null, r = L.periodePreparer(f, state.bio.traitement, m, today());
+      if (r.erreur === 'bless') ui.doseMsg = 'BLESS suit déjà ' + m.name + ' depuis le ' + dateComplete(L.since(m)) + ' : la période doit finir avant.';
+      else if (r.erreur === 'chevauche') ui.doseMsg = 'Ces dates touchent une période déjà saisie (' + periodeTexte(r.autre).toLowerCase() + '). Change les dates, ou retire-la d’abord.';
+      else if (r.erreur) ui.doseMsg = r.erreur;
+      else {
+        r.periode.id = 't' + Date.now().toString(36);
+        state.bio.traitement.push(r.periode);
+        if (save()) { ui.doseForm = null; ui.doseMsg = 'Période ajoutée : ' + plural(L.ecart(f.du, f.au) + 1, 'jour') + ', ' + periodeTexte(r.periode).toLowerCase() + '.'; }
+        else { state.bio.traitement.pop(); ui.doseMsg = 'PAS enregistré : la mémoire de l’iPhone refuse d’écrire.'; }
+      }
       render();
+      var z = document.getElementById('bio-dmsg'); if (z) z.scrollIntoView({ block: 'center' });
     },
     biodosesup: function (id) {
       if (ui.sure !== 'd' + id) { ui.sure = 'd' + id; return render(); }
@@ -4616,6 +4677,7 @@
     ui.lastAct = Date.now();
     if (ev.target.id === 'radio-q') { ui.radioQ = ev.target.value.slice(0, 60); radioResultatsMaj(); }
     if (ev.target.id === 'livre-q') { ui.livreQ = ev.target.value.slice(0, 60); var z = document.getElementById('lv-liste'); if (z) z.innerHTML = grilleLivres(); }
+    if (/^bio-d(du|au|matin|midi|soir|note)$/.test(ev.target.id)) { var bd = document.getElementById('bio-dok'), fd = capterDose(); if (bd) bd.textContent = doseBouton(fd); }
     if (ev.target.id === 'nm-t') NOMFICHE.t = ev.target.value;
     if (ev.target.id === 'nm-a') NOMFICHE.a = ev.target.value;
     if (ev.target.id === 'radio-vol') Sons.volume(+ev.target.value / 100);

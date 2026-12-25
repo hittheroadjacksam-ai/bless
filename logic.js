@@ -290,21 +290,53 @@
     }).filter(Boolean);
   }
   /* Le traitement : changements de dose (comprimés par jour) venant du médicament de BLESS et des doses passées saisies.
-     À date égale, BLESS l'emporte. Les répétitions de la même dose sont retirées. */
+     À date égale, BLESS l'emporte. Les répétitions de la même dose sont retirées.
+     Une période (mc-73) a une date de fin : le lendemain la dose est inconnue (null), sauf si une autre dose prend la suite. */
   function bioDoses(meds, medId, manuels) {
-    var l = (manuels || []).map(function (d, i) { return { date: d.date, parJour: d.parJour, note: d.note || '', source: 'manuel', id: d.id, o: i }; });
+    var l = (manuels || []).filter(function (d) { return !d.fin || !d.medId || d.medId === medId; })
+      .map(function (d, i) { return { date: d.date, parJour: d.parJour, note: d.note || '', source: 'manuel', id: d.id, fin: d.fin || null, matin: d.matin, midi: d.midi, soir: d.soir, medId: d.medId || null, o: i }; });
     var m = (meds || []).filter(function (x) { return x.id === medId; })[0];
     if (m) {
       m.doses.forEach(function (v, i) { l.push({ date: v.from, parJour: (v.matin || 0) + (v.midi || 0) + (v.soir || 0), note: '', source: 'bless', o: 1000 + i }); });
       if (m.removed) l.push({ date: m.removed, parJour: 0, note: 'retiré de BLESS', source: 'bless', o: 2000 });
     }
+    l.filter(function (x) { return x.fin; }).forEach(function (p) {
+      var apres = addDays(p.fin, 1);
+      if (!l.some(function (x) { return x !== p && x.date > p.date && x.date <= apres; })) l.push({ date: apres, parJour: null, note: '', source: 'manuel', o: -1 });
+    });
     l.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.source === b.source ? a.o - b.o : a.source === 'manuel' ? -1 : 1); });
     var r = [];
     l.forEach(function (x) {
       if (r.length && r[r.length - 1].date === x.date) r.pop();
-      if (!r.length || r[r.length - 1].parJour !== x.parJour || x.note) r.push(x);
+      if (!r.length || r[r.length - 1].parJour !== x.parJour || x.note || x.fin || r[r.length - 1].fin) r.push(x);
     });
     return r;
+  }
+  /* Vérifie une période saisie : { periode } ou { erreur }. f = { du, au, matin, midi, soir, note } (textes) ; m = le médicament suivi, ou null.
+     Une période ne recouvre jamais une autre période, ni les jours que BLESS suit déjà. */
+  function periodePreparer(f, manuels, m, aujourdhui) {
+    var d = /^\d{4}-\d{2}-\d{2}$/;
+    if (!d.test(f.du || '') || !d.test(f.au || '')) return { erreur: 'Choisis la date de début et la date de fin.' };
+    if (f.du > f.au) return { erreur: 'La date de début est après la date de fin.' };
+    if (f.au > aujourdhui) return { erreur: 'La date de fin n’est pas encore passée.' };
+    var n = SLOTS.map(function (s) { return lireNombre(f[s]); });
+    if (n.every(function (x) { return x === null; })) return { erreur: 'Écris les comprimés : matin, midi ou soir (0 partout pour un arrêt).' };
+    if (n.some(function (x) { return x === false || x > 10; })) return { erreur: 'Le nombre de comprimés n’est pas lisible.' };
+    if (m && f.au >= since(m) && !(m.removed && f.du >= m.removed)) return { erreur: 'bless' };
+    var autre = (manuels || []).filter(function (x) { return x.fin && (!x.medId || !m || x.medId === m.id) && x.date <= f.au && x.fin >= f.du; })[0];
+    if (autre) return { erreur: 'chevauche', autre: autre };
+    return { periode: { date: f.du, fin: f.au, matin: n[0] || 0, midi: n[1] || 0, soir: n[2] || 0, parJour: (n[0] || 0) + (n[1] || 0) + (n[2] || 0),
+      note: String(f.note || '').trim().slice(0, 60), medId: m ? m.id : null } };
+  }
+  /* L'heure moyenne des prises réellement notées pour ce médicament à ce moment : { heure, n }, ou null s'il n'y en a pas.
+     Le soir et le midi se comptent depuis 5 h (1 h du matin vient après 23 h), le matin depuis minuit. */
+  function heureMoyenne(entries, medId, slot) {
+    var t = (entries || []).filter(function (e) { return e.medId === medId && e.slot === slot; }).map(function (e) {
+      var d = new Date(e.at); return slot === 'matin' ? d.getHours() * 60 + d.getMinutes() : since5(e.at);
+    });
+    if (!t.length) return null;
+    var m = t.reduce(function (a, b) { return a + b; }, 0) / t.length;
+    return { heure: clock(slot === 'matin' ? m + 1140 : m), n: t.length };
   }
   /* La dose ce jour-là, ou null si on ne la connaît pas. */
   function doseLe(changes, day) {
@@ -327,7 +359,7 @@
       unites: b.unites && typeof b.unites === 'object' ? b.unites : {}, medId: b.medId === undefined ? null : b.medId, nom: typeof b.nom === 'string' ? b.nom : '' };
   }
   var api = { BIO: BIO, bioParam: bioParam, lireNombre: lireNombre, familleUnite: familleUnite, bioPreparer: bioPreparer, bioEnregistrer: bioEnregistrer, bioTriees: bioTriees,
-    bioSerie: bioSerie, bioCourbe: bioCourbe, bioHors: bioHors, bioComparer: bioComparer, bioDoses: bioDoses, doseLe: doseLe, bioMedDefaut: bioMedDefaut, bioVide: bioVide, bioNormaliser: bioNormaliser,
+    bioSerie: bioSerie, bioCourbe: bioCourbe, bioHors: bioHors, bioComparer: bioComparer, bioDoses: bioDoses, doseLe: doseLe, periodePreparer: periodePreparer, heureMoyenne: heureMoyenne, bioMedDefaut: bioMedDefaut, bioVide: bioVide, bioNormaliser: bioNormaliser,
     normNom: normNom, docsTries: docsTries, docsGroupes: docsGroupes, docsFiltrer: docsFiltrer, feries: feries, ecart: ecart, vide: vide, copier: copier, aRestaurer: aRestaurer, rappelCopie: rappelCopie, annulable: annulable, SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;

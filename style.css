@@ -462,10 +462,16 @@ small.centre { text-align: center; }
 .bio-trait h3 { margin: 6px 0 0; font-size: 15px; }
 .bio-trait .ligne.etat small { display: block; font-size: 12px; font-weight: 400; color: var(--second); }
 .bio-doses { display: flex; flex-direction: column; gap: 4px; }
-.bio-dose { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 6px; }
-.bio-dose input { min-width: 0; width: 100%; }
-.bio-dose #bio-dnote { grid-column: 1 / -1; }
-.bio-dose button { grid-column: 1 / -1; }
+.bio-dose { display: flex; flex-direction: column; gap: 8px; }
+.bio-d2, .bio-d3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.bio-d3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bio-dose label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 700; }
+.bio-dose input { flex: none; min-width: 0; width: 100%; }
+.bio-d2 input { padding-left: 8px; padding-right: 8px; }
+.bio-d3 input, .bio-d3 small { text-align: center; }
+.bio-d3 small { font-weight: 400; }
+.avant-bless h3 { margin: 10px 0 6px; font-size: 15px; }
+.estime { font-size: 12px; font-weight: 600; border: 1px dashed currentColor; border-radius: 8px; padding: 1px 7px; opacity: .85; white-space: nowrap; }
 .bio-x { min-height: 0; padding: 0 0 0 6px; font-size: 13px; }
 .graphe .zone-ref { fill: hsl(140 55% 45% / .16); }
 .graphe .chg { stroke: var(--second); stroke-width: 1; stroke-dasharray: 3 3; }
