@@ -7,7 +7,7 @@
   'use strict';
   var EMPREINTE = 'e985ca02c762acb80c077b330c9eb4f594744aa825d28764d6a708403c1f5fc3';
   var RETENU = 'bless-porte-ok';
-  var SCRIPTS = ['logic.js', 'data.js', 'adhan.js', 'priere.js', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'apprendre-data.js', 'apprendre.js', 'app.js'];
+  var SCRIPTS = ['logic.js', 'data.js', 'adhan.js', 'priere.js', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'tajwid.js', 'apprendre-data.js', 'apprendre.js', 'app.js'];
 
   function installee() {
     return navigator.standalone === true || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches);

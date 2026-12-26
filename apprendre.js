@@ -1,146 +1,316 @@
-/* Apprendre à lire en tartil (écran Coran, onglet « Apprendre »), en Hafs ou en Warsh.
-   Les leçons, les repères par mot et le texte Warsh sont dans apprendre-data.js. Le texte Hafs vient de coran/coran.json.
-   Le son des récitants est lu sur everyayah.com, jamais copié. L'enregistrement reste dans la mémoire vive et
-   s'efface en quittant la leçon ; il n'est envoyé pour vérifier les mots que si on appuie sur le bouton. */
+/* Coran, onglet « Tajwid » : les règles, les signes, les sourates en couleur et les tests, en Hafs ou en Warsh.
+   Le cours et les exemples Warsh sont dans apprendre-data.js. En Hafs, les règles sont trouvées dans le texte (tajwid.js).
+   Le son des récitants est lu sur everyayah.com, jamais copié. L'enregistrement (en option) reste dans la mémoire vive et
+   s'efface en quittant l'écran ; il n'est envoyé pour vérifier les mots que si on appuie sur le bouton. */
 var Tartil = (function () {
   'use strict';
   var D = typeof TARTIL_DATA === 'undefined' ? null : TARTIL_DATA, A = null, S = null, el = null, P = null, tic = 0, R = null, micro = 0;
-  var SON = 'https://everyayah.com/data/', MAX = 27;
+  var SON = 'https://everyayah.com/data/', MAX = 27, N = {}, REP = null, repEnCours = null, LU = {}, ici = { x: 0, y: 0 };
   /* n : numérotation des fichiers. Yassin Al-Jazaery dit la basmala au début du verset 1 : on commence après (en secondes). */
   var RECIT = {
     abdul: { nom: 'Abdul Basit', d: 'warsh/warsh_Abdul_Basit_128kbps/', n: 'warsh' },
-    dosary: { nom: 'Ibrahim Al-Dosary', d: 'warsh/warsh_ibrahim_aldosary_128kbps/', n: 'hafs' },
-    yassin: { nom: 'Yassin Al-Jazaery', d: 'warsh/warsh_yassin_al_jazaery_64kbps/', n: 'hafs', saut: { 93: 4.3, 97: 4.4, 108: 4.4, 110: 3.1, 112: 3.1, 113: 4.6 } }
+    dosary: { nom: 'Ibrahim Al-Dosary', d: 'warsh/warsh_ibrahim_aldosary_128kbps/', n: 'hafs' }
   };
-  var ETAPES = ['Écouter', 'Avec lui', 'Seul', 'Comparer'], VITESSES = [0.5, 0.75, 1], FOIS = [1, 3, 5], ERREUR_SON = 'Le son ne vient pas. Vérifie internet, puis appuie encore sur Écouter.';
+  var VITESSES = [0.5, 0.75, 1], ERREUR_SON = 'Le son ne vient pas. Vérifie internet, puis appuie encore sur ▶.';
+  /* Les couleurs : règle → famille. */
+  var FAM = { ikhfa: 'v', 'idgham-nez': 'v', ghunna: 'v', 'mim-ikhfa': 'v', 'mim-idgham': 'v', iqlab: 'p', sakt: 'p', sin: 'p', imala: 'p', ishmam: 'p', tashil: 'p', 'idgham-sans': 'g', 'lam-solaire': 'g', jumelles: 'g', 'meme-sortie': 'g', proches: 'g',
+    qalqala: 'b', 'qalqala-g': 'b', 'madd-6': 'r', 'madd-lettres': 'r', 'madd-colle': 'r', 'madd-separe': 'o', 'madd-arid': 'o', 'madd-lin': 'o' };
+  var LEG = [['v', 'nez, 2 temps'], ['p', 'iqlâb, cas uniques'], ['g', 'fondu'], ['b', 'qalqala'], ['r', 'madd fixe'], ['o', 'madd au choix']];
+  /* Deux réponses qui seraient justes toutes les deux : jamais ensemble dans un test. */
+  var PAREIL = { 'madd-lettres': ['madd-6'], 'madd-badal': ['madd-nat'], 'madd-sila': ['madd-nat', 'madd-separe'], 'madd-iwad': ['madd-nat'], 'madd-arid': ['madd-nat'], 'madd-lin': ['madd-arid'], 'izhar-mot': ['izhar'], 'w-lin': ['madd-colle'], 'w-mim-sila': ['madd-separe'], 'w-naql': ['w-ibdal'] };
 
   function T() {
     var t = A.state.tartil; if (!t || typeof t !== 'object') t = A.state.tartil = {};
     if (t.l !== 'warsh') t.l = 'hafs';
-    ['f', 'r'].forEach(function (k) { if (!t[k]) t[k] = {}; });
-    ['hafs', 'warsh'].forEach(function (l) { if (!Array.isArray(t.f[l])) t.f[l] = []; if (!t.r[l]) t.r[l] = {}; });
+    if (['regles', 'signes', 'sourates'].indexOf(t.o) < 0) t.o = 'regles';
     if (!RECIT[t.rec]) t.rec = 'abdul';
     if (VITESSES.indexOf(t.v) < 0) t.v = 0.75;
-    if (FOIS.indexOf(t.n) < 0) t.n = 3;
+    if (!Array.isArray(t.s)) { t.s = []; (A.state.passages || []).forEach(function (p) { if (p.s >= 1 && p.s <= 114 && t.s.indexOf(p.s) < 0) t.s.push(p.s); }); }
+    ['q', 'a', 'z'].forEach(function (k) { if (!t[k] || typeof t[k] !== 'object') t[k] = {}; });   /* q notes des tests, a règles à revoir, z couleurs cachées */
     return t;
   }
   function esc(x) { return A.esc(x); }
   function b(cl, arg, txt, plus) { return '<button class="' + cl + '" data-act="tartil" data-arg="' + arg + '"' + (plus || '') + '>' + txt + '</button>'; }
-  function lecon(l, id) { return D[l].filter(function (x) { return x.id === id; })[0]; }
-  function unite() { return lecon(S.l, S.id).v[S.i]; }
-  function texteHafs(r) { return A.coran()[r[0] - 1][3][r[1] - 1]; }
-  function motsDe(l, u) { return (l === 'warsh' ? u.w.map(function (r) { return D.texteWarsh[r.join(':')]; }).join(' ') : texteHafs(u.v)[0]).split(' '); }
-  function repere(l, u) {
-    var r = l === 'warsh' ? u.w : [u.v], s = r[0][0], a = r[0][1], z = r[r.length - 1][1];
-    return A.coran()[s - 1][1] + ' · ' + (a === z ? 'verset ' + a : 'versets ' + a + ' et ' + z);
-  }
-  function f3(n) { return ('00' + n).slice(-3); }
-  /* Les fichiers son d'un verset : [{ url, de }] */
-  function sources(l, u) {
-    if (l === 'hafs') return [{ url: SON + 'Husary_Muallim_128kbps/' + f3(u.v[0]) + f3(u.v[1]) + '.mp3', de: 0 }];
-    var q = RECIT[T().rec];
-    return (q.n === 'warsh' ? u.w : [u.h]).map(function (r) { return { url: SON + q.d + f3(r[0]) + f3(r[1]) + '.mp3', de: r[1] === 1 && q.saut && q.saut[r[0]] || 0 }; });
-  }
+  function hafs() { return T().l === 'hafs'; }
+  function nombre(n) { return String(n).replace(/(\d)(?=(\d{3})+$)/g, '$1\u202f'); }
   function virgule(n) { return String(n).replace('.', ','); }
   function secondes(n) { return n < 10 ? virgule(n.toFixed(1)) + ' s' : Math.round(n) + ' s'; }
+  function f3(n) { return ('00' + n).slice(-3); }
+  function nomS(s) { return A.coran()[s - 1][1]; }
+  function texte(s, a) { return hafs() ? A.coran()[s - 1][3][a - 1][0] : D.texteWarsh[s + ':' + a]; }
+  function chapitre(id, l) { return D.chapitres[l || T().l].filter(function (c) { return c.id === id; })[0]; }
+  function chapDe(r) { return D.chapitres[T().l].filter(function (c) { return c.r.indexOf(r) >= 0; })[0]; }
+  function regle(id) { var r = D.regles[id], w = !hafs() && D.wregles[id], o = {}, k; for (k in r) o[k] = r[k]; if (w) for (k in w) o[k] = w[k]; o.id = id; return o; }
+  function pret() { if (!REP && !repEnCours) { repEnCours = fetch('coran/reperes.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) { REP = d; }).catch(function () { repEnCours = null; }); } return !!A.coran(); }
+  /* Le début et la fin de chaque mot d'un verset, en secondes ; null si on ne les connaît pas. */
+  function reperes(s, a) {
+    var q = REP && REP[s - 1] && REP[s - 1][a - 1], t = 0, o = [];
+    if (!q) return null;
+    q.forEach(function (x) { if (x < 0) t -= x; else { o.push([t / 100, (t + x) / 100]); t += x; } });
+    return o;
+  }
+  function lire(s) { return LU[s] || (LU[s] = A.coran()[s - 1][3].map(function (v, i) { return Tajwid.analyser(v[0], s, i + 1); })); }
+  var ORDRE = (function () { var o = []; for (var i = 114; i > 0; i--) o.push(i); return o; })();
+  /* Les n premiers exemples d'une règle (Hafs) : [{ s, a, d, n, l, r }] */
+  function chercher(r, lettre, n, sourates) {
+    var o = [], l = sourates || ORDRE;
+    for (var i = 0; i < l.length && o.length < n; i++) lire(l[i]).forEach(function (v, a) { v.forEach(function (x) { if (x.r === r && (!lettre || x.l === lettre)) o.push({ s: l[i], a: a + 1, d: x.d, n: x.n, l: x.l, r: r }); }); });
+    return o.slice(0, n);
+  }
+  function mots(t, d, n) { var i = t.slice(0, d).split(' ').length - 1; return [i, i + t.slice(d, d + n).split(' ').length - 1]; }
+  /* Six exemples variés : des lettres et des mots différents, les sourates apprises d'abord. */
+  function choisis(r, lettre) {
+    var mes = T().s, l = chercher(r, lettre, 400, mes.concat(ORDRE.filter(function (s) { return mes.indexOf(s) < 0; }))), o = [], vu = {}, let_ = {};
+    for (var tour = 0; tour < 2 && o.length < 6; tour++) l.forEach(function (x) {
+      var m = cle(x); if (o.length >= 6 || vu[m] || (!tour && let_[x.l])) return; vu[m] = 1; let_[x.l] = 1; o.push(x);
+    });
+    return o;
+  }
+  function cle(x) { var t = texte(x.s, x.a), m = mots(t, x.d, x.n); return t.split(' ').slice(m[0], m[1] + 1).join(' ').replace(/[\u06d6-\u06db\u06de]/g, ''); }
 
-  /* ---------- le parcours ---------- */
-  function duJour() {
-    var t = T(), l = t.l, auj = A.today(), dues = D[l].filter(function (x) { return t.r[l][x.id] && t.r[l][x.id] <= auj; });
-    return dues[0] || D[l].filter(function (x) { return t.f[l].indexOf(x.id) < 0 && !t.r[l][x.id]; })[0] || D[l].filter(function (x) { return t.f[l].indexOf(x.id) < 0; })[0] || null;
+  /* ---------- l'onglet ---------- */
+  function onglet() {
+    if (!D || typeof Tajwid === 'undefined') return '<div class="boite large">Le cours n’a pas pu être lu. Ferme BLESS et rouvre-la.</div>';
+    if (!pret()) return '<div class="boite large">Lecture du Coran…</div>';
+    var t = T();
+    setTimeout(colorier, 0);
+    return '<div class="ap-c tj-tete"><div class="ap-r"><b>Ma lecture</b><div class="ap-e ap-choix" role="group" aria-label="Ma lecture">' + ['hafs', 'warsh'].map(function (x) { return b(x === t.l ? 'a' : '', 'lecture:' + x, x === 'hafs' ? 'Hafs' : 'Warsh', ' aria-pressed="' + (x === t.l) + '"'); }).join('') + '</div></div></div>' +
+      '<div class="ap-e tj-seg">' + [['regles', 'Règles'], ['signes', 'Signes'], ['sourates', 'Mes sourates']].map(function (x) { return b(x[0] === t.o ? 'a' : '', 'onglet:' + x[0], x[1], ' aria-pressed="' + (x[0] === t.o) + '"'); }).join('') + '</div>' +
+      (t.o === 'signes' ? oSignes() : t.o === 'sourates' ? oSourates() : oRegles());
   }
-  function parcours() {
-    if (!D) return '<div class="boite large">Les leçons n’ont pas pu être lues. Ferme BLESS et rouvre-la.</div>';
-    var t = T(), l = t.l, faits = D[l].filter(function (x) { return t.f[l].indexOf(x.id) >= 0; }).length, j = duJour(), revoir = j && t.r[l][j.id];
-    return '<div class="ap-c"><div class="ap-r"><b>Ma lecture</b><div class="ap-e ap-choix" role="group" aria-label="Ma lecture">' + ['hafs', 'warsh'].map(function (x) { return b(x === l ? 'a' : '', 'lecture:' + x, x === 'hafs' ? 'Hafs' : 'Warsh', ' aria-pressed="' + (x === l) + '"'); }).join('') + '</div></div></div>' +
-      (j ? '<div class="ap-c"><div class="ap-r"><small>' + (revoir ? 'À revoir' : 'Leçon du jour') + '</small><small>environ 10 min</small></div><b class="ap-titre">' + j.t + '</b>' + b('principalb ap-v', 'ouvrir:' + j.id, 'Commencer') + '</div>'
-        : '<div class="ap-c"><b class="ap-titre">Parcours terminé, bravo.</b><span>Tu peux refaire n’importe quelle leçon.</span></div>') +
-      b('secondaire', 'regles', l === 'hafs' ? '⭐ Les essentiels en 7 règles' : '⭐ Ce qui change en Warsh') +
-      '<div class="ap-c ap-liste"><div class="ap-r"><b>Mon parcours ' + (l === 'hafs' ? 'Hafs' : 'Warsh') + '</b><small>' + faits + (faits > 1 ? ' leçons' : ' leçon') + ' sur ' + D[l].length + '</small></div><div class="ap-j"><i style="width:' + 100 * faits / D[l].length + '%"></i></div>' +
-      D[l].map(function (x, i) {
-        var f = t.f[l].indexOf(x.id) >= 0, r = t.r[l][x.id], c = j && j.id === x.id;
-        return b('ap-l', 'ouvrir:' + x.id, '<i class="ap-n' + (f ? ' f' : c ? ' c' : '') + '">' + (f ? '✓' : i + 1) + '</i><span><b>' + x.t + '</b><small>' + x.s + '</small></span><small>' + (r ? 'à revoir' : c ? 'à faire' : '') + '</small>');
-      }).join('') + '</div><small>Hafs et Warsh gardent chacun leurs progrès. Change quand tu veux.</small><small class="source-coran">Voix : everyayah.com, avec internet. Repères des mots : Collin Fair, quran-align (CC BY 4.0). Texte et police Warsh : Complexe du roi Fahd.</small>';
+  function note(k) { var q = T().q[T().l + ':' + k]; return q === undefined ? '' : q + ' / 10'; }
+  function oRegles() {
+    var t = T(), l = D.chapitres[t.l], faibles = Object.keys(t.a[t.l] || {}).filter(function (r) { return D.regles[r] && chapDe(r); });
+    return (faibles.length ? '<div class="ap-c"><b>À revoir</b><div class="tj-puces">' + faibles.slice(0, 6).map(function (r) { return b('puce', 'regle:' + r, D.regles[r].t); }).join('') + '</div></div>' : '') +
+      '<div class="ap-c ap-liste ap-regles">' + l.map(function (c, i) {
+        return b('ap-l', 'chap:' + c.id, '<i class="tj-n" data-c="' + c.c + '">' + (i + 1) + '</i><span><b>' + c.t + '</b><small>' + c.s + '</small></span><small class="tj-note">' + (note(c.id) || c.r.length + (D.regles[c.r[0]].fiche ? ' fiches' : c.r.length > 1 ? ' règles' : ' règle')) + '</small>');
+      }).join('') + '</div>' + b('principalb ap-v', 'test:tout', 'Me tester sur tout') + sources_();
+  }
+  function sources_() { return '<small class="source-coran">Résumés à faire valider par ton enseignant. Voix : everyayah.com, avec internet. Repères des mots : Collin Fair, quran-align (CC BY 4.0). Texte et police Warsh : Complexe du roi Fahd.</small>'; }
+  function vChap() {
+    var c = N.chap && chapitre(N.chap); if (!c || !pret()) return vide('Tajwid');
+    var w = hafs() ? '' : ' wa'; setTimeout(colorier, 0);
+    return A.page(c.t, 'Chapitre ' + (D.chapitres[T().l].indexOf(c) + 1) + ' · ' + c.r.length + (D.regles[c.r[0]].fiche ? ' fiches' : c.r.length > 1 ? ' règles' : ' règle') + (hafs() ? '' : ' · Warsh'), '<div class="ap-c"><span>' + c.i + '</span></div><div class="ap-c ap-liste ap-regles">' + c.r.map(function (id) {
+      var r = regle(id), x = hafs() ? !r.fiche && choisis(id)[0] : r.x && r.x[0] && { s: r.x[0][0], a: r.x[0][1], d: r.x[0][3], n: r.x[0][4] }, h = '';
+      if (x) { var e = extrait(x, 0, r.c); h = '<span class="tj-ex"><span class="tj-a' + w + '" dir="rtl" lang="ar"' + e.h + '>' + esc(e.t) + '</span><small>' + x.s + ':' + x.a + '</small></span>'; }
+      return b('ap-l', 'regle:' + id, '<i class="tj-b" data-c="' + r.c + '"></i><span><b>' + r.t + '</b><small>' + r.s + '</small>' + (r.l && r.l.length < 9 && id !== 'istila' ? '<small class="tj-ls" lang="ar" dir="rtl">' + r.l.split('').join(' ') + '</small>' : '') + '</span>' + h);
+    }).join('') + '</div>' + (D.regles[c.r[0]].fiche ? '' : b('principalb ap-v', 'test:' + c.id, 'Me tester sur ce chapitre')) + A.retour());
+  }
+  function vide(t) { return A.page(t, '', '<div class="boite large">' + (A.coran() ? 'Ouvre Coran, puis « Tajwid ».' : 'Lecture du Coran…') + '</div>' + A.retour()); }
+
+  /* ---------- une règle ---------- */
+  function vRegle() {
+    if (!N.regle || !pret() || !chapDe(N.regle)) return vide('Tajwid');
+    var r = regle(N.regle), c = chapDe(N.regle), sous = c.t + ' · ' + (c.r.indexOf(N.regle) + 1) + ' sur ' + c.r.length, wa = hafs() ? '' : ' wa';
+    setTimeout(colorier, 0);
+    var suite = c.r[c.r.indexOf(N.regle) + 1], bas = (suite ? b('secondaire', 'regle:' + suite, 'Suivant : ' + D.regles[suite].t) : r.fiche ? '' : b('principalb ap-v', 'test:' + c.id, 'Me tester sur ce chapitre')) + A.retour();
+    if (r.fiche) return A.page(r.t, sous, '<div class="ap-c ap-liste ap-regles">' + r.fiche.map(function (f) { return '<div class="ap-l tj-fi"><span><b>' + f[0] + '</b>' + (f[2] ? '<small>' + f[2] + '</small>' : '') + '</span><span class="tj-a" dir="rtl" lang="ar">' + f[1] + '</span></div>'; }).join('') + '</div>' + bas);
+    var h = '<div class="ap-c"><span>' + r.d + '</span>' + (r.l ? '<small>' + (r.l.length > 1 ? (hafs() ? 'Touche une lettre pour voir ses exemples :' : 'Les lettres :') : 'La lettre :') + '</small><div class="tj-lets" dir="rtl" lang="ar">' + r.l.split('').map(function (x) {
+      return hafs() ? b(N.lettre === x ? 'a' : '', 'filtre:' + x, x, ' aria-pressed="' + (N.lettre === x) + '"') : '<b>' + x + '</b>'; }).join('') + '</div>' : '') + '</div>' +
+      '<div class="ap-c"><b>Comment le voir dans le Coran</b>' + r.v.map(function (v) { return '<div class="tj-voir"><span class="tj-a' + wa + '" dir="rtl" lang="ar">' + v[0] + '</span><span>' + v[1] + '</span></div>'; }).join('') + '</div>';
+    if (!hafs()) return A.page(r.t, sous + ' · Warsh', h + '<div class="ap-c ap-liste"><b>Exemples</b>' + r.x.map(function (x) { return ligne({ s: x[0], a: x[1], d: x[3], n: x[4], w: x }, r.c); }).join('') + err() + '</div>' + recitants() + bas);
+    var m = N.mode || 'choisis', nb = N.nb || 20, l, fini = true;
+    if (m === 'choisis') l = choisis(N.regle, N.lettre);
+    else { l = chercher(N.regle, N.lettre, nb + 1, m === 'mes' ? T().s : r.n < 30 ? ORDRE.slice().reverse() : null); fini = l.length <= nb; l = l.slice(0, nb); }
+    h += '<div class="ap-c ap-liste"><div class="ap-r"><b>Exemples</b><small>' + nombre(r.n) + ' dans le Coran</small></div>' + (r.n > 8 ? '<div class="ap-e tj-modes">' + [['choisis', 'Pour toi'], ['mes', 'Mes sourates'], ['tous', 'Tous']].map(function (x) { return b(m === x[0] ? 'a' : '', 'mode:' + x[0], x[1], ' aria-pressed="' + (m === x[0]) + '"'); }).join('') + '</div>' : '') +
+      (l.length ? l.map(function (x) { return ligne(x, r.c); }).join('') : '<p class="tj-rien">' + (m === 'mes' && !T().s.length ? 'Ajoute d’abord tes sourates : Coran, « Tajwid », « Mes sourates ».' : 'Aucun exemple ici.') + '</p>') +
+      err() + (fini ? '' : b('secondaire tj-plus', 'plus', 'Voir 20 exemples de plus')) + '</div><small class="ap-centre">Touche ▶ pour écouter Al-Husary, ou le texte pour ouvrir la sourate.</small>';
+    return A.page(r.t, sous, h + bas);
+  }
+  function err() { return '<div class="note" id="ap-err" hidden></div>'; }
+  function recitants() { return '<div class="ap-c"><small>Récitant (tout le verset est lu)</small><div class="ap-e">' + Object.keys(RECIT).map(function (k) { return b(k === T().rec ? 'a' : '', 'recitant:' + k, RECIT[k].nom, ' aria-pressed="' + (k === T().rec) + '"'); }).join('') + '</div></div>'; }
+  /* Un morceau du verset autour de la règle, avec la place à colorer. */
+  function extrait(x, avant, c) {
+    var t = texte(x.s, x.a), m = mots(t, x.d, x.n), w = t.split(' '), i = Math.max(0, m[0] - (avant || 0)), d = w.slice(0, i).join(' ').length + (i ? 1 : 0), long = m[1] - m[0] > 2;
+    return { t: w.slice(i, m[1] + 1).join(' '), i: i, m: m, h: long ? '' : ' data-h=\'' + JSON.stringify([[x.d - d, x.n, FAM[x.r] || c || 'z']]) + '\'' };
+  }
+  function ligne(x, c) {
+    var w = !hafs(), e = extrait(x, w ? 0 : 1, c), ref = x.s + ':' + x.a, val = w ? 'jw:' + x.w.slice(0, 3).join(':') : 'j:' + ref + ':' + e.i + ':' + e.m[1];
+    return '<div class="tj-l" data-l="' + val + '">' + b('tj-p', val, '▶', ' aria-label="Écouter ' + esc(nomS(x.s)) + ', verset ' + x.a + '"') +
+      '<span class="tj-ref"><b>' + esc(nomS(x.s)) + '</b><small>verset ' + x.a + '</small></span>' +
+      (w ? b('tj-t wa', 'voix:' + x.w.slice(0, 3).join(':'), '<span dir="rtl" lang="ar"' + e.h + '>' + esc(e.t) + '</span>', ' aria-label="Lire ce verset"') : b('tj-t', 'verset:' + ref, '<span dir="rtl" lang="ar"' + e.h + '>' + esc(e.t) + '</span>')) + '</div>';
   }
 
-  /* ---------- les essentiels ---------- */
-  function vRegles() {
-    var l = T().l;
-    if (!D || !A.coran()) return A.page('Les essentiels', '', '<div class="boite large">Lecture du Coran…</div>' + A.retour());
-    return A.page(l === 'hafs' ? 'Les essentiels' : 'Ce qui change en Warsh', 'Touche une règle pour l’entendre.', '<div class="ap-c ap-liste ap-regles">' + D.regles[l].map(function (r, i) {
-      var m = (l === 'warsh' ? D.texteWarsh[r[2].join(':')] : texteHafs(r[2])[0]).split(' ').slice(r[3], r[3] + (r[4] > 2 ? 3 : r[4])).join(' ');
-      return b('ap-l', 'regle:' + i, '<i class="ap-n">' + (i + 1) + '</i><span><b>' + r[0] + '</b><small>' + r[1] + '</small></span><span class="ap-ex"><span class="ap-ar' + (l === 'warsh' ? ' wa' : '') + '" dir="rtl" lang="ar">' + esc(m) + '</span><small>' + r[2].join(':') + '</small></span>', ' id="ap-regle-' + i + '"');
-    }).join('') + '</div><div class="note" id="ap-err" hidden></div><small>' + (l === 'hafs' ? 'Règles de base de la lecture Hafs, résumées. À faire valider par un enseignant.' : 'Résumé à faire valider par un enseignant de Warsh. Les numéros de versets peuvent différer de Hafs. Voix : ' + RECIT[T().rec].nom + '.') + '</small>' + A.retour());
+  /* ---------- les signes ---------- */
+  function signe(id) { var o = null; D.signes[T().l].forEach(function (g) { g.l.forEach(function (x) { if (x.id === id) o = x; }); }); return o; }
+  function oSignes() {
+    var wa = hafs() ? '' : ' wa';
+    return D.signes[T().l].map(function (g) {
+      return '<div class="ap-c ap-liste"><b>' + g.t + '</b>' + g.l.map(function (x) { return b('ap-l', 'signe:' + x.id, '<span class="tj-g' + wa + '" dir="rtl" lang="ar">' + x.g + '</span><span><b>' + x.t + '</b><small>' + x.s + '</small></span><small class="tj-note">' + (x.n ? (x.id === 'trois' ? x.n / 2 + ' paires' : nombre(x.n)) : '') + '</small>'); }).join('') + '</div>';
+    }).join('') + (hafs() ? b('principalb ap-v', 'test:signes', 'Me tester sur les signes') : '<small>Les autres signes se lisent comme dans le mushaf Hafs.</small>') + sources_();
+  }
+  function lieux(x, n) {
+    var o = [], l = x.n < 30 ? ORDRE.slice().reverse() : ORDRE;
+    for (var i = 0; i < l.length && o.length < n; i++) A.coran()[l[i] - 1][3].forEach(function (v, a) { var re = new RegExp(x.re, 'g'), m; while ((m = re.exec(v[0]))) o.push({ s: l[i], a: a + 1, d: m.index, n: m[0].length }); });
+    return o.slice(0, n);
+  }
+  function vSigne() {
+    var x = N.signe && signe(N.signe); if (!x || !pret()) return vide('Signes');
+    var wa = hafs() ? '' : ' wa', nb = N.nb || 8, l = hafs() ? lieux(x, nb + 1) : x.x.map(function (q) { return { s: q[0], a: q[1], d: q[3], n: q[4], w: q }; });
+    setTimeout(colorier, 0);
+    return A.page(x.t, 'Signe du Coran' + (hafs() ? '' : ' · Warsh') + (x.n ? ' · ' + nombre(x.n) + ' fois' : ''), '<div class="ap-c"><span class="tj-grand' + wa + '" dir="rtl" lang="ar">' + x.g + '</span><span>' + x.d + '</span></div>' +
+      '<div class="ap-c ap-liste"><b>' + (hafs() && x.n <= nb ? 'Tous les endroits' : 'Exemples') + '</b>' + l.slice(0, nb).map(function (y) { return ligne(y, 'z'); }).join('') + err() + (l.length > nb ? b('secondaire tj-plus', 'plus', 'Voir 20 exemples de plus') : '') + '</div>' +
+      (x.r && D.regles[x.r] ? b('secondaire', 'regle:' + x.r, 'Voir la règle : ' + D.regles[x.r].t) : '') + A.retour());
   }
 
-  /* ---------- la leçon ---------- */
-  function vLecon() {
-    if (!S || !D) return A.page('Apprendre', '', '<div class="boite large">Choisis une leçon dans Coran, « Apprendre ».</div>' + A.retour());
-    if (!A.coran()) return A.page(lecon(S.l, S.id).t, '', '<div class="boite large">Lecture du Coran…</div>' + A.retour());
-    var L = lecon(S.l, S.id), u = unite();
-    setTimeout(apres, 0);
-    return A.page(L.t, (S.l === 'hafs' ? 'Hafs' : 'Warsh') + ' · ' + repere(S.l, u) + ' · ' + (S.i + 1) + ' sur ' + L.v.length,
-      '<div class="ap-e">' + ETAPES.map(function (x, k) { return b(k === S.e ? 'a' : k < S.e ? 'f' : '', 'etape:' + k, (k < S.e ? '✓ ' : '') + x, k === S.e ? ' aria-current="step"' : ''); }).join('') + '</div>' +
-      verset(L, u) + (S.e === 2 ? seul() : S.e === 3 ? comparer(L) : lecteur(u)) + A.retour());
+  /* ---------- mes sourates ---------- */
+  function oSourates() {
+    if (!hafs()) return '<div class="ap-c"><b>Les couleurs marchent en Hafs</b><span>En Warsh, je ne sais pas encore trouver les règles tout seul dans une sourate. Tu as les règles et leurs exemples dans « Règles ».</span>' + b('secondaire', 'lecture:hafs', 'Voir mes sourates en Hafs') + '</div>';
+    var t = T(), C = A.coran();
+    return '<div class="ap-c"><label class="tj-choix"><b>Ouvrir une sourate</b><select id="tj-s">' + C.map(function (c, i) { return '<option value="' + (i + 1) + '">' + (i + 1) + '. ' + esc(c[1]) + '</option>'; }).join('') + '</select></label><div class="ap-r e">' + b('secondaire', 'ajoute', '＋ Je l’apprends') + b('principalb ap-v', 'ouvre', 'Ouvrir') + '</div></div>' +
+      '<div class="ap-c ap-liste"><b>Les sourates que j’apprends</b>' + (t.s.length ? t.s.map(function (s) { return '<div class="tj-s">' + b('ap-l', 'sourate:' + s, '<i class="tj-n" data-c="n">' + s + '</i><span><b>' + esc(nomS(s)) + '</b><small>' + C[s - 1][3].length + ' versets' + (note('s' + s) ? ' · test ' + note('s' + s) : '') + '</small></span>') + b('tj-x', 'oublie:' + s, '✕', ' aria-label="Retirer ' + esc(nomS(s)) + ' de ma liste"') + '</div>'; }).join('')
+        : '<p class="tj-rien">Choisis une sourate au-dessus, puis « Je l’apprends ». Ses exemples passeront en premier dans les règles.</p>') + '</div>';
   }
-  function verset(L, u) {
-    var res = S.e === 3 && S.res, w = motsDe(S.l, u), hafs = S.l === 'hafs';
-    return '<div class="ap-c"><div class="ap-ar' + (hafs ? '' : ' wa') + '" id="ap-ar" dir="rtl" lang="ar">' + w.map(function (m, i) {
-      var c = res ? (res[i] ? 'bon' : 'non') : u.k.indexOf(i) >= 0 ? 'k' : '';
-      return '<u class="' + c + '" data-m="' + i + '"' + (hafs && S.e < 2 ? ' data-act="tartil" data-arg="mot:' + i + '"' : '') + '>' + esc(m) + '</u>';
-    }).join(' ') + '</div>' + (hafs ? '<small class="ap-centre">' + esc(texteHafs(u.v)[1]) + '</small>' : '') +
-      (res ? '' : '<div class="ap-leg"><span><i class="k"></i>mot de la leçon</span>' + (L.l && window.CSS && CSS.highlights ? '<span><i class="' + L.l[0] + '"></i>' + L.l[1] + '</span>' : '') + '</div>') + '</div>';
+  /* Une grande sourate est coupée en parties d'environ 110 mots. */
+  function parties(s) {
+    var o = [], d = 0, n = 0, v = A.coran()[s - 1][3];
+    v.forEach(function (x, i) { n += x[0].split(' ').length; if (n >= 110 || i === v.length - 1) { o.push([d + 1, i + 1]); d = i + 1; n = 0; } });
+    return o;
   }
-  /* Couleur d'une seule lettre sans couper le mot : couper un mot arabe peut détacher ses lettres. */
-  function apres() {
-    if (!window.CSS || !CSS.highlights) return;
-    CSS.highlights.delete('tartil');
-    var z = document.getElementById('ap-ar'), L = S && lecon(S.l, S.id), c = S && S.l === 'hafs' && !(S.e === 3 && S.res) && unite().c;
-    if (!z || !c) return;
-    var h = new Highlight();
-    c.forEach(function (x) { var n = z.querySelector('[data-m="' + x[0] + '"]'), g = document.createRange(); if (!n || !n.firstChild) return; g.setStart(n.firstChild, x[1]); g.setEnd(n.firstChild, x[1] + x[2]); h.add(g); });
-    z.setAttribute('data-couleur', L.l[0]); CSS.highlights.set('tartil', h);
+  function chiffres(n) { return String(n).replace(/\d/g, function (x) { return '٠١٢٣٤٥٦٧٨٩'[x]; }); }
+  function vSourate() {
+    var s = N.sourate; if (!s || !pret()) return vide('Mes sourates');
+    var t = T(), l = parties(s), p = l[Math.min(N.partie || 0, l.length - 1)], v = [], a;
+    for (a = p[0]; a <= p[1]; a++) v.push('<span class="tj-v" data-vs="' + s + ':' + a + '" data-h=\'' + JSON.stringify(lire(s)[a - 1].filter(function (x) { return FAM[x.r] && !t.z[FAM[x.r]] || x.r === 'madd-sila' && x.g && !t.z.o; }).map(function (x) { return [x.d, x.n, FAM[x.r] || 'o']; })) + '\'>' +
+      texte(s, a).split(' ').map(function (m, i) { return '<u data-act="tartil" data-arg="mot:' + a + ':' + i + '">' + esc(m) + '</u>'; }).join(' ') + '</span> ' + b('tj-num', 'versetj:' + a, '﴿' + chiffres(a) + '﴾', ' aria-label="Écouter à partir du verset ' + a + '"'));
+    setTimeout(function () { colorier(); if (N.vers) { var z = document.querySelector('[data-vs="' + s + ':' + N.vers + '"]'); if (z) { z.classList.add('ici'); z.scrollIntoView({ block: 'center' }); } N.vers = 0; } }, 0);
+    return A.page(esc(nomS(s)), 'Touche une lettre en couleur pour connaître la règle.',
+      (l.length > 1 ? '<div class="tj-nav">' + b('puce', 'partie:' + ((N.partie || 0) - 1), '‹', (N.partie ? '' : ' disabled') + ' aria-label="Partie précédente"') + '<select id="tj-p" aria-label="Partie">' + l.map(function (x, i) { return '<option value="' + i + '"' + (i === (N.partie || 0) ? ' selected' : '') + '>Versets ' + x[0] + ' à ' + x[1] + '</option>'; }).join('') + '</select>' + b('puce', 'partie:' + ((N.partie || 0) + 1), '›', ((N.partie || 0) < l.length - 1 ? '' : ' disabled') + ' aria-label="Partie suivante"') + '</div>' : '') +
+      '<div class="ap-c"><div class="tj-leg">' + LEG.map(function (x) { return b(t.z[x[0]] ? 'non' : '', 'couleur:' + x[0], '<i data-c="' + x[0] + '"></i>' + x[1], ' aria-pressed="' + !t.z[x[0]] + '"'); }).join('') + '</div>' +
+      (p[0] === 1 && s !== 1 && s !== 9 ? '<div class="basmala" dir="rtl" lang="ar">' + esc(texteBasmala()) + '</div>' : '') + '<div class="tj-txt" dir="rtl" lang="ar">' + v.join(' ') + '</div>' + err() + '</div>' +
+      '<div class="ap-r e">' + b('puce', 'vitesse', 'Vitesse ' + virgule(t.v)) + b('principalb ap-v', 'versetj:' + p[0], joue() ? '❚❚ Pause' : '▶ Écouter', ' id="ap-jouer"') + '</div>' +
+      b('secondaire', 'test:s' + s, 'Me tester sur cette sourate') + (t.s.indexOf(s) < 0 ? b('secondaire', 'apprends:' + s, '＋ J’apprends cette sourate') : '') +
+      '<small>Les couleurs sont posées par BLESS à partir des signes du mushaf. À la fin d’un verset, elles supposent que tu t’arrêtes.</small>' + A.retour() + '<div id="tj-fiche"></div>');
   }
-  function lecteur(u) {
-    var t = T(), hafs = S.l === 'hafs';
-    return '<div class="ap-c">' + (S.e === 1 ? '<b>Lis à voix haute en même temps que lui.</b>' : '') +
-      '<div class="ap-r"><span><b>' + (hafs ? 'Al-Husary' : RECIT[t.rec].nom) + '</b><small>' + (hafs ? 'récitation d’enseignement, lente' : 'récitation en Warsh') + '</small></span><small id="ap-tour">' + tour() + '</small></div>' +
-      '<div class="ap-j"><i id="ap-av"></i></div>' +
-      '<div class="ap-r e">' + b('secondaire', hafs ? 'cemot' : 'debut', hafs ? '↺ Ce mot' : '↺ Du début') + b('principalb ap-v', 'jouer', joue() ? '❚❚ Pause' : '▶ Écouter', ' id="ap-jouer"') + '</div>' +
-      '<div class="ap-r e">' + b('puce', 'vitesse', 'Vitesse ' + virgule(t.v)) + b('puce', 'fois', t.n === 1 ? 'Une seule fois' : 'Répéter ' + t.n + ' fois') + '</div>' +
-      (hafs ? '' : '<div class="ap-e">' + Object.keys(RECIT).map(function (k) { return b(k === t.rec ? 'a' : '', 'recitant:' + k, RECIT[k].nom, ' aria-pressed="' + (k === t.rec) + '"'); }).join('') + '</div>') +
-      '<div class="note" id="ap-err" hidden></div></div>' +
-      '<div class="ap-c"><b>À écouter</b><span>' + u.e + '</span>' + (hafs ? '<small>Touche un mot pour l’entendre seul.</small>' : '') + '</div>' +
-      b('secondaire', 'etape:' + (S.e + 1), S.e ? 'Je suis prêt à lire seul' : 'Je l’ai entendu, étape suivante');
+  function texteBasmala() { return A.coran()[0][3][0][0]; }
+
+  /* ---------- la fiche d'une lettre touchée ---------- */
+  function plage(z, d, n) {   /* le morceau [d, d + n] du texte d'un élément, même s'il est coupé en mots */
+    var w = document.createTreeWalker(z, NodeFilter.SHOW_TEXT), x, p = 0, g = document.createRange(), ok = false;
+    while ((x = w.nextNode())) { var f = p + x.data.length; if (!ok && d < f) { g.setStart(x, d - p); ok = true; } if (ok && d + n <= f) { g.setEnd(x, d + n - p); return g; } p = f; }
+    return null;
+  }
+  var RANG = { 'madd-nat': 3, istila: 4, 'ra-epais': 2, 'ra-fin': 2, 'mim-izhar': 2, izhar: 1 };
+  function toucher(a, m) {
+    var s = N.sourate, z = document.querySelector('[data-vs="' + s + ':' + a + '"]'), t = texte(s, a), w = t.split(' '), d = w.slice(0, m).join(' ').length + (m ? 1 : 0), f = d + w[m].length;
+    if (!z) return;
+    var l = lire(s)[a - 1].filter(function (x) { return x.d < f && x.d + x.n > d; }).map(function (x) {
+      var g = plage(z, x.d, x.n), e = 9999;
+      if (g) [].forEach.call(g.getClientRects(), function (q) { if (ici.y < q.top - 12 || ici.y > q.bottom + 12) return; e = Math.min(e, ici.x < q.left ? q.left - ici.x : ici.x > q.right ? ici.x - q.right : 0); });
+      return { x: x, e: Math.round(e / 7), r: FAM[x.r] ? 0 : RANG[x.r] || 1 };
+    }).sort(function (p, q) { return p.e - q.e || p.r - q.r; }).map(function (p) { return p.x; });
+    var vu = {}; l = l.filter(function (x) { var k = x.r + x.d; if (vu[k]) return false; vu[k] = 1; return true; });
+    N.f = { a: a, m: m, l: l, i: 0 }; fiche();
+    var h = document.querySelector('.tj-f'), e = ici.y + 50 - h.getBoundingClientRect().top; if (e > 0) window.scrollBy(0, e);   /* la lettre touchée reste visible */
+  }
+  function fiche() {
+    var z = document.getElementById('tj-fiche'), F = N.f; if (!z) return;
+    if (window.CSS && CSS.highlights) CSS.highlights.delete('tj-z');
+    if (!F) { z.innerHTML = ''; return; }
+    var s = N.sourate, t = texte(s, F.a), x = F.l[F.i], r = x && D.regles[x.r], m = x ? mots(t, x.d, x.n) : [F.m, F.m], w = t.split(' ').slice(m[0], m[1] + 1).join(' ');
+    z.innerHTML = '<div class="tj-f" role="dialog" aria-label="La règle"><div class="ap-r"><b class="ap-titre">' + (r ? r.t : 'Pas de règle ici') + '</b>' + b('tj-x', 'ferme', '✕', ' aria-label="Fermer"') + '</div>' +
+      '<div class="tj-a tj-fm" dir="rtl" lang="ar">' + esc(w) + '</div><span>' + (r ? (r.q || r.s).replace(/§/g, '<b lang="ar">' + x.l + '</b>') : 'Lis ce mot normalement.') + '</span>' +
+      (F.l.length > 1 ? '<div class="tj-puces">' + F.l.map(function (y, i) { return i === F.i ? '' : b('puce', 'autre:' + i, D.regles[y.r].t); }).join('') + '</div>' : '') +
+      '<div class="ap-r e">' + b('principalb ap-v', 'j:' + s + ':' + F.a + ':' + m[0] + ':' + m[1], '▶ Écouter') + (r ? b('secondaire', 'regle:' + x.r, 'Voir la règle') : '') + '</div>' +
+      (t.split(' ').length <= 25 ? b('lien', 'voix:' + s + ':' + F.a + ':' + F.a, '🎙 M’enregistrer sur ce verset') : '') + '</div>';
+    if (x && window.CSS && CSS.highlights) { var g = plage(document.querySelector('[data-vs="' + s + ':' + F.a + '"]'), x.d, x.n); if (g) { var h = new Highlight(g); h.priority = 2; CSS.highlights.set('tj-z', h); } }
+  }
+  /* Couleur des lettres sans couper les mots : couper un mot arabe peut détacher ses lettres. */
+  function colorier() {
+    var ok = window.CSS && CSS.highlights, H = {};
+    if (ok) ['v', 'p', 'g', 'b', 'r', 'o', 'n', 'm', 'z'].forEach(function (c) { CSS.highlights.delete('tj-' + c); });
+    document.querySelectorAll('[data-h]').forEach(function (z) {
+      JSON.parse(z.getAttribute('data-h')).forEach(function (q) {
+        var g = plage(z, q[0], q[1]); if (!g) return;
+        if (ok) { if (!H[q[2]]) CSS.highlights.set('tj-' + q[2], H[q[2]] = new Highlight()); H[q[2]].add(g); }
+        else { var u = g.startContainer.parentElement; if (u && !u.getAttribute('data-c')) u.setAttribute('data-c', q[2]); }   /* ancien iPhone : le mot entier */
+      });
+    });
+    if (N.f && document.getElementById('tj-fiche')) fiche();
+  }
+
+  /* ---------- les tests ---------- */
+  function hasard(l) { return l[Math.floor(Math.random() * l.length)]; }
+  function melange(l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = l[i]; l[i] = l[j]; l[j] = x; } return l; }
+  function ambigu(p, q) { return (PAREIL[p] || []).indexOf(q) >= 0 || (PAREIL[q] || []).indexOf(p) >= 0; }
+  function exemplesW(r) { return (D.wregles[r].x || []).map(function (x) { return { s: x[0], a: x[1], d: x[3], n: x[4], w: x, r: r }; }); }
+  function preparer(k) {
+    var h = hafs(), q = [], vus = {}, i;
+    if (k === 'signes') {
+      var g = []; D.signes.hafs.forEach(function (y) { g = g.concat(y.l); });
+      return melange(g).slice(0, 10).map(function (y) { var x = hasard(lieux(y, 40)), a = melange(g.filter(function (o) { return o !== y && o.id !== 'losange'; })).slice(0, 3); return { x: x, r: y.id, o: melange([y].concat(a)).map(function (o) { return [o.id, o.t]; }), p: y.d, g: y.g }; });
+    }
+    var sour = /^s\d+$/.test(k) ? +k.slice(1) : 0, chap = !sour && k !== 'tout' && chapitre(k), tous = [];
+    D.chapitres[T().l].forEach(function (c) { tous = tous.concat(c.r); });
+    tous = tous.filter(function (r) { return !D.regles[r].fiche; });
+    var bas = chap ? chap.r : tous.filter(function (r) { return FAM[r] || r === 'izhar' || r === 'madd-sila' || r === 'madd-badal' || /^w-/.test(r); }), sac = {};
+    bas.forEach(function (r) { sac[r] = h ? chercher(r, null, sour ? 999 : 80, sour ? [sour] : null) : exemplesW(r); });
+    bas = bas.filter(function (r) { return sac[r].length; });
+    for (i = 0; q.length < 10 && i < 200; i++) {
+      var r = i < bas.length * 2 && i % 2 === 0 ? melange(bas)[0] : hasard(bas); if (!r) break;
+      var x = hasard(sac[r]), c = r + cle(x); if (vus[c] && i < 120) continue; vus[c] = 1;
+      var ici_ = h ? lire(x.s)[x.a - 1].filter(function (y) { return y.d < x.d + x.n && y.d + y.n > x.d; }).map(function (y) { return y.r; }) : D.chapitres.warsh.reduce(function (o, c) { return o.concat(c.r); }, []).filter(function (y) { return exemples_(y, x); });
+      var autre = function (y) { return y !== r && !ambigu(r, y) && ici_.indexOf(y) < 0; }, ch = chapDe(r).r.filter(autre), reste = tous.filter(function (y) { return autre(y) && ch.indexOf(y) < 0; });
+      q.push({ x: x, r: r, o: melange([r].concat(melange(ch).slice(0, 3), melange(reste)).slice(0, 4)).map(function (y) { return [y, D.regles[y].t]; }) });
+    }
+    return q;
+  }
+  function exemples_(y, x) { return (D.wregles[y].x || []).some(function (q) { return q[0] === x.s && q[1] === x.a && q[3] < x.d + x.n && q[3] + q[4] > x.d; }); }
+  function nomTest(k) { return k === 'tout' ? 'Tout le cours' : k === 'signes' ? 'Les signes' : /^s\d+$/.test(k) ? nomS(+k.slice(1)) : chapitre(k) ? chapitre(k).t : ''; }
+  function vTest() {
+    var q = N.q; if (!q || !pret()) return vide('Test');
+    if (!q.l.length) return A.page('Test', esc(nomTest(q.k)), '<div class="boite large">Pas assez d’exemples ici pour un test.</div>' + A.retour());
+    var sig = q.k === 'signes';
+    if (q.i >= q.l.length) {
+      var rate = q.l.filter(function (x) { return x.rep !== x.r; }), vu = {};
+      return A.page('Résultat', esc(nomTest(q.k)), '<div class="ap-c ap-centre"><b class="tj-score">' + (q.l.length - rate.length) + ' sur ' + q.l.length + '</b><span>' + (!rate.length ? 'Sans faute, bravo.' : rate.length < 4 ? 'Très bien. Relis ce qui suit.' : 'Relis ces points, puis recommence.') + '</span></div>' +
+        (rate.length ? '<div class="ap-c ap-liste ap-regles">' + rate.filter(function (x) { if (vu[x.r]) return false; vu[x.r] = 1; return true; }).map(function (x) { var y = sig ? signe(x.r) : D.regles[x.r]; return b('ap-l', (sig ? 'signe:' : 'regle:') + x.r, '<span><b>' + y.t + '</b><small>' + y.s + '</small></span><small>Revoir ›</small>'); }).join('') + '</div>' : '') +
+        b('principalb ap-v', 'test:' + q.k, 'Recommencer') + A.retour());
+    }
+    var x = q.l[q.i], t = texte(x.x.s, x.x.a), m = mots(t, x.x.d, x.x.n), w = t.split(' '), i = Math.max(0, m[0] - 3), f = Math.min(w.length, m[1] + 3), d = w.slice(0, i).join(' ').length + (i ? 1 : 0), fait = x.rep !== undefined, r = !sig && regle(x.r);
+    setTimeout(colorier, 0);
+    return A.page('Test', 'Question ' + (q.i + 1) + ' sur ' + q.l.length + ' · ' + esc(nomTest(q.k)), '<div class="ap-j"><i style="width:' + 100 * (q.i + (fait ? 1 : 0)) / q.l.length + '%"></i></div><div class="ap-c"><b>' + (sig ? 'Que veut dire le signe surligné ?' : 'Quelle règle sur la partie surlignée ?') + '</b>' +
+      (sig ? '<span class="tj-grand" dir="rtl" lang="ar">' + x.g + '</span>' : '') +
+      '<div class="tj-a tj-q' + (hafs() ? '' : ' wa') + '" dir="rtl" lang="ar" data-h=\'' + JSON.stringify([[x.x.d - d, x.x.n, 'z']]) + '\'>' + esc(w.slice(i, f).join(' ')) + '</div><small class="ap-centre">' + esc(nomS(x.x.s)) + ', verset ' + x.x.a + (f === w.length ? ' · fin du verset' : '') + '</small>' +
+      b('secondaire', hafs() ? 'j:' + x.x.s + ':' + x.x.a + ':' + i + ':' + (f - 1) : 'jw:' + x.x.w.slice(0, 3).join(':'), '▶ Écouter') + err() + '</div><div class="tj-rep">' + x.o.map(function (o) {
+        return b('tj-o' + (fait ? o[0] === x.r ? ' bon' : o[0] === x.rep ? ' non' : '' : ''), 'rep:' + o[0], '<span>' + o[1] + '</span><span>' + (fait ? o[0] === x.r ? '✓' : o[0] === x.rep ? '✕' : '' : '') + '</span>', fait ? ' disabled' : ''); }).join('') + '</div>' +
+      (fait ? '<div class="ap-c" id="tj-pq"><b>' + (x.rep === x.r ? 'Oui' : 'Non, c’est « ' + x.o.filter(function (o) { return o[0] === x.r; })[0][1] + ' »') + '</b><span>' + (sig ? x.p : hafs() && r.q ? r.q.replace(/§/g, '<b lang="ar">' + x.x.l + '</b>') : r.s) + '</span></div>' + b('principalb ap-v', 'suivante', q.i + 1 < q.l.length ? 'Question suivante' : 'Voir le résultat') : '') + A.retour());
+  }
+
+  /* ---------- s'enregistrer (en option) ---------- */
+  function motsDe(l, u) { return (l === 'warsh' ? D.texteWarsh[u.v.join(':')] : A.coran()[u.v[0] - 1][3][u.v[1] - 1][0]).split(' '); }
+  function vVoix() {
+    if (!S || !pret()) return vide('M’enregistrer');
+    var w = motsDe(S.l, S.u), res = S.e === 3 && S.res;
+    return A.page('M’enregistrer', (S.l === 'hafs' ? 'Hafs' : 'Warsh') + ' · ' + esc(nomS(S.u.v[0])) + ' · verset ' + S.u.v[1], '<div class="ap-c"><div class="ap-ar tj-voix' + (S.l === 'hafs' ? '' : ' wa') + '" id="ap-ar" dir="rtl" lang="ar" data-vs="' + S.u.v.join(':') + '">' + w.map(function (m, i) { return '<u class="' + (res ? res[i] ? 'bon' : 'non' : '') + '">' + esc(m) + '</u>'; }).join(' ') + '</div>' + b('secondaire', 'lui', '▶ Écouter le récitant') + (S.e === 3 ? '' : err()) + '</div>' + (S.e === 3 ? comparer() : seul()) + A.retour());
   }
   function seul() {
     var en = R && R.etat === 'on', att = R && R.etat !== 'on';
-    return '<div class="ap-c ap-micro"><b>' + (en ? 'Je t’écoute. Lis le verset.' : 'À toi : lis le verset, sans aide.') + '</b><span class="ap-chrono" id="ap-chrono">' + (en ? secondes((Date.now() - R.t0) / 1000) : '') + '</span>' +
+    return '<div class="ap-c ap-micro"><b>' + (en ? 'Je t’écoute. Lis le verset.' : 'À toi : lis le verset.') + '</b><span class="ap-chrono" id="ap-chrono">' + (en ? secondes((Date.now() - R.t0) / 1000) : '') + '</span>' +
       b('principalb ' + (en ? 'ap-stop' : 'ap-v'), en ? 'stop' : 'micro', en ? '■ J’ai fini' : att ? 'Un instant…' : '🎙 Commencer', att ? ' disabled' : '') +
-      (S.err ? '<div class="note">' + esc(S.err) + '</div>' : '') + '<small>L’iPhone te demandera d’utiliser le micro. L’enregistrement reste sur ton iPhone et s’efface quand tu quittes la leçon.</small></div>' +
-      b('secondaire', 'etape:3', S.moi ? 'Voir mon dernier essai' : 'Passer sans enregistrer');
+      (S.err ? '<div class="note">' + esc(S.err) + '</div>' : '') + '<small>L’iPhone te demandera d’utiliser le micro. L’enregistrement reste sur ton iPhone et s’efface quand tu quittes cet écran.</small></div>';
   }
   function onde(o) {
     if (!o) return '<span class="ap-o vide"></span>';
     return '<span class="ap-o" aria-hidden="true">' + o.map(function (x) { return '<i style="height:' + Math.max(6, Math.round(100 * x)) + '%"></i>'; }).join('') + '</span>';
   }
-  function comparer(L) {
-    var m = S.moi, d = S.lui, n = S.res ? S.res.filter(Boolean).length : 0, h = '';
-    if (m) {
-      var q = d && m.duree / d.duree;
-      h = '<div class="ap-c"><div class="ap-r">' + b('puce', 'lui', '▶ Lui') + onde(d && d.onde) + '<small>' + (d ? secondes(d.duree) : '') + '</small></div><div class="ap-r">' + b('puce', 'moi', '▶ Moi') + onde(m.onde) + '<small>' + secondes(m.duree) + '</small></div>' +
-        (q ? '<span>' + (q < 0.7 ? 'Tu as lu plus vite que lui. Prends ton temps.' : q > 1.5 ? 'Tu as lu plus lentement que lui.' : 'Ton rythme est proche du sien.') + '</span>' : '') +
-        (S.res ? '<div class="ap-r"><span>Mots reconnus</span><b class="' + (n === S.res.length ? 'ap-bon' : 'ap-non') + '">' + n + ' sur ' + S.res.length + '</b></div>' + (n < S.res.length ? '<small>En orange : les mots que la machine n’a pas reconnus. Réécoute-les.</small>' : '')
-          : A.acces() ? b('secondaire', 'verifier', S.envoi ? 'Vérification…' : 'Vérifier les mots', S.envoi ? ' disabled' : '') : '<small>Pour vérifier les mots, relie d’abord cet appareil (Réglages).</small>') +
-        '<div class="note" id="ap-err"' + (S.err ? '' : ' hidden') + '>' + esc(S.err || '') + '</div>' + b('secondaire', 'refaire', '🎙 Recommencer') +
-        '<small>BLESS vérifie les mots et la durée, pas les règles. Il peut se tromper. « Vérifier les mots » envoie ton enregistrement sur internet pour qu’une machine l’écoute, seulement quand tu appuies.</small></div>';
-    } else h = '<div class="ap-c"><span>Tu n’as pas enregistré ta voix pour ce verset.</span>' + b('secondaire', 'refaire', '🎙 M’enregistrer') + '</div>';
-    h += '<div class="ap-c"><b>À toi de juger</b>' + L.x.map(function (x, i) { return '<div class="ap-r"><span>' + x + '</span>' + b('puce' + (S.juge[i] ? ' fait' : ''), 'juge:' + i, S.juge[i] ? 'Oui ✓' : 'Pas encore', ' aria-pressed="' + !!S.juge[i] + '"') + '</div>'; }).join('') + '</div>';
-    if (S.i + 1 < L.v.length) return h + b('principalb ap-v', 'suivant', 'Verset suivant');
-    return h + b('principalb ap-v', 'fini', 'Leçon acquise') + b('secondaire', 'demain', 'À revoir demain');
+  function comparer() {
+    var m = S.moi, d = S.lui, n = S.res ? S.res.filter(Boolean).length : 0, q = m && d && m.duree / d.duree;
+    if (!m) return seul();
+    return '<div class="ap-c"><div class="ap-r">' + b('puce', 'lui', '▶ Lui') + onde(d && d.onde) + '<small>' + (d ? secondes(d.duree) : '') + '</small></div><div class="ap-r">' + b('puce', 'moi', '▶ Moi') + onde(m.onde) + '<small>' + secondes(m.duree) + '</small></div>' +
+      (q ? '<span>' + (q < 0.7 ? 'Tu as lu plus vite que lui.' : q > 1.5 ? 'Tu as lu plus lentement que lui.' : 'Ton rythme est proche du sien.') + '</span>' : '') +
+      (S.res ? '<div class="ap-r"><span>Mots reconnus</span><b class="' + (n === S.res.length ? 'ap-bon' : 'ap-non') + '">' + n + ' sur ' + S.res.length + '</b></div>' + (n < S.res.length ? '<small>En orange : les mots que la machine n’a pas reconnus.</small>' : '')
+        : A.acces() ? b('secondaire', 'verifier', S.envoi ? 'Vérification…' : 'Vérifier les mots', S.envoi ? ' disabled' : '') : '<small>Pour vérifier les mots, relie d’abord cet appareil (Réglages).</small>') +
+      '<div class="note" id="ap-err"' + (S.err ? '' : ' hidden') + '>' + esc(S.err || '') + '</div>' + b('secondaire', 'refaire', '🎙 Recommencer') +
+      '<small>BLESS vérifie les mots et la durée, pas les règles de tajwid. « Vérifier les mots » envoie ton enregistrement sur internet, seulement quand tu appuies.</small></div>';
   }
 
   /* ---------- le son ---------- */
+  function sources(l, u) {
+    if (l === 'hafs') return [{ url: SON + 'Husary_Muallim_128kbps/' + f3(u.v[0]) + f3(u.v[1]) + '.mp3', de: 0, v: u.v }];
+    var q = RECIT[T().rec];
+    return [{ url: SON + q.d + f3(u.v[0]) + f3(q.n === 'warsh' ? u.v[1] : u.h) + '.mp3', de: 0, v: u.v }];
+  }
   function lecteurSon() {
     if (el) return el;
     el = document.createElement('audio'); el.preload = 'auto';
@@ -148,17 +318,17 @@ var Tartil = (function () {
     el.addEventListener('error', function () { if (P && el.getAttribute('src')) panne(); });
     return el;
   }
-  function joue() { return !!(P && !P.pause); }
-  function tour() { return P && P.genre === 'verset' ? 'écoute ' + P.tour + ' sur ' + P.n : ''; }
-  /* o = { genre, l: [{ url, de, a }], n, v, montre(piste, t), etat() } */
+  function joue() { return !!(P && !P.pause && P.genre === 'suite'); }
+  /* o = { genre, l: [{ url, de, a, v }], v } */
   function lancer(o) {
     arreter(); A.silence();
-    P = o; P.i = 0; P.tour = 1; P.pause = false; P.pret = false;
+    P = o; P.i = 0; P.pause = false; P.pret = false;
     piste(); clearInterval(tic); tic = setInterval(suivre, 50); maj();
   }
   function piste() {
     var e = lecteurSon(), x = P.l[P.i], moi = P;
-    P.pret = false;
+    P.pret = false; x.rep = S || !x.v ? null : reperes(x.v[0], x.v[1]);
+    if (S && S.l === 'hafs' && x.v) x.rep = reperes(x.v[0], x.v[1]);
     if (e.getAttribute('src') !== x.url) e.src = x.url;
     var aller = function () {
       if (P !== moi) return;
@@ -173,49 +343,38 @@ var Tartil = (function () {
     var moi = P, p = lecteurSon().play();
     if (p && p.catch) p.catch(function (e) { if (P === moi && !P.pause && !(e && e.name === 'AbortError')) panne(); });
   }
-  function bout() {
-    if (!P || P.pause) return;
-    if (++P.i < P.l.length) return piste();
-    P.i = 0;
-    if (++P.tour <= P.n) { maj(); return piste(); }
-    arreter(); maj();
-  }
+  function bout() { if (!P || P.pause) return; if (++P.i < P.l.length) return piste(); arreter(); maj(); }
   function suivre() {
     if (!P || P.pause || !P.pret) return;
     var x = P.l[P.i], t = el.currentTime;
     if (x.a && t >= x.a) { el.pause(); return bout(); }
-    var i = document.getElementById('ap-av');
-    if (i && P.genre === 'verset') { var d = (el.duration || 0) - (x.de || 0); i.style.width = d > 0 ? Math.min(100, 100 * (P.i + (t - (x.de || 0)) / d) / P.l.length) + '%' : 0; }
-    montrer(t);
+    allumer(x, t);
   }
-  /* Le mot dit (Hafs), ou tout le verset (Warsh : pas de repères par mot). */
-  function montrer(t) {
-    var z = document.getElementById('ap-ar'), on = -1;
-    if (!z || !S) return;
-    if (P && P.genre === 'moi') return;
-    if (S.l === 'warsh') { z.classList.toggle('on', !!P); return; }
-    if (P) { D.reperes[unite().v.join(':')].forEach(function (r, i) { if (t * 1000 >= r[0] && t * 1000 < r[1] + 10) on = i; }); if (P.mot !== undefined && on >= 0) on = Math.min(on, P.fin); }
-    z.querySelectorAll('u').forEach(function (u, i) { u.classList.toggle('on', i === on); });
+  function eteindre() { document.querySelectorAll('u.on').forEach(function (u) { u.classList.remove('on'); }); }
+  function allumer(x, t) {   /* le mot dit s'allume dans le texte */
+    var z = x.v && document.querySelector('[data-vs="' + x.v.join(':') + '"]'), on = -1;
+    if (!z || !x.rep || P.genre === 'moi') return;
+    x.rep.forEach(function (r, i) { if (t >= r[0] && t < r[1] + 0.02) on = i; });
+    var u = z.querySelectorAll('u'), k = u[on]; if (k && k.classList.contains('on')) return;
+    eteindre(); if (!k) return; k.classList.add('on');
+    if (P.genre === 'suite' && !N.f) { var q = k.getBoundingClientRect(); if (q.bottom > innerHeight - 120 || q.top < 60) k.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
   function arreter() {
     clearInterval(tic); tic = 0; P = null;
     if (el) el.pause();
-    if (S) montrer(0);
-    document.querySelectorAll('.ap-l.on').forEach(function (x) { x.classList.remove('on'); });
+    eteindre();
+    document.querySelectorAll('.tj-l.on').forEach(function (x) { x.classList.remove('on'); });
   }
-  function maj() {
-    var x = document.getElementById('ap-jouer'), y = document.getElementById('ap-tour'), i = document.getElementById('ap-av');
-    if (x) x.textContent = joue() ? '❚❚ Pause' : '▶ Écouter';
-    if (y) y.textContent = tour();
-    if (i && !P) i.style.width = 0;
-  }
+  function maj() { var x = document.getElementById('ap-jouer'); if (x) x.textContent = joue() ? '❚❚ Pause' : '▶ Écouter'; }
   function dire(m) { var x = document.getElementById('ap-err'); if (x) { x.textContent = m || ''; x.hidden = !m; } }
   function panne() { arreter(); maj(); dire(ERREUR_SON); }
-  function ecouterVerset() { var t = T(); dire(''); lancer({ genre: 'verset', l: sources(S.l, unite()), n: t.n, v: t.v }); }
-  function ecouterMots(v, i, j, vit) {
-    var r = D.reperes[v.join(':')]; dire('');
-    lancer({ genre: 'mot', l: [{ url: sources('hafs', { v: v })[0].url, de: r[i][0] / 1000, a: r[j][1] / 1000 }], n: 1, v: vit, mot: i, fin: j });
+  function jouerMots(v) {
+    var q = v.split(':').map(Number), x = sources('hafs', { v: [q[0], q[1]] })[0], r = reperes(q[0], q[1]), deja = P && P.cle === v; dire('');
+    if (deja) { arreter(); return maj(); }
+    if (r && r[q[3]]) { x.de = Math.max(0, r[q[2]][0] - 0.03); if (q[3] < r.length - 1) x.a = r[q[3]][1] + 0.03; }
+    lancer({ genre: 'mot', cle: v, l: [x], v: T().v }); marquer('j:' + v);
   }
+  function marquer(k) { var x = document.querySelector('.tj-l[data-l="' + k + '"]'); if (x) x.classList.add('on'); }
 
   /* ---------- la voix ---------- */
   function session(x) { try { if (navigator.audioSession) navigator.audioSession.type = x; } catch (e) { /* ancien iPhone */ } }
@@ -266,10 +425,10 @@ var Tartil = (function () {
     return { duree: (z - d + 1) * pas / 16000, onde: o };
   }
   function mesurerLui() {
-    var s = S, i = S.i, l = sources(S.l, unite());
+    var s = S, l = sources(S.l, S.u);
     if (S.lui) return;
     Promise.all(l.map(function (x) { return fetch(x.url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (z) { return Versets._.son(z, 0); }).then(function (u) { return mesurer(u, x.de); }); })).then(function (m) {
-      if (S !== s || S.i !== i || m.indexOf(null) >= 0) return;
+      if (S !== s || m.indexOf(null) >= 0) return;
       var d = 0, o = []; m.forEach(function (x) { d += x.duree; o = o.concat(x.onde); });
       S.lui = { duree: d, onde: o.filter(function (x, k) { return k % m.length === 0; }) };
       if (S.e === 3 && A.vue() === 'tartil') A.render();
@@ -303,7 +462,7 @@ var Tartil = (function () {
     var s = S, m = S.moi; S.envoi = true; S.err = null; A.render();
     A.envoyer(Versets._.b64(Versets._.wav(m.son))).then(function (l) {
       if (S !== s || S.moi !== m) return;
-      S.res = reconnus(motsDe(S.l, unite()), l.map(function (x) { return x[0]; }).join(' ').split(/\s+/));
+      S.res = reconnus(motsDe(S.l, S.u), l.map(function (x) { return x[0]; }).join(' ').split(/\s+/));
     }).catch(function (e) {
       if (S !== s || S.moi !== m) return;
       var c = e && e.code;
@@ -312,51 +471,66 @@ var Tartil = (function () {
   }
 
   /* ---------- les boutons ---------- */
-  function nettoyer() { annuler(); arreter(); oublierVoix(); if (window.CSS && CSS.highlights) CSS.highlights.delete('tartil'); }
-  function poser(i) { nettoyer(); S = { l: S.l, id: S.id, i: i, e: 0, juge: [] }; A.render(); window.scrollTo(0, 0); }
-  function finir(acquis) {
-    var t = T(), l = S.l, id = S.id;
-    t.f[l] = t.f[l].filter(function (x) { return x !== id; }); delete t.r[l][id];
-    if (acquis) t.f[l].push(id); else t.r[l][id] = A.demain();
-    A.save(); A.sortir();
-  }
+  function nettoyer() { annuler(); arreter(); oublierVoix(); N.f = null; if (window.CSS && CSS.highlights) ['v', 'p', 'g', 'b', 'r', 'o', 'n', 'm', 'z'].forEach(function (c) { CSS.highlights.delete('tj-' + c); }); }
+  function haut() { window.scrollTo(0, 0); }
+  function aller(vue) { if (A.vue() === vue) { arreter(); A.render(); haut(); } else A.ouvrir(vue); }
+  function ouvrirS(s, a) { N.sourate = s; N.f = null; N.vers = a || 0; N.partie = 0; if (a) parties(s).forEach(function (p, i) { if (a >= p[0] && a <= p[1]) N.partie = i; }); aller('tartilsourate'); }
+  function choix() { var x = document.getElementById('tj-s'); return x ? +x.value : 0; }
   var FAIRE = {
     lecture: function (v) { T().l = v === 'warsh' ? 'warsh' : 'hafs'; A.save(); A.render(); },
-    ouvrir: function (id) { var l = T().l; if (!lecon(l, id)) return; S = { l: l, id: id, i: 0, e: 0, juge: [] }; A.ouvrir('tartil'); },
-    regles: function () { A.ouvrir('tartilregles'); },
-    regle: function (i) {
-      var l = T().l, r = D.regles[l][+i], x = document.getElementById('ap-regle-' + i), deja = P && x && x.classList.contains('on');
-      if (deja) return arreter();
-      if (l === 'hafs') ecouterMots(r[2], r[3], r[3] + r[4] - 1, 0.75);
-      else { dire(''); lancer({ genre: 'regle', l: sources('warsh', { w: [r[2]], h: r[5] }), n: 1, v: 0.75 }); }
-      if (x) x.classList.add('on');
+    onglet: function (o) { T().o = o; A.save(); A.render(); },
+    chap: function (id) { N.chap = id; aller('tartilchap'); },
+    regle: function (id) { N.regle = id; N.lettre = ''; N.nb = 0; N.mode = 'choisis'; aller('tartilregle'); },
+    signe: function (id) { N.signe = id; N.nb = 0; aller('tartilsigne'); },
+    filtre: function (x) { arreter(); N.lettre = N.lettre === x ? '' : x; N.nb = 0; A.render(); },
+    mode: function (x) { arreter(); N.mode = x; N.nb = 0; A.render(); },
+    plus: function () { N.nb = (N.nb || (A.vue() === 'tartilsigne' ? 8 : 20)) + 20; A.render(); },
+    ajoute: function () { var s = choix(); if (s && T().s.indexOf(s) < 0) { T().s.push(s); A.save(); } A.render(); },
+    apprends: function (s) { if (T().s.indexOf(+s) < 0) T().s.push(+s); A.save(); A.render(); },
+    oublie: function (s) { var t = T(); t.s = t.s.filter(function (x) { return x !== +s; }); A.save(); A.render(); },
+    ouvre: function () { var s = choix(); if (s) ouvrirS(s); },
+    sourate: function (s) { ouvrirS(+s); },
+    verset: function (v) { v = v.split(':'); ouvrirS(+v[0], +v[1]); },
+    partie: function (i) { arreter(); N.partie = Math.max(0, +i); N.f = null; A.render(); haut(); },
+    couleur: function (c) { var t = T(); if (t.z[c]) delete t.z[c]; else t.z[c] = 1; A.save(); A.render(); },
+    mot: function (v) { v = v.split(':'); toucher(+v[0], +v[1]); },
+    autre: function (i) { N.f.i = +i; fiche(); },
+    ferme: function () { N.f = null; fiche(); },
+    j: jouerMots,
+    jw: function (v) { var q = v.split(':').map(Number), deja = P && P.cle === v; dire(''); if (deja) return arreter(); lancer({ genre: 'mot', cle: v, l: sources('warsh', { v: [q[0], q[1]], h: q[2] }), v: T().v }); marquer('jw:' + v); },
+    versetj: function (a) {
+      if (P && P.genre === 'suite' && (P.a === +a || +a === parties(N.sourate)[N.partie || 0][0])) { P.pause = !P.pause; if (P.pause) el.pause(); else { A.silence(); demarrer(); } return maj(); }
+      var s = N.sourate, p = parties(s)[N.partie || 0], l = []; dire(''); if (N.f) { N.f = null; fiche(); }
+      for (var i = +a; i <= p[1]; i++) l.push(sources('hafs', { v: [s, i] })[0]);
+      lancer({ genre: 'suite', a: +a, l: l, v: T().v });
     },
-    etape: function (k) { k = +k; annuler(); arreter(); S.err = null; S.e = Math.max(0, Math.min(3, k)); A.render(); window.scrollTo(0, 0); },
-    jouer: function () {
-      if (P && P.genre === 'verset') { P.pause = !P.pause; if (P.pause) el.pause(); else { A.silence(); demarrer(); } return maj(); }
-      ecouterVerset();
+    vitesse: function () { var t = T(), x = document.querySelector('[data-arg="vitesse"]'); t.v = VITESSES[(VITESSES.indexOf(t.v) + 1) % 3]; if (P && el) { P.v = t.v; el.playbackRate = t.v; } A.save(); if (x) x.textContent = 'Vitesse ' + virgule(t.v); },
+    recitant: function (k) { if (!RECIT[k]) return; arreter(); T().rec = k; A.save(); A.render(); },
+    test: function (k) { N.q = { k: k, i: 0, l: preparer(k) }; aller('tartiltest'); },
+    rep: function (r) {
+      var q = N.q, x = q && q.l[q.i], t = T(); if (!x || x.rep !== undefined) return;
+      x.rep = r;
+      if (q.k !== 'signes') { var a = t.a[t.l] || (t.a[t.l] = {}); if (r === x.r) delete a[x.r]; else a[x.r] = 1; }
+      if (q.i === q.l.length - 1) { var n = q.l.filter(function (y) { return y.rep === y.r; }).length, k = t.l + ':' + q.k; n = Math.round(10 * n / q.l.length); if (!(t.q[k] >= n)) t.q[k] = n; }
+      A.save(); A.render(); var z = document.getElementById('tj-pq'); if (z && z.getBoundingClientRect().bottom > innerHeight) z.scrollIntoView({ block: 'center' });
     },
-    debut: ecouterVerset,
-    cemot: function () { var u = unite(); ecouterMots(u.v, u.k[0], u.k[u.k[1] === u.k[0] + 1 ? 1 : 0], T().v); },
-    mot: function (i) { ecouterMots(unite().v, +i, +i, T().v); },
-    vitesse: function () { var t = T(); t.v = VITESSES[(VITESSES.indexOf(t.v) + 1) % 3]; if (P && el) { P.v = t.v; el.playbackRate = t.v; } A.save(); A.render(); },
-    fois: function () { var t = T(); t.n = FOIS[(FOIS.indexOf(t.n) + 1) % 3]; if (P && P.genre === 'verset') P.n = Math.max(t.n, P.tour); A.save(); A.render(); },
-    recitant: function (k) { if (!RECIT[k]) return; arreter(); T().rec = k; S.lui = null; A.save(); A.render(); },
+    suivante: function () { arreter(); N.q.i++; A.render(); haut(); },
+    voix: function (v) { var q = v.split(':').map(Number); S = { l: T().l, u: { v: [q[0], q[1]], h: q[2] }, e: 2 }; A.ouvrir('tartil'); },
     micro: enregistrer,
     stop: stop,
-    refaire: function () { arreter(); S.err = null; S.e = 2; A.render(); window.scrollTo(0, 0); },
-    lui: function () { dire(''); lancer({ genre: 'lui', l: sources(S.l, unite()), n: 1, v: 1 }); },
-    moi: function () { if (S.moi) lancer({ genre: 'moi', l: [{ url: S.moi.url, de: 0 }], n: 1, v: 1 }); },
-    verifier: verifier,
-    juge: function (i) { S.juge[i] = !S.juge[i]; A.render(); },
-    suivant: function () { poser(S.i + 1); },
-    fini: function () { finir(true); },
-    demain: function () { finir(false); }
+    refaire: function () { arreter(); S.err = null; S.e = 2; A.render(); haut(); },
+    lui: function () { dire(''); lancer({ genre: 'lui', l: sources(S.l, S.u), v: 1 }); },
+    moi: function () { if (S.moi) lancer({ genre: 'moi', l: [{ url: S.moi.url, de: 0 }], v: 1 }); },
+    verifier: verifier
   };
   function agir(arg) { var i = String(arg || '').indexOf(':'), k = i < 0 ? arg : arg.slice(0, i); if (FAIRE[k]) FAIRE[k](i < 0 ? undefined : arg.slice(i + 1)); }
 
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden && R) stop(); });
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () { if (document.hidden && R) stop(); });
+    document.addEventListener('click', function (e) { if (e.clientX || e.clientY) ici = { x: e.clientX, y: e.clientY }; }, true);
+    document.addEventListener('change', function (e) { if (e.target && e.target.id === 'tj-p') FAIRE.partie(e.target.value); });
+  }
 
-  return { relier: function (x) { A = x; }, parcours: parcours, vLecon: vLecon, vRegles: vRegles, agir: agir, quitter: nettoyer, _: { reconnus: reconnus, mesurer: mesurer, sources: sources, etat: function () { return { S: S, P: P, R: R, el: el }; } } };
+  return { relier: function (x) { A = x; }, onglet: onglet, vues: { tartil: vVoix, tartilchap: vChap, tartilregle: vRegle, tartilsigne: vSigne, tartilsourate: vSourate, tartiltest: vTest }, agir: agir, quitter: nettoyer, _: { reconnus: reconnus, mesurer: mesurer, sources: sources, preparer: preparer, reperes: reperes, etat: function () { return { S: S, P: P, R: R, el: el, N: N, REP: REP }; } } };
 })();
 if (typeof module !== 'undefined') module.exports = Tartil;
