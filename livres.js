@@ -27,6 +27,15 @@ var Livres = (function () {
   }
   function versJpeg(canvas) { return new Promise(function (oui) { canvas.toBlob(function (b) { oui(b); }, 'image/jpeg', 0.82); }); }
 
+  /* epub.js ne finit jamais book.ready si le fichier est abîmé : on écoute son échec, avec une limite de temps. */
+  function epubPret(book) {
+    return new Promise(function (oui, non) {
+      var guet = setTimeout(rate, 30000);
+      function rate() { clearTimeout(guet); var e = new Error('EPUB abîmé'); e.abime = true; non(e); }
+      book.on('openFailed', rate);
+      book.ready.then(function () { clearTimeout(guet); oui(); }, rate);
+    });
+  }
   /* Titre, auteur, nombre de pages et couverture, quand le fichier les donne. */
   function auteurPropre(a) { a = String(a || '').trim(); return /^(anonymous|unknown|inconnu|auteur|author|admin|user|utilisateur|\(?null\)?)$/i.test(a) ? '' : a; }
   function finPdf(doc) { try { if (doc && doc.loadingTask) doc.loadingTask.destroy(); else if (doc && doc.destroy) doc.destroy(); } catch (e) { /* rien */ } }
@@ -50,7 +59,7 @@ var Livres = (function () {
     }
     return chargerEpub().then(function () { return blob.arrayBuffer(); }).then(function (b) {
       var book = window.ePub(b);
-      return book.ready.then(function () {
+      return epubPret(book).then(function () {
         return book.loaded.metadata.then(function (md) {
           return book.coverUrl().then(function (u) { return u ? fetch(u).then(function (r) { return r.blob(); }) : null; }).catch(function () { return null; }).then(function (couv) {
             return { titre: String(md.title || '').trim(), auteur: auteurPropre(md.creator), couverture: couv };
@@ -928,7 +937,7 @@ var Livres = (function () {
         if (x < w * 0.2) precedent(); else if (x > w * 0.8) suivant();
       });
       rend.on('keyup', function (e) { if (e.key === 'ArrowRight') suivant(); if (e.key === 'ArrowLeft') precedent(); if (e.key === 'Escape') { if (cal.classList.contains('lv-plein')) plein(false); } });
-      return book.ready.then(function () {
+      return epubPret(book).then(function () {
         if (fini) throw new Error('ferme');
         book.spine.hooks.content.register(habits); peser();
         return rend.display(cfiNow || undefined).catch(function () { return rend.display(); });

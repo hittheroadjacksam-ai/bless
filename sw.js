@@ -1,16 +1,27 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-79';
+const VERSION = 'mc-80';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
+/* Outils des livres et extraits de voix : gardés à part, sinon il faudrait internet pour rouvrir un livre après chaque mise à jour. Changer ce nom si vendor/livres change. */
+const LIVRES = 'bless-outils-livres-1';
 const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data.js', 'adhan.js', 'priere.js', 'son/adhan-azeez.mp3', 'live.js', 'pdf.js', 'sons.js', 'radio.js', 'synchro.js', 'voix-catalogue.js', 'voix.js', 'voix-moteur.js', 'voix-super.js', 'livres.js', 'videos.js', 'versets.js', 'paroles.js', 'tajwid.js', 'apprendre-data.js', 'apprendre.js', 'coran/coran.json', 'vendor/html2canvas.min.js', 'app.js', 'manifest.webmanifest',
   'img/photo0.jpg', 'img/meteo/jour-brouillard.webp', 'img/meteo/jour-neige.webp', 'img/meteo/jour-nuages.webp', 'img/meteo/jour-orage.webp', 'img/meteo/jour-pluie.webp', 'img/meteo/jour-soleil.webp', 'img/meteo/lune.webp', 'img/meteo/nuit-brouillard.webp', 'img/meteo/nuit-neige.webp', 'img/meteo/nuit-nuages.webp', 'img/meteo/nuit-orage.webp', 'img/meteo/nuit-pluie.webp', 'img/meteo/nuit-soleil.webp', 'img/meteo/soir.webp', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/warsh-kfgqpc-10.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  /* La nouvelle version attend le geste « Actualiser ». Exception : la toute première fois, et en venant d'une app d'avant mc-80, qui ne sait pas la réveiller. */
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => caches.has(LIVRES)).then((sait) => sait ? null : self.skipWaiting()));
 });
+self.addEventListener('message', (e) => { if (e.data && e.data.prendre) self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== MOTEUR).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => {
+    const vieux = ks.filter((k) => /^mc-/.test(k) && k !== VERSION);
+    return caches.open(LIVRES).then((l) => Promise.all(vieux.map((k) => recuperer(k, l)))).then(() => Promise.all(ks.filter((k) => k !== VERSION && k !== MOTEUR && k !== LIVRES).map((k) => caches.delete(k))));
+  }).then(() => self.clients.claim()));
 });
+/* Reprend les outils des livres rangés dans le cache d'une ancienne version. */
+function recuperer(nom, l) {
+  return caches.open(nom).then((c) => c.keys().then((rs) => Promise.all(rs.filter((r) => /\/(vendor\/livres|voix-extraits)\//.test(r.url)).map((r) => c.match(r).then((x) => x && l.put(r, x)))))).catch(() => {});
+}
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   const plage = e.request.headers.get('range');
@@ -19,7 +30,7 @@ self.addEventListener('fetch', (e) => {
   const chemin = new URL(e.request.url).pathname, voix = chemin.indexOf('/vendor/voix/') >= 0;
   if (voix || chemin.indexOf('/vendor/livres/') >= 0 || chemin.indexOf('/voix-extraits/') >= 0) {
     e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((rep) => {
-      if (rep.ok) { const c = rep.clone(); caches.open(voix ? MOTEUR : VERSION).then((k) => k.put(e.request, c)); }
+      if (rep.ok) { const c = rep.clone(); caches.open(voix ? MOTEUR : LIVRES).then((k) => k.put(e.request, c)); }
       return rep;
     })));
     return;

@@ -385,7 +385,31 @@
       traitement: Array.isArray(b.traitement) ? b.traitement.filter(function (d) { return d && d.date && typeof d.parJour === 'number'; }) : [],
       unites: b.unites && typeof b.unites === 'object' ? b.unites : {}, medId: b.medId === undefined ? null : b.medId, nom: typeof b.nom === 'string' ? b.nom : '' };
   }
-  var api = { BIO: BIO, bioParam: bioParam, lireNombre: lireNombre, familleUnite: familleUnite, bioPreparer: bioPreparer, bioEnregistrer: bioEnregistrer, bioTriees: bioTriees,
+  /* ---------- mc-80 : cours (MASI, or, Brent) ---------- */
+  function coursBon(x) { return !!(x && typeof x.v === 'number' && isFinite(x.v) && x.v > 0 && (x.pct == null || (typeof x.pct === 'number' && isFinite(x.pct)))); }
+  /* La nouvelle réponse remplace l'ancienne, sauf pour un cours manquant ou faux : l'ancien reste, marqué « cache ». Rien de bon : null. */
+  function coursFusion(avant, neuf, now) {
+    var r = { at: neuf && neuf.at, _recu: now }, bon = 0;
+    ['masi', 'or', 'brent'].forEach(function (id) {
+      var n = neuf && neuf[id], a = avant && avant[id];
+      if (coursBon(n)) { r[id] = n; bon++; } else if (coursBon(a)) r[id] = Object.assign({}, a, { cache: true });
+    });
+    return bon ? r : null;
+  }
+  /* '' = bon ; 'ferme' = dernière clôture ; 'vieux' = ancienne donnée. */
+  function coursEtat(id, x, now, seance, coupe) {
+    var t = (x && x.t) || 0, d = new Date(now), j = d.getUTCDay(), h = d.getUTCHours();
+    var ferme = (x && x.ferme) || (id === 'masi' ? !seance : j === 6 || (j === 0 && h < 23) || (j === 5 && h >= 22));
+    if (coupe) return 'vieux';
+    if (ferme && !(x && x.cache)) return 'ferme';
+    return !t || (x && (x.cache || x.panne || x.ancien)) || now - t > 30 * 60000 ? 'vieux' : '';
+  }
+  function coursSource(x) {
+    if (!x || !x.src) return '';
+    var type = { comptant: 'prix au comptant', cfd: 'cours continu (CFD)', terme: 'contrat à terme' }[x.type];
+    return (x.src === 'Bourse' ? 'Bourse de Casablanca' : x.src) + (type ? ' · ' + type : '') + (typeof x.differe === 'number' ? ' · différé ' + x.differe + ' min' : '');
+  }
+  var api = { coursFusion: coursFusion, coursEtat: coursEtat, coursSource: coursSource, BIO: BIO, bioParam: bioParam, lireNombre: lireNombre, familleUnite: familleUnite, bioPreparer: bioPreparer, bioEnregistrer: bioEnregistrer, bioTriees: bioTriees,
     bioSerie: bioSerie, bioCourbe: bioCourbe, bioHors: bioHors, bioComparer: bioComparer, bioDoses: bioDoses, doseLe: doseLe, periodePreparer: periodePreparer, heureMoyenne: heureMoyenne, bioMedDefaut: bioMedDefaut, bioVide: bioVide, bioNormaliser: bioNormaliser,
     bourseFermee: bourseFermee, seanceVoisine: seanceVoisine, RAPPELS: RAPPELS, rappelsPrises: rappelsPrises, normNom: normNom, docsTries: docsTries, docsGroupes: docsGroupes, docsFiltrer: docsFiltrer, feries: feries, ecart: ecart, vide: vide, copier: copier, aRestaurer: aRestaurer, rappelCopie: rappelCopie, annulable: annulable, SLOTS: SLOTS, stock: stock, since: since, dayKey: dayKey, placer: placer, hierSoir: hierSoir, addDays: addDays, slotOf: slotOf, doseAt: doseAt, expected: expected, entryFor: entryFor, record: record, recap: recap, rollTasks: rollTasks };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

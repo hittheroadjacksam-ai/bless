@@ -363,6 +363,29 @@
     var b = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4));
     return Uint8Array.from(b, function (c) { return c.charCodeAt(0); });
   }
+  /* La clé publique du facteur : lue chez lui, celle d'ici sert de secours. La clé privée n'est jamais dans l'app. */
+  var cleLue = ''; // déjà lue : l'appui sur « Renouveler » n'attend pas le réseau (l'iPhone exige un appui tout récent)
+  function clePush() {
+    return fetch(FACTEUR + 'cle-push', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (r) { return (cleLue = /^B[\w-]{86}$/.test(r.k || '') ? r.k : PUBLIQUE); });
+  }
+  function cleDe(sub) {
+    var k = sub && sub.options && sub.options.applicationServerKey;
+    return k ? btoa(String.fromCharCode.apply(null, new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : (state.notif && state.notif.k) || PUBLIQUE;
+  }
+  /* Le facteur a changé de clé, ou l'abonnement a disparu ? On le dit, sans rien toucher : c'est l'utilisateur qui renouvelle. */
+  var clePushAt = 0;
+  function verifierClePush() {
+    var n = state.notif;
+    if (!FACTEUR || !n || !n.on || !navigator.serviceWorker || Date.now() - clePushAt < 30 * 60000) return;
+    clePushAt = Date.now();
+    Promise.all([clePush(), navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); })]).then(function (x) {
+      var v = !x[1] || cleDe(x[1]) !== x[0];
+      if (v !== !!ui.clePerimee) { ui.clePerimee = v; redessiner(); }
+    }).catch(function () { clePushAt = 0; });
+  }
+  function bandeCle() {
+    return ui.clePerimee ? '<div class="note alerte avec-bouton"><span>Les notifications n’arrivent plus sur cet appareil. Un appui suffit.</span><button class="pilule" data-act="renouvelernotif">Renouveler les notifications</button></div>' : '';
+  }
   /* Ce que le facteur devra envoyer dans les 7 prochains jours. */
   function aEnvoyer(now) {
     var n = state.notif, c = n.choix, items = [], l = lieu(), j0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
@@ -462,19 +485,26 @@
   }
   window.BLESS_ESSAI = { aEnvoyer: function (now) { var n = state.notif; state.notif = n || { choix: { salat: true, medoc: true, ayah: true }, graine: 1 }; var r = aEnvoyer(now); state.notif = n; return r; } };
   function activerNotif() {
+    var k = PUBLIQUE;
     if (!installee()) { ui.msg = { text: 'Ouvre BLESS depuis son icône sur l’écran d’accueil, puis réessaie.' }; return render(); }
     if (!('PushManager' in window) || !window.Notification) { ui.msg = { text: 'Cet iPhone ne permet pas les notifications (iOS 16.4 ou plus récent requis).' }; return render(); }
     if (!FACTEUR) { ui.msg = { text: 'Le facteur n’est pas encore installé.' }; return render(); }
     ui.msg = { text: 'Un instant…' }; render();
     Notification.requestPermission().then(function (p) {
       if (p !== 'granted') throw new Error('refus');
-      return navigator.serviceWorker.ready;
-    }).then(function (r) {
-      return r.pushManager.getSubscription().then(function (s) { return s || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deb64u(PUBLIQUE) }); });
+      return Promise.all([navigator.serviceWorker.ready, ui.clePerimee && cleLue ? cleLue : clePush().catch(function () { return PUBLIQUE; })]);
+    }).then(function (x) {
+      var r = x[0]; k = x[1];
+      return r.pushManager.getSubscription().then(function (s) {
+        if (s && cleDe(s) === k) return s;
+        /* Abonnement fait avec une ancienne clé : le téléphone refuse d'en changer, il faut le retirer puis le refaire. */
+        return (s ? s.unsubscribe() : Promise.resolve()).then(function () { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deb64u(k) }); });
+      });
     }).then(function (sub) {
       var n = state.notif || {};
       state.notif = { on: true, id: n.id || auHasard(), cle: n.cle || auHasard(), graine: n.graine || Math.floor(Math.random() * 1000),
-        choix: n.choix || { salat: true, medoc: false, ayah: true }, empreinte: null, at: 0 };
+        choix: n.choix || { salat: true, medoc: false, ayah: true }, empreinte: null, at: 0, k: k };
+      ui.clePerimee = false;
       return synchroniser(true, sub, true);
     }).then(function (r) {
       ui.msg = { text: r && r.ok ? 'C’est prêt : une notification d’essai arrive.' : (state.notif.erreur || 'Le facteur ne répond pas.') };
@@ -493,7 +523,7 @@
   }
   function blocNotif() {
     var n = state.notif, on = !!(n && n.on);
-    return '<h2>Notifications</h2>' +
+    return '<h2>Notifications</h2>' + bandeCle() +
       (on ? CHOIX.filter(function (x) { return marchesOn() || ['masi', 'semaine', 'fao', 'marches', 'news'].indexOf(x[0]) < 0; }).map(function (x) {
         return '<button class="ligne" data-act="choixnotif" data-arg="' + x[0] + '" aria-pressed="' + choisi(x[0]) + '"><span>' + x[1] + '</span><b>' + (choisi(x[0]) ? 'Oui' : 'Non') + '</b></button>';
       }).join('') + '<button class="ligne" data-act="voir" data-arg="rappels"><span>Rappels de prise</span><b>' + (state.rappels.on || choisi('medoc') ? 'Oui' : 'Non') + ' ›</b></button>' +
@@ -749,6 +779,8 @@
   function marchesOn() { return state.marches !== false; }
   function coursVisibles() { return marchesOn() ? ['masi', 'or', 'brent'].filter(function (id) { return state.show[id]; }) : []; }
   /* Cours MASI, or, Brent : lus chez le facteur (/cours) chaque minute app ouverte, dessinés par l'app en touches avec un logo en relief. */
+  var coursCoupe = false; // vrai si la dernière demande a échoué : les cours affichés sont ceux gardés sur l'appareil
+  function sansReseau() { return coursCoupe || navigator.onLine === false; }
   var LOGOS = {
     masi: '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><radialGradient id="lg-r" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".45" stop-color="#d0281b"/><stop offset="1" stop-color="#6e0d06"/></radialGradient></defs><circle cx="20" cy="20" r="16" fill="url(#lg-r)"/><path d="M20 10.5 22.6 18.3H30.8L24.2 23.1 26.7 31 20 26.1 13.3 31 15.8 23.1 9.2 18.3H17.4Z" fill="none" stroke="#1f9b3b" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="14" cy="12" rx="6" ry="3.2" fill="#fff" opacity=".45" transform="rotate(-30 14 12)"/></svg>',
     or: '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg-oh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c4"/><stop offset="1" stop-color="#f2c94c"/></linearGradient><linearGradient id="lg-of" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b533"/><stop offset="1" stop-color="#9c6a08"/></linearGradient></defs><path d="M4 33 9 25H19L22 33Z" fill="url(#lg-of)"/><path d="M9 25H19L18 23H10Z" fill="url(#lg-oh)"/><path d="M18 33 23 25H33L36 33Z" fill="url(#lg-of)"/><path d="M23 25H33L32 23H24Z" fill="url(#lg-oh)"/><path d="M11 24 16 15H26L29 24Z" fill="url(#lg-of)"/><path d="M16 15H26L25 12.5H17Z" fill="url(#lg-oh)"/><path d="M14 18 16.5 15.5M7 31 9.5 27" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".7"/></svg>',
@@ -776,20 +808,22 @@
   /* Mesures du cadre TradingView, en px avant réduction : largeur utile pour lire « XAUUSD » en entier, haut coupé, hauteur gardée, marge coupée de chaque côté, écart entre deux cases. */
   var TVM = { large: 250, haut: 4, h: 55, marge: 9, ecart: 4 };
   function widgetTV() { return marchesOn() ? '<div id="tv-place" aria-hidden="true"></div>' : ''; }
-  var LIVE = { or: 'https://www.tradingview.com/chart/?symbol=OANDA:XAUUSD', brent: 'https://www.tradingview.com/chart/?symbol=TVC:UKOIL' };
+  /* Sur l'accueil, or et Brent sont dans les cadres TradingView ; sans internet ils y sont vides, alors on montre les cours gardés. */
   function caseCours(grand) {
-    var ids = coursVisibles().filter(function (id) { return id !== 'or' && id !== 'brent'; });
-    var tv = '';
-    if (!ids.length) return tv;
+    var coupe = sansReseau(), ids = coursVisibles().filter(function (id) { return grand || coupe || id === 'masi'; });
+    if (!ids.length) return '';
     var c = lireCache('bless-cours') || {};
+    if (!grand) ids = ids.filter(function (id) { return id === 'masi' || c[id]; });
     return '<div class="cours3d' + (grand ? ' grand' : '') + '" aria-label="Cours du jour">' + ids.map(function (id) {
-      var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null;
-      var t = ok ? (x.t || c.at) : 0, vieux = t && Date.now() - t > 3 * 3600000;
-     return (LIVE[id] ? '<a class="touche" href="' + LIVE[id] + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit" aria-label="En direct : ' + NOMC[id] + '">' : '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">') + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small></span>' +
+      var x = c[id], ok = x && typeof x.v === 'number', pct = ok && typeof x.pct === 'number' ? x.pct : null, t = ok ? (x.t || c.at) : 0;
+      var et = ok ? L.coursEtat(id, Object.assign({}, x, { t: t }), Date.now(), seanceOuverte(), coupe) : '';
+      var mot = et === 'vieux' ? (grand ? 'ancienne donnée · ' : '⚠ ') : et === 'ferme' ? (grand ? 'clôture · ' : '') : '', src = grand && ok ? L.coursSource(x) : '';
+      return '<button class="touche" data-act="news" data-arg="' + NEWSC[id] + '" aria-label="News : ' + NOMC[id] + '">' + LOGOS[id] + '<span class="n">' + NOMC[id] + '<small>' + (ok ? valeurCours(id, x.v) : '—') + '</small>' + '</span>' +
         '<span class="p ' + (pct == null ? '' : pct >= 0 ? 'haut' : 'bas') + '">' + (pct == null ? '—' : (pct > 0 ? '+' : pct < 0 ? '−' : '') + Math.abs(pct).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %') +
-        (t ? '<small class="age' + (vieux || (x && x.panne) ? ' vieux' : '') + '">' + (x && x.panne ? '⚠ ' : '') + age(t) + '</small>' : '') +  '</span>' + (LIVE[id] ? '</a>' : '</button>');
-    }).join('') + (c._recu ? '<small class="cours-recu">Données reçues à ' + heureSec(c._recu) + '</small>' : '') + '</div>';
+        (t ? '<small class="age' + (et === 'vieux' ? ' vieux' : '') + '">' + mot + (mot === '⚠ ' ? age(t).replace('il y a ', '') : age(t)) + '</small>' : '') + '</span>' + (src ? '<small class="src">' + esc(src) + '</small>' : '') + '</button>';
+    }).join('') + (c._recu ? '<small class="cours-recu">' + (coupe ? 'Hors ligne · reçu ' + quandRecu(c._recu) : 'Données reçues ' + quandRecu(c._recu)) + '</small>' : '') + '</div>';
   }
+  function quandRecu(t) { return (L.dayKey(new Date(t)) === today() ? '' : 'le ' + dateCourte(L.dayKey(new Date(t))) + ' ') + 'à ' + heureSec(t); }
   var coursAt = 0, coursRequete = null;
   function chargerCours(force) {
     if (coursRequete) return coursRequete;
@@ -799,13 +833,16 @@
       if (!r.ok) throw new Error('cours http ' + r.status);
       return r.json();
     }).then(function (r) {
+      /* Un cours manquant ou faux ne remplace jamais l'ancien. */
+      r = L.coursFusion(lireCache('bless-cours'), r, Date.now());
       if (!r) throw new Error('cours indisponibles');
-      r._recu = Date.now();
+      coursCoupe = false;
       try { localStorage.setItem('bless-cours', JSON.stringify(r)); } catch (e) { /* plein */ }
       if (ui.view === 'main' || ui.view === 'marches') redessiner();
       return true;
     }).catch(function () {
       coursAt = Date.now() - delaiBourse() / 2;
+      if (!coursCoupe) { coursCoupe = true; if (ui.view === 'main' || ui.view === 'marches') redessiner(); }
       return false;
     }).then(function (ok) {
       coursRequete = null;
@@ -1162,7 +1199,7 @@
     }).join('') + '</nav>';
   }
   function bandeMaj() {
-    return ui.maj ? '<button class="note maj" data-act="majapp">Nouvelle version prête · <b>Mettre à jour</b></button>' : '';
+    return ui.maj ? '<button class="note maj" data-act="majapp">Nouvelle version prête · <b>Actualiser</b></button>' : '';
   }
   /* Données disparues : on propose la dernière copie. */
   function bandeRestauration() {
@@ -1190,7 +1227,7 @@
       return '<button class="puce' + (on ? ' on' : '') + '" data-act="cocher" data-arg="' + m.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.name) + '</button>';
     }).join('');
     var hier = hierSoirVisible();
-    return '<div class="ecran principal avec-onglets">' + fond() + bandeMaj() + entete() + panneau() + bandeOubli() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
+    return '<div class="ecran principal avec-onglets">' + fond() + bandeMaj() + entete() + panneau() + bandeCle() + bandeOubli() + bandeSalat() + tachesMini() + bandeAdhan() + bandeRestauration() + stockBas() +
       notePasGarde() + (avertissement ? '<div class="note alerte">' + avertissement + '</div>' : '') +
       '<div class="cases' + (hier ? ' quatre-cases' : '') + '">' + (hier ? carte(hier, 'soir', x.day === hier && x.slot === 'soir', 'Hier soir') : '') +
         L.SLOTS.map(function (s) { var j = ui.chosen ? L.dayKey(ui.chosen) : today(); return carte(j, s, x.day === j && s === x.slot); }).join('') + '</div>' +
@@ -2609,8 +2646,9 @@
         return Synchro.empreinte(f).then(function (h) {
           if (state.livres.some(function (x) { return x.h === h; })) { doublons++; return; }
           var id = 'lv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-          return Sons.garder('livre:' + id, f).then(function () {
-            return Livres.infos(f, t).catch(function () { return {}; });
+          /* Le livre est vérifié avant d'être gardé : un EPUB abîmé est refusé et ne bloque pas les suivants. */
+          return Livres.infos(f, t).catch(function (e) { if (e && e.abime) throw e; return {}; }).then(function (i) {
+            return Sons.garder('livre:' + id, f).then(function () { return i; });
           }).then(function (i) {
             var nom = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
             state.livres.push({ id: id, h: h, type: t, titre: (i.titre || nom || 'Sans titre').slice(0, 120), auteur: (i.auteur || '').slice(0, 80), taille: f.size, total: i.pages || 0, ajout: Date.now(), coll: ui.livreColl ? [ui.livreColl] : [] });
@@ -2620,7 +2658,7 @@
         }).catch(function () { ko++; });
       });
     }, Promise.resolve()).then(function () {
-      ui.msg = { text: (ok ? plural(ok, 'livre') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (doublons ? ' ' + plural(doublons, 'livre') + ' déjà là (pas de doublon).' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni PDF ni EPUB, ou mémoire pleine).' : '') };
+      ui.msg = { text: (ok ? plural(ok, 'livre') + ' ajouté' + (ok > 1 ? 's' : '') + '.' : '') + (doublons ? ' ' + plural(doublons, 'livre') + ' déjà là (pas de doublon).' : '') + (ko ? ' ' + plural(ko, 'fichier') + ' refusé' + (ko > 1 ? 's' : '') + ' (ni PDF ni EPUB, fichier abîmé, ou mémoire pleine).' : '') };
       render();
     });
   }
@@ -3484,7 +3522,7 @@
       '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
             '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="matieres">🌾 Matières premières</button></div>' +
       blocMarcheNews() +
-      (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. Or et Brent : Yahoo Finance (TradingView en secours), cours à terme avec 10 à 15 min de retard possible. MASI : Bourse de Casablanca.</small>' : '') +
+      (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. La source et le type de prix sont écrits sous chaque cours. Un contrat à terme n’a pas le même prix que le comptant.</small>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
@@ -4094,7 +4132,8 @@
   function lireVersion() {
     if (!window.caches) return;
     caches.keys().then(function (ks) {
-      var v = ks.filter(function (k) { return /^mc-\d+$/.test(k); }).map(function (k) { return Number(k.slice(3)); }).sort(function (a, b) { return a - b; }).pop();
+      /* Si une nouvelle version attend, son cache existe déjà : la version en service est la plus ancienne des deux. */
+      var v = ks.filter(function (k) { return /^mc-\d+$/.test(k); }).map(function (k) { return Number(k.slice(3)); }).sort(function (a, b) { return a - b; }).shift();
       if (v) { ui.version = v; if (ui.view === 'plus' || ui.view === 'sante') render(); }
     }).catch(function () {});
   }
@@ -4422,7 +4461,16 @@
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
-    majapp: function () { location.reload(); },
+    /* La nouvelle version attend ce geste (sw.js) : elle prend la main, puis la page se recharge une fois. */
+    majapp: function () {
+      if (!navigator.serviceWorker) return location.reload();
+      navigator.serviceWorker.getRegistration().then(function (r) {
+        if (!r || !r.waiting) return location.reload();
+        majVoulue = true; r.waiting.postMessage({ prendre: 1 });
+        setTimeout(function () { location.reload(); }, 4000);
+      }).catch(function () { location.reload(); });
+    },
+    renouvelernotif: activerNotif,
     majcheck: function () {
       if (!navigator.serviceWorker) { ui.msg = { text: 'Cet iPhone ne permet pas la mise à jour automatique.' }; return render(); }
       ui.msg = { text: 'Je cherche une nouvelle version…' }; render();
@@ -4486,7 +4534,7 @@
       m.stock = { n: Math.round(v * 2) / 2, at: Date.now() }; save(); render();
     },
     stockoff: function () { var m = med(ui.doseMed); if (m) { delete m.stock; save(); render(); } },
-    actualiser: function () { chargerPF(true); chargerCours(true); chargerCote(true); ui.msg = null; render(); },
+    actualiser: function () { chargerPF(true); actualiserCours(); chargerCote(true); ui.msg = null; render(); },
     pflier: function () {
       var champ = document.getElementById('pf-mdp'), mdp = champ ? champ.value : '';
       if (!mdp) return;
@@ -4889,10 +4937,23 @@
   }
   var avaitControleur = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (majVoulue) return location.reload();
     if (!avaitControleur) { avaitControleur = true; return; }
+    direMaj();
+  });
+  var majVoulue = false;
+  function direMaj() {
     ui.maj = true; lireVersion();
     if (TOP[ui.view] && !(document.activeElement && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) render();
-  });
+  }
+  if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (r) {
+    if (!r || !r.addEventListener) return;
+    if (r.waiting && avaitControleur) direMaj();
+    r.addEventListener('updatefound', function () {
+      var n = r.installing;
+      if (n) n.addEventListener('statechange', function () { if (n.state === 'installed' && r.waiting && navigator.serviceWorker.controller) direMaj(); });
+    });
+  }).catch(function () { /* rien */ });
   function reprendre() {
     var avant = state.tasks.length;
     state.tasks = L.rollTasks(state.tasks, today());
@@ -4907,6 +4968,7 @@
     chargerJournal();
     chargerPF(Date.now() - pfAt > 15000);
     chargerCours(Date.now() - coursAt > 15000);
+    verifierClePush();
     if (ui.view === 'cote') chargerCote(true);
     if (ui.view === 'marches' || ui.view === 'mnews') chargerMarcheNews(true);
     if (ui.view === 'calendrier') chargerCal(true);
@@ -4999,7 +5061,7 @@
     }
   });
   /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ Historique ↔ Marchés ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
-  var tx = null, tirerCours = null, tirerCoursAt = 0, indicateurCours = null, indicateurCoursTimer = null;
+  var tx = null, tirerCours = null, coursOccupe = false, indicateurCours = null, indicateurCoursTimer = null;
   function montrerIndicateurCours(texte, charge) {
     if (!indicateurCours) {
       indicateurCours = document.createElement('div');
@@ -5013,7 +5075,20 @@
     indicateurCours.classList.toggle('charge', !!charge);
     indicateurCours.classList.add('visible');
   }
+  /* Même geste partout : tirer vers le bas (iPhone) ou ↻ Actualiser (ordinateur). Une seule demande à la fois. */
+  function actualiserCours() {
+    if (coursOccupe || !coursVisibles().length) return;
+    coursOccupe = true;
+    montrerIndicateurCours('Actualisation…', true);
+    chargerCours(true).then(function (ok) {
+      var c = lireCache('bless-cours') || {}, t = ['masi', 'or', 'brent'].reduce(function (a, id) { return Math.max(a, (c[id] && c[id].t) || 0); }, 0);
+      coursOccupe = false;
+      montrerIndicateurCours(ok ? 'Reçu à ' + heureSec(c._recu) + (t ? ' · cotation ' + age(t) : '') : c._recu ? 'Pas de réponse. Anciens cours gardés.' : 'Pas de réponse. Vérifie la connexion.', false);
+      indicateurCoursTimer = setTimeout(cacherIndicateurCours, 3500);
+    });
+  }
   function cacherIndicateurCours() {
+    if (coursOccupe) return;
     if (indicateurCours) indicateurCours.classList.remove('visible', 'charge');
   }
   document.addEventListener('touchstart', function (ev) {
@@ -5024,7 +5099,7 @@
     tx = (ev.touches.length > 1 || c.closest('.roue, input, textarea, select, #cours, .panneau, #notif-plein, #plein-son, [data-glisse]')) ? null : { x: t.clientX, y: t.clientY };
   }, { passive: true });
   document.addEventListener('touchmove', function (ev) {
-    if (!tirerCours || ev.touches.length !== 1 || window.scrollY > 0) return;
+    if (!tirerCours || coursOccupe || ev.touches.length !== 1 || window.scrollY > 0) return;
     var t = ev.touches[0], dy = t.clientY - tirerCours.y, dx = t.clientX - tirerCours.x;
     if (dy < 12 || dy < Math.abs(dx) * 1.5) return;
     montrerIndicateurCours(dy >= 80 ? 'Relâche pour actualiser les cours' : 'Tire vers le bas pour actualiser', false);
@@ -5033,20 +5108,10 @@
     var departCours = tirerCours; tirerCours = null;
     if (departCours && ev.changedTouches.length === 1 && /^(main|marches)$/.test(ui.view) && window.scrollY <= 0) {
       var fin = ev.changedTouches[0], dxCours = fin.clientX - departCours.x, dyCours = fin.clientY - departCours.y;
-      if (dyCours >= 80 && dyCours > Math.abs(dxCours) * 1.5 && Date.now() - tirerCoursAt > 5000) {
-        tirerCoursAt = Date.now(); sansClic = true;
+      if (dyCours >= 80 && dyCours > Math.abs(dxCours) * 1.5) {
+        sansClic = true;
         setTimeout(function () { sansClic = false; }, 400);
-        montrerIndicateurCours('Actualisation des cours…', true);
-        chargerCours(true).then(function (ok) {
-          var texte = 'Actualisation impossible. Vérifie la connexion.';
-          if (ok) {
-            var c = lireCache('bless-cours') || {}, or = c.or, t = or && (or.t || c.at);
-            texte = 'Réponse reçue à ' + heureSec(c._recu || Date.now());
-            if (t) texte += ' · cotation datée ' + age(t);
-          }
-          montrerIndicateurCours(texte, false);
-          indicateurCoursTimer = setTimeout(cacherIndicateurCours, 3500);
-        });
+        actualiserCours();
       } else cacherIndicateurCours();
     } else cacherIndicateurCours();
     if (!tx || glisse) { tx = null; return; }
@@ -5261,7 +5326,8 @@
   window.addEventListener('resize', function () { placerCours(); placerWindy(); });
   /* La carte est sous la grille des 7 jours : elle suit si la grille change de hauteur. */
   if (window.ResizeObserver) new ResizeObserver(function () { placerWindy(); }).observe(app);
-  window.addEventListener('online', function () { if (ui.view === 'pluie') render(); synchroniser(false); });
+  window.addEventListener('online', function () { if (ui.view === 'pluie') render(); synchroniser(false); chargerCours(true); verifierClePush(); });
+  window.addEventListener('offline', redessiner);
   try { localStorage.removeItem('bless-pluie48'); } catch (e) { /* rien */ }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { reprendre(); signalerVisite(); } });
   window.addEventListener('online', function () { if (/^(musique|coran)$/.test(ui.view)) synchroMusique(true); });
