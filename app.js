@@ -2000,7 +2000,7 @@
       '<div id="par-texte"' + (ui.parTout ? ' class="tout"' : '') + '>' + parolesTexte(r, f, e.t) + '</div>' + '</div>';
   }
   function parolesTexte(r, f, t) {
-    PAR.montre = f.lignes && !ui.parTout ? String(Paroles.actuelle(f.lignes, t, r.decal)) : 'tout';
+    PAR.montre = f.lignes && !ui.parTout ? String(Paroles.actuelle(f.lignes, t, r)) : 'tout';
     if (PAR.montre === 'tout') return String(f.texte || '').split('\n').map(function (l) { return l.trim() ? '<p dir="auto">' + esc(l) + '</p>' : '<br>'; }).join('');
     var n = +PAR.montre, h = '';
     for (var i = n - 1; i <= n + 2; i++) { var l = f.lignes[i]; h += '<p dir="auto"' + (i === n ? ' class="on"' : '') + '>' + (l ? esc(l[1]) || '♪' : i === n ? '♪' : '&nbsp;') + '</p>'; }
@@ -2009,7 +2009,7 @@
   function parolesMaj(e) {
     var d = document.getElementById('par-texte'); if (!d || ui.parTout || e.genre !== 'musique') return;
     var r = PAR.lu[e.id], f = r && r.choix[r.i]; if (!f || !f.lignes) return;
-    if (String(Paroles.actuelle(f.lignes, e.t, r.decal)) !== PAR.montre) d.innerHTML = parolesTexte(r, f, e.t);
+    if (String(Paroles.actuelle(f.lignes, e.t, r)) !== PAR.montre) d.innerHTML = parolesTexte(r, f, e.t);
   }
   /* Le verset en cours, sous le lecteur. */
   function versetCadre() {
@@ -2104,7 +2104,7 @@
       var r = parolesALire(x) && parolesLues(x), f = r && r.choix[r.i], img = pochetteSon(x.id);
       titre = x.nom; sous = x.artiste || 'Musique';
       if (P.img !== img) { P.img = img; q('.pls-fond').style.backgroundImage = img ? 'url("' + img + '")' : ''; }
-      if (f && f.lignes) { suivi = Paroles.actuelle(f.lignes, e.t, r.decal); corps = f.lignes.map(function (l) { return '<p dir="auto">' + (esc(l[1]) || '♪') + '</p>'; }).join(''); }
+      if (f && f.lignes) { suivi = Paroles.actuelle(f.lignes, e.t, r); corps = f.lignes.map(function (l) { return '<p dir="auto">' + (esc(l[1]) || '♪') + '</p>'; }).join(''); }
       else corps = f ? '<div class="pls-libre">' + String(f.texte || '').split('\n').map(function (l) { return l.trim() ? '<p dir="auto">' + esc(l) + '</p>' : '<br>'; }).join('') + '</div>' : '<p class="pls-rien">Pas de paroles pour ce morceau.</p>';
     }
     poser('haut', '.pls-haut', (P.genre === 'musique' && P.img ? '<img src="' + P.img + '" alt="">' : '') + '<div><b dir="auto">' + esc(titre) + '</b><small dir="auto">' + esc(sous) + '</small></div>' + outils + fermer);
@@ -4326,7 +4326,7 @@
     parolesprendre: function (v) {
       var k = v.lastIndexOf(':'), x = sonId(v.slice(0, k)), r = x && PAR.lu[x.id], i = +v.slice(k + 1);
       if (!r || !r.choix[i]) return;
-      if (i !== r.i || x.par !== 'ok') { r.i = i; r.decal = 0; r.etat = x.par = 'choisi'; }
+      if (i !== r.i || x.par !== 'ok') { r.i = i; r.decal = 0; r.main = 0; r.cal = r.choix[i].cal || null; r.etat = x.par = 'choisi'; }
       delete x.parErr; ui.parChoix = null; save(); render();
       Sons.garder('paroles:' + x.id, r).catch(function () {});
     },

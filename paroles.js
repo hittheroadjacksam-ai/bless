@@ -55,27 +55,87 @@ var Paroles = (function () {
     });
     return out.sort(function (a, b) { return a[0] - b[0]; });
   }
-  /* Entendu : [{ t0, m: [[mot, début, fin], …] }]. Rend { part: 0 à 1, n: mots reconnus, decal: secondes ou null }. */
+  /* Entendu : [{ t0, m: [[mot, début, fin], …] }]. Rend { part: 0 à 1, n: mots reconnus, cal: voir caler() }. */
   function comparer(entendu, f) {
     var lg = f.lignes && f.lignes.length ? f.lignes : null, src = lg || String(f.texte || '').split('\n').map(function (x) { return [null, x]; });
-    var L = [], quand = [];
-    src.forEach(function (r) { mots(r[1]).forEach(function (w, i) { L.push(w); quand.push(i === 0 ? r[0] : null); }); });
+    var L = [];
+    src.forEach(function (r) { mots(r[1]).forEach(function (w) { L.push(w); }); });
     var tous = entendu.map(function (e) { return e.m.map(function (x) { return x[0]; }).join(' '); }).join(' ');
-    var croise = arabe(tous) !== arabe(L.join(' ')), LL = croise ? L.map(os) : L, n = 0, total = 0, decs = [], unique = {};
+    var croise = arabe(tous) !== arabe(L.join(' ')), LL = croise ? L.map(os) : L, n = 0, total = 0, unique = {};
     entendu.forEach(function (e) {
-      var H = [], h = [];
-      e.m.forEach(function (x) { mots(x[0]).forEach(function (w, i) { H.push(croise ? os(w) : w); h.push(i === 0 ? e.t0 + x[1] : null); }); });
-      var p = aligner(H, LL, croise ? function (a, b) { return a.length > 1 && a === b; } : proche), d = [];
+      var H = [];
+      e.m.forEach(function (x) { mots(x[0]).forEach(function (w) { H.push(croise ? os(w) : w); }); });
+      var p = aligner(H, LL, croise ? function (a, b) { return a.length > 1 && a === b; } : proche);
       if (croise) total += H.filter(function (w) { return w.length > 1; }).length; else total += H.length;
       n += p.length;
-      p.forEach(function (x) { unique[H[x[0]]] = 1; if (quand[x[1]] !== null && h[x[0]] !== null) d.push(h[x[0]] - quand[x[1]]); });
-      d.sort(function (a, b) { return a - b; });
-      if (d.length >= 2) decs.push(d[Math.floor(d.length / 2)]);
+      p.forEach(function (x) { unique[H[x[0]]] = 1; });
     });
-    /* Refrain chanté plusieurs fois : le passage retrouvé peut être le mauvais. On ne corrige l'heure que si les deux extraits disent la même chose. */
-    var decal = decs.length === 2 && Math.abs(decs[0] - decs[1]) < 1.5 ? (decs[0] + decs[1]) / 2 : null;
-    return { part: total ? n / total : 0, n: n, total: total, varies: Object.keys(unique).length, decal: decal };
+    return { part: total ? n / total : 0, n: n, total: total, varies: Object.keys(unique).length, cal: lg ? caler(entendu, lg, croise) : null };
   }
+
+  /* ---------- mc-81 : caler le texte sur le son ----------
+     Chaque mot entendu « vote » pour les décalages possibles avec les mêmes mots du texte. Un refrain vote à plusieurs endroits, un couplet à un seul :
+     le bon décalage est celui qui met d'accord le plus de mots, sur les deux extraits à la fois.
+     Rend { a, k } : une ligne prévue à la seconde u est chantée à u × k + a ; saut: [u, a2] si un passage a été ajouté ou coupé en route ; null si on ne sait pas. */
+  function caler(entendu, lg, croise) {
+    var L = [], freq = {};
+    lg.forEach(function (r, i) {
+      var w = mots(r[1]), fin = lg[i + 1] ? lg[i + 1][0] : r[0] + 5, pas = Math.min(0.45, Math.max(0, fin - r[0]) * 0.92 / (w.length || 1));
+      w.forEach(function (m, j) { m = croise ? os(m) : m; if (croise && m.length < 2) return; L.push([m, r[0] + j * pas, j === 0]); freq[m] = (freq[m] || 0) + 1; });
+    });
+    var ex = entendu.map(function (e) {
+      var v = [], nh = 0;
+      e.m.forEach(function (x) { mots(x[0]).forEach(function (m, i) {
+        if (i) return; m = croise ? os(m) : m; var h = nh++;
+        /* Whisper colle souvent la pause d'avant au premier mot : on se fie plutôt à la fin du mot. */
+        var t = e.t0 + Math.max(x[1], x[2] - 0.6);
+        L.forEach(function (l) { if (l[0] === m || (!croise && proche(l[0], m))) v.push([t - l[1], h, 1 / Math.sqrt(freq[l[0]]), l[1], l[2], t]); });
+      }); });
+      v.sort(function (a, b) { return a[0] - b[0]; });
+      return { v: v, pics: pics(v) };
+    }).filter(function (e) { return e.pics.length; });
+    if (!ex.length) return null;
+    ex.sort(function (a, b) { return a.v[0][5] - b.v[0][5]; });
+    var A = ex[0], B = ex[1], l = [];
+    if (!B) l = A.pics.map(function (p) { return { s: p.s * 0.8, n: p.n, p: [p], g: 'seul' }; });
+    else A.pics.forEach(function (p) { B.pics.forEach(function (q) {
+      if (q.u <= p.u) return;
+      var pente = (q.d - p.d) / (q.u - p.u), g = Math.abs(q.d - p.d) < 0.8 ? 'fixe' : Math.abs(pente) < 0.05 ? 'vitesse' : 'saut';
+      l.push({ s: (p.s + q.s) * (g === 'fixe' ? 1 : g === 'vitesse' ? 0.88 : 0.75), n: Math.min(p.n, q.n), p: [p, q], g: g, pente: pente });
+    }); });
+    l.sort(function (a, b) { return b.s - a.s; });
+    var m = l[0]; if (!m || m.n < 5) return null;
+    var autre = l.filter(function (x) { return x.p.some(function (p, i) { return Math.abs(p.d - m.p[i].d) > 2; }); })[0];
+    if (autre && autre.s > m.s * 0.93) return null;   /* deux endroits aussi probables : on ne devine pas */
+    var p = m.p[0], q = m.p[1];
+    if (m.g === 'seul') return { a: cent(p.d), k: 1 };
+    if (m.g === 'fixe') return { a: cent((p.d + q.d) / 2), k: 1 };
+    if (m.g === 'vitesse') return { a: cent(p.d - m.pente * p.u), k: Math.round((1 + m.pente) * 1e5) / 1e5 };
+    /* Passage ajouté ou coupé : on change de décalage dans le plus long silence entre les deux extraits. */
+    var ou = (p.u + q.u) / 2, trou = 0;
+    lg.forEach(function (r, i) { var s = lg[i + 1]; if (s && r[0] > p.u && s[0] < q.u && s[0] - r[0] > trou) { trou = s[0] - r[0]; ou = s[0]; } });
+    return { a: cent(p.d), k: 1, saut: [ou, cent(q.d)] };
+  }
+  function cent(x) { return Math.round(x * 100) / 100; }
+  /* Les meilleurs décalages d'un extrait : { d: décalage, s: poids, n: mots d'accord, u: milieu du passage dans le texte }. */
+  function pics(v) {
+    var L = 0.7, l = [], i = 0;
+    for (var c = 0; c < v.length; c++) {
+      while (v[i][0] < v[c][0] - L) i++;
+      var par = {}, s = 0, n = 0;
+      for (var j = i; j < v.length && v[j][0] <= v[c][0] + L; j++) { var h = v[j][1]; if (!par[h]) { n++; par[h] = 0; } if (v[j][2] > par[h]) { s += v[j][2] - par[h]; par[h] = v[j][2]; } }
+      l.push({ c: v[c][0], s: s, n: n });
+    }
+    l.sort(function (a, b) { return b.s - a.s; });
+    var out = [];
+    l.forEach(function (x) { if (out.length < 12 && x.n >= 3 && !out.some(function (o) { return Math.abs(o.c - x.c) < 1.5; })) out.push(x); });
+    return out.map(function (x) {
+      var pres = v.filter(function (y) { return Math.abs(y[0] - x.c) <= 1; }), deb = pres.filter(function (y) { return y[4]; });
+      var z = deb.length >= 3 ? deb : pres;
+      return { c: x.c, d: milieu(z.map(function (y) { return y[0]; })), s: x.s, n: x.n, u: milieu(z.map(function (y) { return y[3]; })) };
+    });
+  }
+  function milieu(l) { l = l.slice().sort(function (a, b) { return a - b; }); var n = l.length >> 1; return l.length % 2 ? l[n] : (l[n - 1] + l[n]) / 2; }
   /* Réglé sur 16 vraies chansons : la bonne donne 35 à 90 %, une autre chanson jamais plus de 8 %. */
   function sur(c) { return c.n >= 10 && c.varies >= 6 && c.part >= 0.33; }
 
@@ -157,7 +217,7 @@ var Paroles = (function () {
     return [a === null ? cib[0] : a, b === null ? cib[1] : b];
   }
   /* o = { son: x, blob, envoyer(b64) -> Promise(mots) ou null, progres(texte) }
-     Rend { etat: 'ok' | 'titre' | 'doute' | 'inconnu' | 'instru', choix: [textes], i, decal, sansEcoute: code } */
+     Rend { etat: 'ok' | 'titre' | 'doute' | 'inconnu' | 'instru', choix: [textes], i, cal, sansEcoute: code } */
   function trouver(o) {
     o.progres('Recherche du titre…');
     return chercher(o.son).then(function (l) {
@@ -165,28 +225,35 @@ var Paroles = (function () {
       if (l[0].instru && l[0].fort) return { etat: 'instru', choix: l, i: 0 };
       l = l.filter(function (f) { return !f.instru; });
       if (!l.length) return { etat: 'inconnu', choix: [] };
-      function sansEcoute(code) { return { etat: l[0].fort ? 'titre' : 'doute', choix: l, i: 0, decal: null, sansEcoute: code }; }
+      function sansEcoute(code) { return { etat: l[0].fort ? 'titre' : 'doute', choix: l, i: 0, sansEcoute: code }; }
       if (!o.envoyer || !o.blob) return sansEcoute('acces');
-      o.progres('Préparation du son…');
-      return Versets._.son(o.blob, o.son.duree || 0).then(function (u) {
-        var ts = extraits(u.length / HZ, l[0]), ent = [];
-        return ts.reduce(function (ch, t, i) {
-          return ch.then(function () {
-            o.progres('Vérification à l’écoute… extrait ' + (i + 1) + ' sur ' + ts.length);
-            var bout = u.subarray(Math.round(t * HZ), Math.round((t + FEN) * HZ));
-            if (Versets._.muet(bout)) return;
-            return o.envoyer(Versets._.b64(Versets._.wav(bout))).then(function (m) { ent.push({ t0: t, m: m }); });
-          });
-        }, Promise.resolve()).then(function () { return juger(l, ent); });
-      }).catch(function (e) { return sansEcoute((e && e.code) || 'son'); });
+      return ecouter(o, l[0]).then(function (ent) { return juger(l, ent); }).catch(function (e) { return sansEcoute((e && e.code) || 'son'); });
     });
   }
+  /* Fait transcrire les deux extraits. Rend [{ t0, m }]. */
+  function ecouter(o, f) {
+    o.progres('Préparation du son…');
+    return Versets._.son(o.blob, o.son.duree || 0).then(function (u) {
+      var ts = extraits(u.length / HZ, f), ent = [];
+      return ts.reduce(function (ch, t, i) {
+        return ch.then(function () {
+          o.progres('Vérification à l’écoute… extrait ' + (i + 1) + ' sur ' + ts.length);
+          var bout = u.subarray(Math.round(t * HZ), Math.round((t + FEN) * HZ));
+          if (Versets._.muet(bout)) return;
+          return o.envoyer(Versets._.b64(Versets._.wav(bout))).then(function (m) { ent.push({ t0: t, m: m }); });
+        });
+      }, Promise.resolve()).then(function () { return ent; });
+    });
+  }
+  /* Paroles déjà trouvées : on ne refait que le calage. Rend { a, k, saut } ou null. */
+  function recaler(o, f) { return ecouter(o, f).then(function (ent) { return comparer(ent, f).cal; }); }
   function juger(l, ent) {
     var notes = l.map(function (f) { return comparer(ent, f); }), b = 0;
     notes.forEach(function (c, i) { if (c.part > notes[b].part + 0.05) b = i; });
+    l.forEach(function (f, i) { f.cal = notes[i].cal; });   /* gardé pour chaque version, si on en choisit une autre à la main */
     var ok = sur(notes[b]), f = l[b], c = notes[b];
-    if (!ok) return { etat: 'doute', choix: l, i: 0, decal: null };
-    return { etat: 'ok', choix: l, i: b, part: Math.round(c.part * 100), decal: f.lignes && c.decal !== null && Math.abs(c.decal) > 0.8 ? Math.round(c.decal * 10) / 10 : 0 };
+    if (!ok) return { etat: 'doute', choix: l, i: 0 };
+    return { etat: 'ok', choix: l, i: b, part: Math.round(c.part * 100), cal: f.lignes ? c.cal : null };
   }
   /* ---------- mc-57 : le vrai nom et l'image du morceau (recherche de musique d'Apple, gratuite, sans compte) ----------
      Rend { url, titre, artiste, album, sorte: 'morceau' } si le morceau est bien reconnu, { url, sorte: 'artiste' } s'il n'y a qu'une pochette du même artiste, ou null. */
@@ -240,8 +307,13 @@ var Paroles = (function () {
         l: l.slice(0, 4).map(function (d) { return { url: grande(d.artworkUrl100), titre: d.trackName, artiste: d.artistName }; }) };
     });
   }
+  /* L'heure, dans le morceau, d'une ligne prévue à la seconde u. r.main : réglage fait à la main ; r.decal : anciens calages (avant mc-81). */
+  function heure(u, r) {
+    var c = r && r.cal;
+    return (c ? (c.saut && u >= c.saut[0] ? u + c.saut[1] : u * c.k + c.a) : u + ((r && r.decal) || 0)) + ((r && r.main) || 0);
+  }
   /* La ligne chantée à la seconde t (-1 avant la première). */
-  function actuelle(lg, t, decal) { var n = -1; t -= decal || 0; for (var i = 0; i < lg.length && lg[i][0] <= t + 0.25; i++) n = i; return n; }
-  return { trouver: trouver, image: image, images: images, actuelle: actuelle, _: { mots: mots, os: os, comparer: comparer, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
+  function actuelle(lg, t, r) { var n = -1; for (var i = 0; i < lg.length && heure(lg[i][0], r) <= t + 0.15; i++) n = i; return n; }
+  return { trouver: trouver, recaler: recaler, image: image, images: images, actuelle: actuelle, heure: heure, _: { mots: mots, os: os, comparer: comparer, caler: caler, sur: sur, lignes: lignes, pistes: pistes, nettoyer: nettoyer, chercher: chercher, extraits: extraits, juger: juger, ressemble: ressemble } };
 })();
 if (typeof module !== 'undefined') module.exports = Paroles;
