@@ -1686,3 +1686,17 @@ u[data-c], .tj-a[data-c], span[data-c] { color: var(--tj); }
 .par-lignes button.on { background: var(--bleu); color: var(--fond); font-weight: 700; }
 .par-deux { display: flex; gap: 8px; } .par-deux .puce { flex: 1; }
 #par-texte.caler .puce { justify-content: center; } #par-note:empty { display: none; }
+
+/* Contribution de chaque valeur (page Portefeuille) */
+.contrib .langues { margin: 8px 0; }
+.ct { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 58px; gap: 8px; align-items: center; padding: 5px 0; font-size: 13px; }
+.ct-n { overflow-wrap: anywhere; line-height: 1.2; }
+.ct .haut { color: var(--vert); } .ct .bas { color: var(--rouge); font-size: inherit; }
+.ct b { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ct-b { position: relative; height: 10px; }
+.ct-b::before { content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 1px; background: currentColor; opacity: .3; }
+.ct-b i { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.ct-b .plus { left: 50%; background: var(--vert); border-radius: 0 4px 4px 0; }
+.ct-b .moins { right: 50%; background: var(--rouge); border-radius: 4px 0 0 4px; }
+.ct-t { grid-template-columns: 1fr auto; border-top: 1px solid rgba(128, 128, 128, .35); margin-top: 4px; padding-top: 8px; font-weight: 600; }
+.contrib small { display: block; margin-top: 4px; }

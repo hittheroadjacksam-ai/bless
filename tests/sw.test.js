@@ -12,7 +12,7 @@ function monde(depart, reseau) {
 const OUTIL = 'https://x.io/bless/vendor/livres/epub.min.js', req = { method: 'GET', url: OUTIL, headers: new Headers() };
 test('depuis mc-79 : prend la main tout de suite et sauve les outils des livres', async () => {
   const m = monde({ 'mc-79': [OUTIL, 'https://x.io/bless/app.js'], 'bless-moteur-voix-1': [] }); await m.lancer('install'); assert.equal(m.etat.saute, 1); await m.lancer('activate');
-  assert.deepEqual([...m.C.keys()].sort(), ['bless-moteur-voix-1', 'bless-outils-livres-1', 'mc-82']); assert.deepEqual([...m.C.get('bless-outils-livres-1').keys()], [OUTIL]);
+  assert.deepEqual([...m.C.keys()].sort(), ['bless-moteur-voix-1', 'bless-outils-livres-1', 'mc-83']); assert.deepEqual([...m.C.get('bless-outils-livres-1').keys()], [OUTIL]);
 });
 test('ensuite : attend le geste « Actualiser »', async () => { const m = monde({ 'mc-80': [], 'bless-outils-livres-1': [OUTIL] }); await m.lancer('install'); assert.equal(m.etat.saute, 0); m.lancer('message', { data: { prendre: 1 } }); assert.equal(m.etat.saute, 1); });
 test('une erreur HTTP n’est jamais gardée, une bonne réponse oui', async () => {

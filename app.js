@@ -696,6 +696,36 @@
     var t = p && (p.at || p.recu);
     return t ? '<small class="age">' + age(t) + '</small>' : '';
   }
+  /* Contribution de chaque valeur à la performance du portefeuille, en points de %. Jour : gain du jour / valeur de la veille.
+     Achat : gain depuis l'achat / prix d'achat total. La somme des lignes = la performance affichée en haut. */
+  function contributions(p, mode) {
+    var achat = mode === 'achat', veille = 0, ach = 0;
+    var l = (p.titres || []).map(function (t) {
+      var val = t.q * t.c, avant = val / (1 + (t.v || 0) / 100), cout = t.q * t.prmp;
+      veille += avant; ach += cout;
+      return { n: t.n, g: achat ? val - cout : val - avant };
+    });
+    var base = achat ? ach : veille;
+    return l.map(function (x) { return { n: x.n, pt: base ? x.g / base * 100 : 0 }; }).sort(function (a, b) { return b.pt - a.pt; });
+  }
+  function blocContribution(p) {
+    var mode = ui.pfContrib === 'achat' ? 'achat' : 'jour', l = contributions(p, mode);
+    if (!l.length) return '';
+    var bouge = l.filter(function (x) { return Math.abs(x.pt) >= 0.005; }), fixe = l.filter(function (x) { return Math.abs(x.pt) < 0.005; });
+    var max = bouge.reduce(function (a, x) { return Math.max(a, Math.abs(x.pt)); }, 0);
+    var nb = function (x) { return (x < 0 ? '−' : '+') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var choix = function (k, t) { return '<button class="choix' + (mode === k ? ' actif' : '') + '" data-act="pfcontrib" data-arg="' + k + '" aria-pressed="' + (mode === k) + '">' + t + '</button>'; };
+    var perf = mode === 'achat' ? p.pctTotal : p.pct;
+    return '<div class="boite large contrib"><b>Contribution de chaque valeur</b>' +
+      '<div class="langues">' + choix('jour', 'Aujourd’hui') + choix('achat', 'Depuis l’achat') + '</div>' +
+      bouge.map(function (x) {
+        var w = (Math.abs(x.pt) / max * 50).toFixed(1), h = x.pt > 0;
+        return '<div class="ct"><span class="ct-n">' + esc(x.n) + '</span><span class="ct-b"><i class="' + (h ? 'plus' : 'moins') + '" style="width:' + w + '%"></i></span><b class="' + (h ? 'haut' : 'bas') + '">' + nb(x.pt) + '</b></div>';
+      }).join('') +
+      '<div class="ct ct-t"><span class="ct-n">Total du portefeuille</span><b class="' + (perf >= 0 ? 'haut' : 'bas') + '">' + nb(perf) + ' %</b></div>' +
+      (fixe.length ? '<small>Sans effet : ' + esc(fixe.map(function (x) { return x.n; }).join(', ')) + '.</small>' : '') +
+      '<small>En points de %. Toutes les lignes ensemble font le total (aux arrondis près).</small></div>';
+  }
   /* Une ligne par titre : cours maintenant, prix d'achat, variation depuis l'achat (en % et en DH). */
   function titresPF(p) {
     if (!p.titres || !p.titres.length) return '';
@@ -792,7 +822,7 @@
         ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
         ligne('Prix d’achat (PRMP)', dh(p.achat)) +
         ligne('Depuis l’achat', (p.latent < 0 ? '−' : '+') + dh(p.latent) + ' · ' + pc(p.pctTotal), p.pctTotal >= 0 ? 'haut' : 'bas') +
-      '</div>' + titresPF(p) +
+      '</div>' + blocContribution(p) + titresPF(p) +
       '<small>Cours des actions : Bourse de Casablanca (TradingView en secours), relus chaque minute pendant la séance. ' +
       (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
       'Quantités et prix d’achat (PRMP, frais compris) : relevé ' + (p.p > 1 ? '' : 'Wafa Bourse ') + (p.releve ? 'du ' + dateCourte(p.releve) : '') + ', puis tes achats et ventes envoyés à Claude.' +
@@ -4542,6 +4572,7 @@
     newsfrais: function () { chargerNews(ui.newsNom, true); render(); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
+    pfcontrib: function (v) { ui.pfContrib = v === 'achat' ? 'achat' : 'jour'; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     /* La nouvelle version attend ce geste (sw.js) : elle prend la main, puis la page se recharge une fois. */
     majapp: function () {
