@@ -1,5 +1,5 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-83';
+const VERSION = 'mc-84';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
 /* Outils des livres et extraits de voix : gardés à part, sinon il faudrait internet pour rouvrir un livre après chaque mise à jour. Changer ce nom si vendor/livres change. */
@@ -8,8 +8,8 @@ const FICHIERS = ['./', 'index.html', 'porte.js', 'style.css', 'logic.js', 'data
   'img/photo0.jpg', 'img/meteo/jour-brouillard.webp', 'img/meteo/jour-neige.webp', 'img/meteo/jour-nuages.webp', 'img/meteo/jour-orage.webp', 'img/meteo/jour-pluie.webp', 'img/meteo/jour-soleil.webp', 'img/meteo/lune.webp', 'img/meteo/nuit-brouillard.webp', 'img/meteo/nuit-neige.webp', 'img/meteo/nuit-nuages.webp', 'img/meteo/nuit-orage.webp', 'img/meteo/nuit-pluie.webp', 'img/meteo/nuit-soleil.webp', 'img/meteo/soir.webp', 'img/icone-180.png', 'img/icone-192.png', 'img/icone-512.png', 'polices/amiri-quran.woff2', 'polices/warsh-kfgqpc-10.woff2', 'polices/literata.woff2', 'polices/literata-italique.woff2', 'polices/schibsted.woff2'];
 
 self.addEventListener('install', (e) => {
-  /* La nouvelle version attend le geste « Actualiser ». Exception : la toute première fois, et en venant d'une app d'avant mc-80, qui ne sait pas la réveiller. */
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => caches.has(LIVRES)).then((sait) => sait ? null : self.skipWaiting()));
+  /* mc-84 : la nouvelle version prend la main dès qu'elle est prête. Avant, elle attendait le geste « Actualiser », mais Safari oublie une version en attente quand l'app passe en arrière-plan : le bouton rechargeait alors l'ancienne. La page ouverte ne bouge pas ; « Actualiser » (ou rouvrir l'app) affiche la nouvelle. */
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('message', (e) => { if (e.data && e.data.prendre) self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
@@ -35,7 +35,8 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+  /* D'abord les fichiers de cette version : si l'iPhone a coupé le ménage, une ancienne copie peut encore traîner. */
+  e.respondWith(caches.open(VERSION).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || caches.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });
 /* Safari lit les sons par morceaux : on découpe le fichier gardé. */
 function morceau(req, plage) {
