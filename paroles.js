@@ -73,7 +73,7 @@ var Paroles = (function () {
     return { part: total ? n / total : 0, n: n, total: total, varies: Object.keys(unique).length, cal: lg ? caler(entendu, lg, croise) : null };
   }
 
-  /* ---------- mc-81 : caler le texte sur le son ----------
+  /* ---------- mc-82 : caler le texte sur le son ----------
      Chaque mot entendu « vote » pour les décalages possibles avec les mêmes mots du texte. Un refrain vote à plusieurs endroits, un couplet à un seul :
      le bon décalage est celui qui met d'accord le plus de mots, sur les deux extraits à la fois.
      Rend { a, k } : une ligne prévue à la seconde u est chantée à u × k + a ; saut: [u, a2] si un passage a été ajouté ou coupé en route ; null si on ne sait pas. */
@@ -307,7 +307,7 @@ var Paroles = (function () {
         l: l.slice(0, 4).map(function (d) { return { url: grande(d.artworkUrl100), titre: d.trackName, artiste: d.artistName }; }) };
     });
   }
-  /* L'heure, dans le morceau, d'une ligne prévue à la seconde u. r.main : réglage fait à la main ; r.decal : anciens calages (avant mc-81). */
+  /* L'heure, dans le morceau, d'une ligne prévue à la seconde u. r.main : réglage fait à la main ; r.decal : anciens calages (avant mc-82). */
   function heure(u, r) {
     var c = r && r.cal;
     return (c ? (c.saut && u >= c.saut[0] ? u + c.saut[1] : u * c.k + c.a) : u + ((r && r.decal) || 0)) + ((r && r.main) || 0);

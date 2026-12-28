@@ -1947,7 +1947,7 @@
       if (e && e.code === 'reseau') PAR.file = [];
     }).then(function () { if (verrou) verrou.release().catch(function () {}); PAR.id = null; PAR.montre = ''; parolesRendre(); parolesSuivant(); });
   }
-  /* mc-81 : le texte est déjà là, on ne refait que son calage. Un échec ne touche à rien. */
+  /* mc-82 : le texte est déjà là, on ne refait que son calage. Un échec ne touche à rien. */
   function parolesRecaler(x, o) {
     var r = PAR.lu[x.id], f = r && r.choix[r.i];
     if (!f || !f.lignes || !o.envoyer || !o.blob) { PAR.note[x.id] = 'Pas possible à l’écoute. Touche la ligne que tu entends.'; return; }
