@@ -4226,7 +4226,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 85, resteVu = false;
+  var VERSION_APP = 86, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */

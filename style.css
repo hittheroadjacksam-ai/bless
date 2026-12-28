@@ -1660,6 +1660,19 @@ b[lang="ar"] { font-size: 1.35em; line-height: 1; }
 .ecran > #tj-fiche { position: static; }
 .tj-fm { font-size: 32px; line-height: 2; text-align: center; }
 .tj-q { font-size: 32px; line-height: 2.1; text-align: center; }
+/* Tajwid : les textes arabes du cours (Français / Les deux / العربية). */
+.z { display: block; direction: rtl; unicode-bidi: isolate; text-align: right; font-family: "Amiri Quran", "Geeza Pro", serif; font-weight: 400; font-size: 18px; line-height: 1.9; color: var(--texte); }
+.ap-r > .z-n, .ap-l > .z-n { flex: none; max-width: 48%; font-size: 19px; line-height: 1.7; margin-left: auto; }
+.z-t { font-size: 32px; line-height: 1.7; } .z-l { font-size: 21px; } .z-s { font-size: 18px; } .z-d { font-size: 20px; line-height: 2; } .z-sep { border-top: 1px solid var(--trait); padding-top: 8px; }
+.z-b { font-size: 21px; line-height: 2.1; text-align: center; background: color-mix(in srgb, #0b7a45 9%, transparent); border-radius: 14px; padding: 6px 10px 12px; }
+.z-f { flex: 1; font-size: 21px; line-height: 1.6; } .z-h { color: inherit; font-size: 1em; line-height: 1.6; }
+.tj-lg .z { display: inline; color: inherit; font-size: 18px; line-height: 1.4; }
+.tj-dr { display: contents; } .tj-dr > * { position: relative; z-index: 1; } .tj-dr > #tj-fiche { position: static; }
+.tj-dr .ap-l, .tj-dr .tj-t, .tj-dr .tj-o, .tj-dr .ap-l .tj-ls { text-align: right; }
+.tj-dr small, .tj-dr b, .tj-dr button, .tj-f[dir="rtl"] button { font-family: "Amiri Quran", -apple-system, "Inter", sans-serif; font-weight: 400; }
+.tj-dr .tj-lg button, .tj-dr .pied button { font-family: inherit; font-weight: 700; }
+.tj-o > span:first-child { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; } .tj-o .z { color: inherit; line-height: 1.6; }
+.tj-dr small { line-height: 1.8; } .tj-dr small.source-coran { font-family: inherit; line-height: inherit; } .tj-dr .z-s { color: var(--second); }
 .tj-rep { display: flex; flex-direction: column; gap: 8px; }
 .tj-o { min-height: 54px; padding: 8px 16px; border-radius: 16px; border: 1.5px solid var(--bord); background: var(--boite); color: var(--texte); display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; font-weight: 700; text-align: left; }
 .tj-o.bon { background: #0b7a45; border-color: #0b7a45; color: #fff; opacity: 1; }
