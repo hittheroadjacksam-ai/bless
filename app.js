@@ -714,18 +714,41 @@
     }).join('') + '</div>';
   }
   /* News d'un titre : le facteur cherche dans Google News et Bing News (français, arabe, anglais), Hespress et la presse marocaine, sur 12 mois, et garde le résultat 30 minutes. */
-  var NEWS = {}, newsAt = {};
+  var NEWS = {}, newsAt = {}, newsEtat = {}; // newsEtat[titre] = { cours, ok, neuves, at } : dernier appui sur « Actualiser »
   function chargerNews(nom, force) {
-    var n = accesPF();
-    if (!FACTEUR || !n || !n.id || !n.cle || !nom) return;
+    var n = accesPF(), e = newsEtat[nom];
+    if (!FACTEUR || !n || !n.id || !n.cle || !nom || (e && e.cours)) return;
     if (!force && Date.now() - (newsAt[nom] || 0) < 10 * 60000) return;
     newsAt[nom] = Date.now();
-    fetch(FACTEUR + 'news?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle) + '&t=' + encodeURIComponent(nom)).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
-      if (!r || !r.liste) return;
+    if (force) newsEtat[nom] = { cours: true };
+    var stop = window.AbortController ? new AbortController() : null, minuterie = setTimeout(function () { if (stop) stop.abort(); }, 45000);
+    fetch(FACTEUR + 'news?id=' + encodeURIComponent(n.id) + '&cle=' + encodeURIComponent(n.cle) + '&t=' + encodeURIComponent(nom) + (force ? '&frais=1' : ''), { cache: 'no-store', signal: stop ? stop.signal : undefined }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.liste) throw new Error('news indisponibles');
+      var avant = NEWS[nom], src = Object.keys(r.sources || {}), muet = src.length > 0 && !src.some(function (k) { return typeof r.sources[k] === 'number'; });
+      if (force) {
+        var vues = {}; ((avant && avant.liste) || []).forEach(function (x) { vues[x.lien] = vues['t:' + x.titre] = 1; });
+        r.neuves = avant ? r.liste.filter(function (x) { return !vues[x.lien] && !vues['t:' + x.titre]; }).map(function (x) { return x.lien; }) : [];
+        newsEtat[nom] = { ok: !muet, neuves: r.neuves.length, at: Date.now() };
+      }
       r.recu = Date.now(); NEWS[nom] = r;
       try { localStorage.setItem('bless-news', JSON.stringify(NEWS)); } catch (e) { /* plein */ }
+    }).catch(function () {
+      newsAt[nom] = 0; // on pourra redemander tout de suite
+      if (force) newsEtat[nom] = { ok: false, at: Date.now() };
+      else newsAt[nom] = Date.now() - 9 * 60000;
+    }).then(function () {
+      clearTimeout(minuterie);
       if (ui.view === 'news' && ui.newsNom === nom) render();
-    }).catch(function () {});
+    });
+  }
+  /* Ligne du haut des news : ce qui a été cherché, l'âge de la plus récente, et le bouton. */
+  function barreNews(nom, r) {
+    var e = newsEtat[nom] || {}, der = r ? r.liste.reduce(function (m, x) { return Math.max(m, x.d || 0); }, 0) : 0;
+    var t = e.cours ? 'Recherche en cours…' : e.at && !e.ok ? 'Pas de réponse' : e.at ? (e.neuves ? e.neuves + (e.neuves > 1 ? ' nouvelles news' : ' nouvelle news') : 'Rien de nouveau') : der ? 'La plus récente : ' + ilya(der) : 'News';
+    var d = e.cours ? 'Une vingtaine de sources, quelques secondes.' : e.at && !e.ok ? (r ? 'Anciennes news gardées. Réessaie dans un moment.' : 'Vérifie la connexion, puis réessaie.') :
+      (r ? 'Cherchées ' + quandRecu(r.at) : '') + (e.at && der ? ' · la plus récente : ' + ilya(der) : '');
+    return '<div class="etat-bourse news-barre' + (e.cours ? ' cherche' : '') + '"><span role="status"><b>' + t + '</b><small>' + d + '</small></span>' +
+      '<button class="puce" data-act="newsfrais"' + (e.cours ? ' disabled' : '') + ' aria-label="Actualiser les news"><i class="tourne">↻</i>&nbsp;Actualiser</button></div>';
   }
   function ilya(t) {
     var m = Math.round((Date.now() - t) / 60000);
@@ -740,19 +763,20 @@
     if (!Object.keys(NEWS).length) { try { NEWS = JSON.parse(localStorage.getItem('bless-news') || '{}') || {}; } catch (e) { NEWS = {}; } }
     chargerNews(nom);
     var r = NEWS[nom], f = ui.newsLangue || 'tout';
-    if (!r) return page(esc(titreN), 'Recherche des news…', '<div class="boite large"><small>Il faut internet. La recherche prend quelques secondes.</small></div>' + retour());
+    if (!r) return page(esc(titreN), 'Recherche des news…', barreNews(nom, null) + '<div class="boite large"><small>Il faut internet. La recherche prend quelques secondes.</small></div>' + retour());
     var l = r.liste.filter(function (x) { return f === 'tout' || x.langue === f; });
     var n = function (k) { return r.liste.filter(function (x) { return k === 'tout' || x.langue === k; }).length; };
     var bouton = function (k, t) { return '<button class="choix' + (f === k ? ' actif' : '') + '" data-act="newslangue" data-arg="' + k + '">' + t + ' ' + n(k) + '</button>'; };
     var mois = r.mois || 3, periode = 'des ' + mois + ' derniers mois';
-    return page(esc(titreN), 'News ' + periode + ' · ' + r.liste.length + ' trouvées · cherchées à ' + hhmm(r.at) + '.',
-      '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
+    return page(esc(titreN), 'News ' + periode + ' · ' + r.liste.length + ' trouvées.',
+      barreNews(nom, r) + '<div class="langues">' + bouton('tout', 'Tout') + bouton('fr', 'Français') + bouton('ar', 'العربية') + bouton('en', 'English') + '</div>' +
       '<div class="boite large news">' + (l.length ? l.map(function (x) {
         var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
+        if (r.neuves && r.neuves.indexOf(x.lien) >= 0) badge = '<span class="tag neuf">Nouveau</span>' + badge;
         return '<a class="nouv" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) + ' (' + ilya(x.d) + ')' : ' · date inconnue') + '</small></a>';
       }).join('') : '<small>Aucune news trouvée ' + periode.replace(/^des /, 'ces ') + (f !== 'tout' ? ' dans cette langue' : '') + '.</small>') + '</div>' +
       '<small>Sources consultées à ' + hhmm(r.at) + ' : ' + esc(Object.keys(r.sources || {}).map(function (k) { var v = r.sources[k]; return k + (typeof v === 'number' ? '' : ' (indisponible)'); }).join(', ')) + '. ' +
-      'Médias24, L’Économiste, Le Matin, Boursenews, MAP Business, CasaStocks, Borsalia, AlphaBourse et FNH bloquent les robots ou n’ont pas de flux : leurs articles arrivent par Google News. ' +
+      '« Date inconnue » : la source ne donne pas de date sûre, ces articles sont mis en bas. L’Économiste, Le Matin, MAP Business, CasaStocks, Borsalia, AlphaBourse et FNH bloquent les robots ou n’ont pas de flux : leurs articles arrivent par Google News. ' +
       '« Officiel » = communiqué ou source AMMC / Bourse. « À confirmer » = le titre parle de sources ou de rumeur. Le reste est de la presse : à vérifier avant d’agir. Pas d’actualité ici ne veut pas dire qu’il n’y en a pas. Ce ne sont pas des conseils.</small>' + retour());
   }
   function vPF() {
@@ -4457,7 +4481,8 @@
       Sons.effacer(id).catch(function () {}); Sons.effacer('pochette:' + id).catch(function () {}); Sons.effacer('versets:' + id).catch(function () {}); Sons.effacer('paroles:' + id).catch(function () {});
       render();
     },
-    news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; ouvrir('news'); },
+    news: function (v) { ui.newsNom = v; ui.newsLangue = 'tout'; if (newsEtat[v] && !newsEtat[v].cours) delete newsEtat[v]; ouvrir('news'); },
+    newsfrais: function () { chargerNews(ui.newsNom, true); render(); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
