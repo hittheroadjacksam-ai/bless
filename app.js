@@ -1856,7 +1856,7 @@
   /* ---------- mc-49 : reconnaître tout seul les versets d'une récitation (versets.js + facteur). x.versets = [[seconde, sourate, verset], …] ---------- */
   var VER = { file: [], id: null, txt: '', montre: '' };
   /* mc-72 : petites icônes au trait (album, paroles, plein écran). */
-  var TRAITS = {
+  var TRAITS = { chrono: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/>',
     expand: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>', liste: '<path d="M4 6h16M4 12h16M4 18h10"/>', change: '<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 9"/>', crayon: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
     corbeille: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', croix: '<path d="M6 6l12 12M18 6 6 18"/>', points: '<path stroke-width="3.4" d="M5 12h.01M12 12h.01M19 12h.01"/>' };
@@ -1917,7 +1917,7 @@
     return (x.versetsErr ? '<span class="versets-etat">' + esc(x.versetsErr) + '</span>' : '') + '<button class="puce" data-act="versets" data-arg="' + esc(x.id) + '">' + (x.versetsErr ? '↻ Reprendre' : '🔎 Reconnaître les versets') + '</button>';
   }
   /* ---------- mc-53 : les paroles des morceaux (paroles.js). x.par = 'ok' | 'titre' | 'choisi' | 'doute' | 'inconnu' | 'instru' ; les textes sont dans IndexedDB « paroles:<id> ». ---------- */
-  var PAR = { file: [], id: null, txt: '', lu: {}, montre: '' };
+  var PAR = { file: [], id: null, txt: '', lu: {}, montre: '', recal: {}, note: {} };
   function parolesRendre() {
     var a = document.activeElement;
     if (/^(musique|album)$/.test(ui.view) && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) render();
@@ -1933,17 +1933,51 @@
     if (!x) return parolesSuivant();
     PAR.id = x.id; PAR.txt = 'Recherche…'; delete x.parErr; parolesRendre();
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (v) { if (PAR.id === x.id) verrou = v; else v.release(); }).catch(function () {}); } catch (e) { /* ancien iPhone */ }
+    var recal = PAR.recal[x.id]; delete PAR.recal[x.id]; delete PAR.note[x.id];
     Sons.lire(x.id).catch(function () { return null; }).then(function (blob) {
-      return Paroles.trouver({ son: x, blob: blob, envoyer: FACTEUR && accesPF() ? function (b) { return versetsEnvoyer(b, true); } : null,
-        progres: function (t) { PAR.txt = t; [].forEach.call(document.querySelectorAll('.par-prog'), function (e) { e.textContent = t; }); } });
+      var o = { son: x, blob: blob, envoyer: FACTEUR && accesPF() ? function (b) { return versetsEnvoyer(b, true); } : null,
+        progres: function (t) { PAR.txt = t; [].forEach.call(document.querySelectorAll('.par-prog'), function (e) { e.textContent = t; }); } };
+      return recal ? parolesRecaler(x, o) : Paroles.trouver(o);
     }).then(function (r) {
-      var y = sonId(x.id); if (!y) return;
+      var y = sonId(x.id); if (!y || recal) return;
       return Sons.garder('paroles:' + y.id, r).then(function () { PAR.lu[y.id] = r; y.par = r.etat; if (r.sansEcoute === 'quota') y.parErr = 'Quota gratuit du jour atteint : non vérifié à l’écoute.'; save(); });
     }).catch(function (e) {
       var y = sonId(x.id); if (!y) return;
       y.parErr = e && e.code === 'reseau' ? 'Pas de réponse d’internet.' : 'La base de paroles ne répond pas. Réessaie plus tard.'; save();
       if (e && e.code === 'reseau') PAR.file = [];
     }).then(function () { if (verrou) verrou.release().catch(function () {}); PAR.id = null; PAR.montre = ''; parolesRendre(); parolesSuivant(); });
+  }
+  /* mc-81 : le texte est déjà là, on ne refait que son calage. Un échec ne touche à rien. */
+  function parolesRecaler(x, o) {
+    var r = PAR.lu[x.id], f = r && r.choix[r.i];
+    if (!f || !f.lignes || !o.envoyer || !o.blob) { PAR.note[x.id] = 'Pas possible à l’écoute. Touche la ligne que tu entends.'; return; }
+    return Paroles.recaler(o, f).then(function (c) {
+      if (PAR.lu[x.id] !== r || r.choix[r.i] !== f) return;
+      if (!c) { PAR.note[x.id] = 'Pas réussi à l’écoute. Touche la ligne que tu entends.'; return; }
+      f.cal = r.cal = c; r.decal = r.main = 0; PAR.note[x.id] = 'Recalé à l’écoute. Vérifie sur la musique.';
+      return Sons.garder('paroles:' + x.id, r);
+    }).catch(function (e) {
+      PAR.note[x.id] = e && e.code === 'quota' ? 'Quota gratuit du jour atteint. Touche la ligne que tu entends.' : e && e.code === 'reseau' ? 'Pas de réponse d’internet. Touche la ligne que tu entends.' : 'Pas réussi à l’écoute. Touche la ligne que tu entends.';
+    });
+  }
+  function parolesNonCalees(r, f) { return !!f.lignes && !r.cal && !r.decal && !r.main; }
+  function parolesCalage(x, r, f, t) {
+    var n = Paroles.actuelle(f.lignes, t, r), id = esc(x.id); PAR.montre = String(n);
+    return '<b>Touche la ligne que tu entends maintenant</b><div class="par-lignes">' + f.lignes.map(function (l, i) {
+        return l[1] ? '<button data-act="parolescaler" data-arg="' + id + ':' + i + '" data-l="' + i + '" dir="auto"' + (i === n ? ' class="on"' : '') + '>' + esc(l[1]) + '</button>' : '';
+      }).join('') + '</div><div class="par-deux"><button class="puce" data-act="parolesdecaler" data-arg="' + id + ':-0.5" aria-label="Paroles une demi-seconde plus tôt">− Plus tôt</button><button class="puce" data-act="parolesdecaler" data-arg="' + id + ':0.5" aria-label="Paroles une demi-seconde plus tard">+ Plus tard</button></div>' +
+      (FACTEUR && accesPF() ? '<button class="puce" data-act="parolesrecaler" data-arg="' + id + '">↻ Recaler tout seul, à l’écoute</button>' : '') +
+      '<small id="par-note" role="status">' + esc(PAR.note[x.id] || '') + '</small>';
+  }
+  /* Montre la ligne en cours dans la liste, sans faire bouger la page. */
+  function parolesVoir() {
+    var z = document.querySelector('.par-lignes'), on = z && z.querySelector('.on'); if (!z) return;
+    z.setAttribute('data-vu', '1'); if (on) z.scrollTop = on.offsetTop - z.offsetTop - (z.clientHeight - on.offsetHeight) / 2;
+  }
+  function parolesRegler(id, note) {
+    var r = PAR.lu[id]; PAR.note[id] = note;
+    parolesMaj(Sons.etat()); parolesVoir(); var n = document.getElementById('par-note'); if (n) n.textContent = note;
+    Sons.garder('paroles:' + id, r).catch(function () { var n = document.getElementById('par-note'); if (n) n.textContent = 'Le réglage n’a pas pu être gardé.'; });
   }
   function parolesALire(x) { return !!x && /^(ok|titre|choisi)$/.test(x.par || ''); }
   /* Le texte gardé d'un morceau, lu une fois puis gardé en mémoire vive. */
@@ -1993,11 +2027,14 @@
     if (!parolesALire(x)) return !x.par ? parolesBouton(x) : ui.parChoix === x.id ? '<div class="boite large paroles">' + parolesLigne(x, true) + '</div>' : '<div class="paroles mince">' + parolesLigne(x, true) + '</div>';
     var r = parolesLues(x), f = r && r.choix[r.i];
     if (!f) return '';
+    var cale = !!f.lignes && ui.parCaler === x.id;
     return '<div class="boite large paroles"><div class="par-tete"><b>Paroles</b><span class="par-etat' + (x.par === 'titre' ? '' : ' sure') + '">' + (x.par === 'ok' ? '✓ Vérifiées' : x.par === 'choisi' ? '✓ Choisies' : 'Non vérifiées') + '</span><span class="par-icos">' +
+      (f.lignes ? '<button class="ico-b' + (cale ? ' on' : '') + '" data-act="paroleschrono" data-arg="' + id + '" aria-expanded="' + cale + '" aria-label="Caler les paroles sur la musique">' + trait('chrono') + '</button>' : '') +
       (f.lignes ? '<button class="ico-b' + (ui.parTout ? ' on' : '') + '" data-act="parolesvue" aria-pressed="' + !!ui.parTout + '" aria-label="Tout le texte">' + trait('liste') + '</button>' : '') +
       '<button class="ico-b' + (ui.parChoix === x.id ? ' on' : '') + '" data-act="paroleschoix" data-arg="' + id + '" aria-expanded="' + (ui.parChoix === x.id) + '" aria-label="Pas la bonne chanson ?">' + trait('change') + '</button>' + boutonPlein('musique', x.id) + '</span></div>' +
       (ui.parChoix === x.id ? parolesChoix(x) : '') +
-      '<div id="par-texte"' + (ui.parTout ? ' class="tout"' : '') + '>' + parolesTexte(r, f, e.t) + '</div>' + '</div>';
+      (parolesNonCalees(r, f) && !cale ? '<button class="par-lien" data-act="paroleschrono" data-arg="' + id + '"><i></i>Pas encore calées sur la musique · <b>Caler ›</b></button>' : '') +
+      '<div id="par-texte"' + (cale ? ' class="caler"' : ui.parTout ? ' class="tout"' : '') + '>' + (cale ? parolesCalage(x, r, f, e.t) : parolesTexte(r, f, e.t)) + '</div>' + '</div>';
   }
   function parolesTexte(r, f, t) {
     PAR.montre = f.lignes && !ui.parTout ? String(Paroles.actuelle(f.lignes, t, r)) : 'tout';
@@ -2007,9 +2044,15 @@
     return h;
   }
   function parolesMaj(e) {
-    var d = document.getElementById('par-texte'); if (!d || ui.parTout || e.genre !== 'musique') return;
+    var d = document.getElementById('par-texte'), cale = ui.parCaler === e.id; if (!d || (ui.parTout && !cale) || e.genre !== 'musique') return;
     var r = PAR.lu[e.id], f = r && r.choix[r.i]; if (!f || !f.lignes) return;
-    if (String(Paroles.actuelle(f.lignes, e.t, r)) !== PAR.montre) d.innerHTML = parolesTexte(r, f, e.t);
+    var n = String(Paroles.actuelle(f.lignes, e.t, r));
+    if (cale) {
+      if (n !== PAR.montre) { PAR.montre = n; [].forEach.call(d.querySelectorAll('[data-l]'), function (b) { b.classList.toggle('on', b.getAttribute('data-l') === n); }); }
+      if (d.querySelector('.par-lignes:not([data-vu])')) parolesVoir();
+      return;
+    }
+    if (n !== PAR.montre) d.innerHTML = parolesTexte(r, f, e.t);
   }
   /* Le verset en cours, sous le lecteur. */
   function versetCadre() {
@@ -2311,7 +2354,7 @@
   }
   function aideSons(g) {
     return '<details class="aide-verrou"><summary>Aide</summary>' + (g === 'musique' ? aidePC() +
-      '<details class="aide-verrou"><summary>Paroles : ce qui est envoyé</summary><small>Seulement pour le morceau ouvert, quand tu touches « Trouver les paroles ». BLESS envoie son titre et son artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small></details>' : '') + noteVerrou() + '</details>';
+      '<details class="aide-verrou"><summary>Paroles : ce qui est envoyé</summary><small>Seulement pour le morceau ouvert, quand tu touches « Trouver les paroles » (ou « Recaler tout seul », qui renvoie seulement les deux extraits). BLESS envoie son titre et son artiste à LRCLIB, une base de paroles gratuite' + (FACTEUR && accesPF() ? ', puis deux extraits de 28 secondes à ton facteur pour vérifier. Jamais le fichier entier.' : '. Pour vérifier aussi à l’écoute, relie cet appareil dans Réglages > Mes portefeuilles.') + '</small></details>' : '') + noteVerrou() + '</details>';
   }
   function noteVerrou() {
     return '<details class="aide-verrou"><summary>Écran verrouillé : ce qui marche</summary><small>Le son continue quand l’iPhone est verrouillé, et l’écran verrouillé montre le titre avec Pause, Précédent et Suivant. ' +
@@ -4316,8 +4359,22 @@
     paroles: function (id) { parolesLancer([id]); render(); },
     pleinson: function (v) { var k = v.indexOf(':'); pleinOuvrir(v.slice(0, k), v.slice(k + 1)); },
     pleinfermer: function () { pleinFermer(); },
-    parolesvue: function () { ui.parTout = !ui.parTout; render(); },
-    paroleschoix: function (id) { ui.parChoix = id && ui.parChoix !== id ? id : null; render(); },
+    parolesvue: function () { ui.parCaler = null; ui.parTout = !ui.parTout; render(); },
+    paroleschrono: function (id) { ui.parCaler = ui.parCaler === id ? null : id; ui.parChoix = null; ui.parTout = false; delete PAR.note[id]; render(); parolesVoir(); },
+    /* La ligne touchée est celle qu'on entend : le doigt arrive environ 0,3 s après la voix. */
+    parolescaler: function (v) {
+      var k = v.lastIndexOf(':'), id = v.slice(0, k), r = PAR.lu[id], f = r && r.choix[r.i], l = f && f.lignes && f.lignes[+v.slice(k + 1)], e = Sons.etat();
+      if (!l || e.id !== id) return;
+      r.main = 0; r.main = Math.round((e.t - 0.3 - Paroles.heure(l[0], r)) * 100) / 100;
+      parolesRegler(id, 'C’est calé sur cette ligne.');
+    },
+    parolesdecaler: function (v) {
+      var k = v.lastIndexOf(':'), id = v.slice(0, k), r = PAR.lu[id], d = +v.slice(k + 1); if (!r || !d) return;
+      r.main = Math.round(((r.main || 0) + d) * 100) / 100;
+      parolesRegler(id, d < 0 ? 'Paroles avancées d’une demi-seconde.' : 'Paroles retardées d’une demi-seconde.');
+    },
+    parolesrecaler: function (id) { PAR.recal[id] = 1; parolesLancer([id]); render(); },
+    paroleschoix: function (id) { ui.parCaler = null; ui.parChoix = id && ui.parChoix !== id ? id : null; render(); },
     paroleslire: function (id) {
       var e = Sons.etat();
       if (e.id !== id) ACT.sonlancer(id);
