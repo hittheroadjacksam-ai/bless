@@ -4225,13 +4225,16 @@
     placerWindy();
     placerCours();
   }
-  /* Quelle version est installée, et le stockage est-il protégé ? */
+  /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
+  var VERSION_APP = 85, resteVu = false;
   function lireVersion() {
-    if (!window.caches) return;
+    ui.version = VERSION_APP;
+    /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
+    if (resteVu || !window.caches) return;
+    resteVu = true;
     caches.keys().then(function (ks) {
-      /* Si une nouvelle version attend, son cache existe déjà : la version en service est la plus ancienne des deux. */
-      var v = ks.filter(function (k) { return /^mc-\d+$/.test(k); }).map(function (k) { return Number(k.slice(3)); }).sort(function (a, b) { return a - b; }).shift();
-      if (v) { ui.version = v; if (ui.view === 'plus' || ui.view === 'sante') render(); }
+      if (ks.indexOf('mc-' + VERSION_APP) < 0) return;
+      return Promise.all(ks.filter(function (k) { return /^mc-\d+$/.test(k) && Number(k.slice(3)) < VERSION_APP; }).map(function (k) { return caches.delete(k); }));
     }).catch(function () {});
   }
   function lireStockage() {

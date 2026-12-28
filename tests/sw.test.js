@@ -12,7 +12,7 @@ function monde(depart, reseau) {
 const OUTIL = 'https://x.io/bless/vendor/livres/epub.min.js', req = { method: 'GET', url: OUTIL, headers: new Headers() };
 test('depuis mc-79 : prend la main tout de suite et sauve les outils des livres', async () => {
   const m = monde({ 'mc-79': [OUTIL, 'https://x.io/bless/app.js'], 'bless-moteur-voix-1': [] }); await m.lancer('install'); assert.equal(m.etat.saute, 1); await m.lancer('activate');
-  assert.deepEqual([...m.C.keys()].sort(), ['bless-moteur-voix-1', 'bless-outils-livres-1', 'mc-84']); assert.deepEqual([...m.C.get('bless-outils-livres-1').keys()], [OUTIL]);
+  assert.deepEqual([...m.C.keys()].sort(), ['bless-moteur-voix-1', 'bless-outils-livres-1', 'mc-85']); assert.deepEqual([...m.C.get('bless-outils-livres-1').keys()], [OUTIL]);
 });
 test('ensuite aussi : ne reste jamais en attente (Safari oublie une version en attente)', async () => { const m = monde({ 'mc-83': [], 'bless-outils-livres-1': [OUTIL] }); await m.lancer('install'); assert.equal(m.etat.saute, 1); });
 test('un reste d’ancienne version ne passe pas devant la version en service', async () => { const m = monde({ 'mc-80': ['https://x.io/bless/app.js'] }); await m.lancer('install'); assert.equal(await (await m.lancer('fetch', { request: { method: 'GET', url: 'https://x.io/bless/app.js', headers: new Headers() } })).text(), 'neuf'); });
@@ -20,3 +20,4 @@ test('une erreur HTTP n’est jamais gardée, une bonne réponse oui', async () 
   for (const [code, n] of [[503, 0], [200, 1]]) { const m = monde({}, new Response('r', { status: code })); assert.equal((await m.lancer('fetch', { request: req })).status, code); await new Promise((o) => setTimeout(o, 5)); assert.equal((m.C.get('bless-outils-livres-1') || new Map()).size, n); }
 });
 test('tous les fichiers annoncés existent', () => { const t = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8'), l = t.match(/const FICHIERS = \[([\s\S]*?)\];/)[1].match(/'[^']+'/g).map((x) => x.slice(1, -1)); l.forEach((f) => assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f)); });
+test('le numéro affiché par l’app est celui du service worker', () => { const lis = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); assert.equal('mc-' + lis('app.js').match(/VERSION_APP = (\d+)/)[1], lis('sw.js').match(/VERSION = '([^']+)'/)[1]); });
