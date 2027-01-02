@@ -1713,3 +1713,31 @@ u[data-c], .tj-a[data-c], span[data-c] { color: var(--tj); }
 .ct-b .moins { right: 50%; background: var(--rouge); border-radius: 4px 0 0 4px; }
 .ct-t { grid-template-columns: 1fr auto; border-top: 1px solid rgba(128, 128, 128, .35); margin-top: 4px; padding-top: 8px; font-weight: 600; }
 .contrib small { display: block; margin-top: 4px; }
+
+/* ---------- mc-87 : valeur de chaque titre bien visible, petits logos, contribution discrète, accès aux cours depuis l'accueil ---------- */
+.sigle { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 50%; overflow: hidden; vertical-align: middle; top: -1px; background: hsl(var(--sh) 52% 40%); color: #fff; font-size: 7.5px; font-weight: 700; line-height: 1; letter-spacing: -.2px; }
+.sigle img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.sigle img.la { opacity: 1; }
+.mes-titres .titre-g { flex: 1; }
+.titre-d b.cours-vif { font-size: 19px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.cours-vif small { display: inline; font-size: 11px; font-weight: 600; }
+.titre small.jour-vif { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.titre small.mt-val { font-size: 13px; opacity: 1; } .mt-val strong { color: var(--texte); font-variant-numeric: tabular-nums; }
+.ct-coin { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 84px; height: 15px; margin-top: auto; }
+.ct-coin i { position: absolute; right: 0; top: 0; bottom: 0; border-radius: 4px; opacity: .17; }
+.ct-coin.plus i { background: var(--vert); } .ct-coin.moins i { background: var(--rouge); }
+.ct-coin em { position: relative; padding-right: 4px; font-size: 10.5px; font-style: normal; color: var(--second); font-variant-numeric: tabular-nums; }
+.contrib-tete { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; margin: -6px 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.contrib .langues { margin-top: 12px; }
+.cote-mini { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 34px; padding: 0 6px; border-radius: 12px; border: 1px solid var(--bord); background: var(--boite); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.cote-mini svg { width: 16px; height: 16px; flex: none; }
+.ronds-mini { display: flex; justify-content: center; gap: 14px; }
+.ronds-mini button { position: relative; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--bord); background: var(--boite); display: grid; place-items: center; }
+.ronds-mini button::after { content: ''; position: absolute; inset: -5px; }
+.ronds-mini svg { width: 21px; height: 21px; }
+@media (max-width: 360px) { .cote-mini { font-size: 11px; gap: 3px; padding: 0 3px; } .cote-mini svg { width: 14px; height: 14px; } }
+.acces-marche { display: flex; flex-direction: column; gap: 7px; }
+.col.droite:has(.mini-son) .acces-marche { flex-direction: row; align-items: center; gap: 4px; }
+.col.droite:has(.mini-son) .cote-mini { flex: 1; min-width: 0; min-height: 30px; padding: 0 2px; font-size: 11px; line-height: 1.05; white-space: normal; }
+.col.droite:has(.mini-son) .cote-mini svg { display: none; }
+.col.droite:has(.mini-son) .ronds-mini { gap: 4px; } .col.droite:has(.mini-son) .ronds-mini button { width: 29px; height: 29px; } .col.droite:has(.mini-son) .ronds-mini button::after { inset: -6px -2px; }

@@ -691,11 +691,40 @@
       return '<b>' + esc(q.nom) + '</b>' + court(q.pct, 1) + court(q.pctTotal, 1);
     }).join('') + '</span>' + agePF(p) + '</button>';
   }
+  /* Accueil, sous les portefeuilles : toute la cote en %, puis matières premières et calendrier économique en petits ronds. */
+  function boutonsMarche() {
+    if (!marchesOn()) return '';
+    return '<div class="acces-marche"><button class="cote-mini" data-act="cotepct" aria-label="Toutes les valeurs cotées, en %">' + svg('marches') + '<span>Valeurs cotées %</span></button>' +
+      '<div class="ronds-mini"><button data-act="voir" data-arg="matieres" aria-label="Matières premières">' + RONDS.matieres + '</button><button data-act="voir" data-arg="calendrier" aria-label="Calendrier économique">' + RONDS.calendrier + '</button></div></div>';
+  }
+  var RONDS = {
+    matieres: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5C6 7 4 9.6 4 12.2a4.5 4.5 0 0 0 9 0C13 9.6 11 7 8.5 3.5z" fill="#39424e" stroke="#fff" stroke-width=".8"/><path d="M12.200 14h6.600l2.200 6.500H10z" fill="#f2bd3a" stroke="#8d5d05" stroke-width=".8" stroke-linejoin="round"/></svg>',
+    calendrier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="3" fill="#fff" stroke="#8a94a6" stroke-width=".8"/><path d="M3.500 9.500V8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v1.500z" fill="#d8392b"/><path d="M8 3v4M16 3v4" stroke="#5a6475" stroke-width="1.600" stroke-linecap="round"/><path d="M7 17.500v-2.500M12 17.500v-5M17 17.500v-3.500" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/></svg>'
+  };
   /* Âge des cours du portefeuille : heure des cours de la Bourse (ou de la réception si elle manque). */
   function agePF(p) {
     var t = p && (p.at || p.recu);
     return t ? '<small class="age">' + age(t) + '</small>' : '';
   }
+  /* Petit logo devant le nom d'une valeur : initiales en couleur dessinées ici (toujours là, même sans internet), recouvertes par le logo de la société quand TradingView le donne.
+     La liste couvre toute la cote, pas un portefeuille. */
+  var SIGLES = {}, sigleVu = {};
+  'DOUJA PROM ADDOHA:douja-prom-addoha;ALLIANCES:alliances;AFRIC INDUSTRIES:afric-industries;AFMA:afma;AGMA:agma;AKDITAL:akdital-sa;ALUMINIUM DU MAROC:aluminium-du-maroc;ARADEI CAPITAL:aradei-capital;AUTO HALL:auto-hall;ATLANTASANAD:atlantasanad;ATTIJARIWAFA BANK:attijariwafa-bank;BALIMA:balima;BCP:bcp;BANK OF AFRICA:bank-of-africa;CASH PLUS:cash-plus-sa;CDM:cdm;CFG BANK:cfg-bank;CIH:cih;CIMENTS DU MAROC:ciments-du-maroc;CMGP GROUP:cmgp;MINIERE TOUISSIT:miniere-touissit;COLORADO:colorado;CARTIER SAADA:cartier-saada;COSUMAR:cosumar;CTM:ctm;DELTA HOLDING:delta;DARI COUSPATE:dari-couspate;DISWAY:disway;DISTY TECHNOLOGIES:disty-technologies;EQDOM:eqdom;FENIE BROSSETTE:fenie-brossette;AFRIQUIA GAZ:afriquia-gaz;SGTM:societe-generale-des-travaux-du-maroc;HPS:hps;ITISSALAT AL-MAGHRIB:itissalat-al-ma-inh-dh;IB MAROC.COM:ib-maroccom;IMMORENTE INVEST:immorente-invest;INVOLYS:involys;JET CONTRACTORS:jet-contractors;LESIEUR CRISTAL:lesieur-cristal;HOLCIM MAROC:lafargeholcim-bangladesh;M2M GROUP:m2m;MAGHREBAIL:maghrebail;MED PAPER:med-paper;MICRODATA:microdata;MAROC LEASING:maroc-leasing;MANAGEM:smi;MAGHREB OXYGENE:maghreb-oxygene;SODEP MARSA MAROC:sodep-marsa-maroc;MUTANDIS SCA:mutandis-sca;AUTO NEJMA:auto-nejma;ENNAKL:ennakl-automobiles;OULMES:oulmes;PROMOPHARM:promopharm-sa;RESIDENCES DAR SAADA:res-dar-saada;REBAB COMPANY:rebab-company;RISMA:risma;S.M MONETIQUE:sm-monetique;SANLAM MAROC:sanlam-limited;SOCIETE DES BOISSONS DU MAROC:societe-des-boissons-du-maroc;SONASID:sonasid;SALAFIN:salafin;SMI:smi;STOKVIS NORD AFRIQUE:stokvis-nord-afrique;SNEP:snep;SOTHEMA:sothema;REALISATIONS MECANIQUES:realisations-mecaniques;STROC INDUSTRIE:stroc-industrie;T2S GROUP HOLDING:t2s-group-holding;TGCC:travaux-generaux-de-constructions-de-casablanca;TOTALENERGIES MARKETING MAROC:total;TAQA MOROCCO:taqa-morocco;UNIMER:unimer;VICENNE:vicenne;WAFA ASSURANCE:wafa-assurance;ZELLIDJA:zellidja-sa'.split(';').forEach(function (x) { x = x.split(':'); SIGLES[x[0]] = x[1]; });
+  function sigle(n) {
+    var cle = String(n).toUpperCase(), f = SIGLES[cle], h = 0;
+    for (var i = 0; i < cle.length; i++) h = (h * 31 + cle.charCodeAt(i)) % 360;
+    var mots = cle.replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(Boolean), ini = mots.length > 1 ? mots[0][0] + mots[1][0] : cle.slice(0, 2);
+    return '<span class="sigle" style="--sh:' + h + '" aria-hidden="true">' + esc(ini) +
+      (f && sigleVu[f] !== -1 ? '<img src="https://s3-symbol-logo.tradingview.com/' + f + '.svg" alt="" decoding="async" referrerpolicy="no-referrer" data-sigle="' + f + '"' + (sigleVu[f] ? ' class="la"' : '') + '>' : '') + '</span>';
+  }
+  /* « load » et « error » d'une image ne remontent pas : on les écoute en capture. Un logo introuvable n'est pas redemandé avant la prochaine ouverture. */
+  ['load', 'error'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) {
+      var f = e.target && e.target.getAttribute && e.target.getAttribute('data-sigle');
+      if (!f) return;
+      if (ev === 'load') { sigleVu[f] = 1; e.target.classList.add('la'); } else { if (navigator.onLine !== false) sigleVu[f] = -1; e.target.remove(); }
+    }, true);
+  });
   /* Contribution de chaque valeur à la performance du portefeuille, en points de %. Jour : gain du jour / valeur de la veille.
      Achat : gain depuis l'achat / prix d'achat total. La somme des lignes = la performance affichée en haut. */
   function contributions(p, mode) {
@@ -715,12 +744,14 @@
     var max = bouge.reduce(function (a, x) { return Math.max(a, Math.abs(x.pt)); }, 0);
     var nb = function (x) { return (x < 0 ? '−' : '+') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var choix = function (k, t) { return '<button class="choix' + (mode === k ? ' actif' : '') + '" data-act="pfcontrib" data-arg="' + k + '" aria-pressed="' + (mode === k) + '">' + t + '</button>'; };
-    var perf = mode === 'achat' ? p.pctTotal : p.pct;
-    return '<div class="boite large contrib"><b>Contribution de chaque valeur</b>' +
+    var perf = mode === 'achat' ? p.pctTotal : p.pct, ouvert = !!ui.pfContribOuvert;
+    var tete = '<button class="contrib-tete" data-act="pfcontribvoir" aria-expanded="' + ouvert + '"><b>Contribution de chaque valeur</b><span aria-hidden="true">' + (ouvert ? '▴' : '▾') + '</span></button>';
+    if (!ouvert) return '<div class="boite large contrib">' + tete + '</div>';
+    return '<div class="boite large contrib">' + tete +
       '<div class="langues">' + choix('jour', 'Aujourd’hui') + choix('achat', 'Depuis l’achat') + '</div>' +
       bouge.map(function (x) {
         var w = (Math.abs(x.pt) / max * 50).toFixed(1), h = x.pt > 0;
-        return '<div class="ct"><span class="ct-n">' + esc(x.n) + '</span><span class="ct-b"><i class="' + (h ? 'plus' : 'moins') + '" style="width:' + w + '%"></i></span><b class="' + (h ? 'haut' : 'bas') + '">' + nb(x.pt) + '</b></div>';
+        return '<div class="ct"><span class="ct-n">' + sigle(x.n) + esc(x.n) + '</span><span class="ct-b"><i class="' + (h ? 'plus' : 'moins') + '" style="width:' + w + '%"></i></span><b class="' + (h ? 'haut' : 'bas') + '">' + nb(x.pt) + '</b></div>';
       }).join('') +
       '<div class="ct ct-t"><span class="ct-n">Total du portefeuille</span><b class="' + (perf >= 0 ? 'haut' : 'bas') + '">' + nb(perf) + ' %</b></div>' +
       (fixe.length ? '<small>Sans effet : ' + esc(fixe.map(function (x) { return x.n; }).join(', ')) + '.</small>' : '') +
@@ -734,13 +765,21 @@
       var val = t.q * t.c, ach = t.q * t.prmp, lat = val - ach, pct = ach ? lat / ach * 100 : 0;
       return { t: t, val: val, lat: lat, pct: pct };
     }).sort(function (a, b) { return b.val - a.val; });
-    return '<div class="boite large titres">' + l.map(function (x) {
-      var t = x.t, cls = x.pct >= 0 ? 'haut' : 'bas';
-      return '<button class="titre' + (ui.pfTitre === t.n ? ' vise' : '') + '" data-act="news" data-arg="' + esc(t.n) + '" aria-label="News de ' + esc(t.n) + '"><div class="titre-g"><b>' + esc(t.n) + ' <span class="fl">›</span></b>' +
-        '<small>' + nb(t.c) + ' DH' + (t.fonds ? ' (VL)' : (t.v ? ' · ' + pc(t.v) + ' jour' : '')) + '</small>' +
-        '<small>acheté ' + nb(t.prmp) + ' DH × ' + t.q.toLocaleString('fr-FR') + '</small>' +
+    /* Contribution : petite barre pâle dans le coin vide de la case (en bas à droite), jamais derrière le texte. */
+    var mode = ui.pfContrib === 'achat' ? 'achat' : 'jour', pts = {}, max = 0;
+    contributions(p, mode).forEach(function (x) { pts[x.n] = x.pt; max = Math.max(max, Math.abs(x.pt)); });
+    var coin = function (n) {
+      var pt = pts[n] || 0; if (Math.abs(pt) < 0.005) return '';
+      return '<span class="ct-coin ' + (pt > 0 ? 'plus' : 'moins') + '" aria-label="Contribution ' + (mode === 'achat' ? 'depuis l’achat' : 'du jour') + ' : ' + (pt < 0 ? '−' : '+') + nb(Math.abs(pt)) + ' point"><i style="width:' + Math.max(4, Math.abs(pt) / max * 100).toFixed(0) + '%"></i><em>' + (pt < 0 ? '−' : '+') + nb(Math.abs(pt)) + ' pt</em></span>';
+    };
+    return '<div class="boite large titres mes-titres">' + l.map(function (x) {
+      var t = x.t, cls = x.pct >= 0 ? 'haut' : 'bas', jour = t.v > 0 ? 'haut' : t.v < 0 ? 'bas' : '';
+      return '<button class="titre' + (ui.pfTitre === t.n ? ' vise' : '') + '" data-act="news" data-arg="' + esc(t.n) + '"><div class="titre-g"><b>' + sigle(t.n) + esc(t.n) + ' <span class="fl">›</span></b>' +
+        '<small class="mt-val">Valeur <strong>' + dh(x.val) + '</strong></small>' +
+        '<small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + ' · ' + pc(x.pct) + '</small>' +
+        '<small>acheté ' + nb(t.prmp) + ' × ' + t.q.toLocaleString('fr-FR') + '</small>' +
         (t.pe || t.pb ? '<small>P/E ' + (t.pe ? t.pe.toLocaleString('fr-FR') : '—') + ' · P/B ' + (t.pb ? t.pb.toLocaleString('fr-FR') : '—') + '</small>' : '') + '</div>' +
-        '<div class="titre-d"><b class="' + cls + '">' + pc(x.pct) + '</b><small class="' + cls + '">' + (x.lat < 0 ? '−' : '+') + dh(x.lat) + '</small><small>' + dh(x.val) + '</small></div></button>';
+        '<div class="titre-d"><b class="cours-vif">' + nb(t.c) + '<small> DH</small></b><small class="jour-vif ' + jour + '">' + (t.fonds ? 'VL de la semaine' : pc(t.v || 0) + ' jour') + '</small>' + coin(t.n) + '</div></button>';
     }).join('') + '</div>';
   }
   /* News d'un titre : le facteur cherche dans Google News et Bing News (français, arabe, anglais), Hespress et la presse marocaine, sur 12 mois, et garde le résultat 30 minutes. */
@@ -1153,7 +1192,7 @@
         '</div>' +
         caseCours() +
         (marchesOn() && state.show.fao ? '<div class="boite fao"><small>' + esc(f.titre) + '</small><b>' + esc(f.valeur) + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + esc(f.variation) + '</span></b></div>' : '') +
-        casePF() + miniSon() +
+        casePF() + boutonsMarche() + miniSon() +
       '</div>' +
     '</header>' + raccourcis();
   }
@@ -2699,7 +2738,7 @@
       }).join('') + '</div>';
     }).join('');
     return page('Matières premières', 'Touche un produit pour voir son graphique.', html +
-      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible. Orge, phosphate, DAP : Banque mondiale (mensuel).' + (ui.mat ? '' : ' Chargement…') + '</small>');
+      '<small>Cours à terme, Yahoo Finance, 10 à 15 min de retard possible. Orge, phosphate, DAP : Banque mondiale (mensuel).' + (ui.mat ? '' : ' Chargement…') + '</small>' + retour());
   }
   
   function vLivres() {
@@ -3748,7 +3787,7 @@
       '<div class="boite large titres cote">' + l.map(function (x) {
         var cls = x.v > 0 ? 'haut' : x.v < 0 ? 'bas' : '';
         var aMoi = !!mien[x.n], ouvert = aMoi && ui.coteChoix === x.n;
-        return '<button class="titre' + (ouvert ? ' ouvert' : '') + '" data-act="' + (aMoi ? 'cotechoix' : 'news') + '" data-arg="' + esc(x.n) + '" aria-label="' + (aMoi ? 'News ou portefeuille : ' : 'News de ') + esc(x.n) + '"><div class="titre-g"><b>' + (aMoi ? '<span class="pastille-pf" title="Dans un portefeuille">●</span> ' : '') + esc(x.n) + ' <span class="fl">›</span></b>' +
+        return '<button class="titre' + (ouvert ? ' ouvert' : '') + '" data-act="' + (aMoi ? 'cotechoix' : 'news') + '" data-arg="' + esc(x.n) + '" aria-label="' + (aMoi ? 'News ou portefeuille : ' : 'News de ') + esc(x.n) + '"><div class="titre-g"><b>' + (aMoi ? '<span class="pastille-pf" title="Dans un portefeuille">●</span> ' : '') + sigle(x.n) + esc(x.n) + ' <span class="fl">›</span></b>' +
           (x.q != null ? '<small>' + nb(x.q, 0) + ' titres échangés</small>' : '') + '</div>' +
           '<div class="titre-d"><b>' + nb(x.c, 2) + ' DH</b><small class="' + cls + '">' + (x.v == null ? '—' : pc(x.v)) + '</small>' +
           '<small class="vol">vol. ' + (x.vol != null ? vol(x.vol) : '—') + '</small></div></button>' +
@@ -4226,7 +4265,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 86, resteVu = false;
+  var VERSION_APP = 87, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4575,6 +4614,7 @@
     newsfrais: function () { chargerNews(ui.newsNom, true); render(); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
+    pfcontribvoir: function () { ui.pfContribOuvert = !ui.pfContribOuvert; render(); },
     pfcontrib: function (v) { ui.pfContrib = v === 'achat' ? 'achat' : 'jour'; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
     /* La nouvelle version attend ce geste (sw.js) : elle prend la main, puis la page se recharge une fois. */
@@ -4686,6 +4726,7 @@
     activernotif: activerNotif,
     coupernotif: couperNotif,
     mnews: function (v) { ui.mnCote = v; if (ui.view === 'mnews') render(); else ouvrir('mnews'); },
+    cotepct: function () { ui.coteTri = 'var'; ui.coteChoix = null; ouvrir('cote'); },
     cotetri: function (v) { ui.coteTri = v; ui.coteChoix = null; render(); },
     cotechoix: function (v) { ui.coteChoix = ui.coteChoix === v ? null : v; render(); },
     cotepf: function (v) {
