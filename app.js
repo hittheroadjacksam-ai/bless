@@ -2465,7 +2465,7 @@
       return '<details class="duaa" id="duaa-' + i + '"' + (ui.duaa === i ? ' open' : '') + '><summary>' + esc(x.quand) + '</summary><p class="arabe" lang="ar" dir="rtl">' + esc(x.ar) + '</p><p>' + esc(x.sens) + '</p><small>' + esc(finDuaa(x)) + '</small></details>';
     };
     return '<h2>Duaas de 7 h</h2>' + duaasDe('m').map(une).join('') + '<h2>Duaas de 19 h 30</h2>' + duaasDe('s').map(une).join('') +
-      '<small class="source-coran">Une duaa du matin à 7 h, une du soir à 19 h 30. Réglage : Plus > Notifications. Textes : le Coran et les recueils de hadiths (Al-Bukhârî, Muslim, Abû Dâwûd, At-Tirmidhî, Ibn Mâja), avec le numéro. Sens simple en français, pas une traduction officielle.</small>';
+      '<small class="source-coran">Une duaa du matin à 7 h, une du soir à 19 h 30. Pour les couper : Plus > Réglages > Notifications > Duaas. Textes : le Coran et les recueils de hadiths (Al-Bukhârî, Muslim, Abû Dâwûd, At-Tirmidhî, Ibn Mâja), avec le numéro. Sens simple en français, pas une traduction officielle.</small>';
   }
   function ouvrirDuaas(i) {
     ui.coranOnglet = 'duaas'; ui.duaa = i; ouvrir('coran');
@@ -4308,7 +4308,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 88, resteVu = false;
+  var VERSION_APP = 89, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
