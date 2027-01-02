@@ -357,7 +357,7 @@
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
   var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['duaa', 'Duaas (7 h et 19 h 30)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
-    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
+    ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['monde', 'Monde (9 h, 17 h et urgences, 3 au plus)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
   function auHasard() { var a = new Uint8Array(18); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
@@ -484,7 +484,7 @@
     /* Une prise notée pendant un envoi : on renvoie juste après, sinon son rappel partirait quand même. */
     if (envoiEnCours) envoiARefaire = true;
     if (!FACTEUR || !n || !n.on || envoiEnCours) return Promise.resolve(null);
-    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), news: marchesOn() && choisi('news'), pluie: choisi('pluie') };
+    var items = aEnvoyer(new Date()), choix = { masi: marchesOn() && choisi('masi'), semaine: marchesOn() && choisi('semaine'), fao: marchesOn() && choisi('fao'), marches: marchesOn() && choisi('marches'), news: marchesOn() && choisi('news'), monde: choisi('monde'), pluie: choisi('pluie') };
     var creneaux = etatCreneaux(new Date()), tz = fuseau();
     var empreinte = JSON.stringify([choix, items.map(function (i) { return [i.t, i.titre]; }), creneaux, tz]);
     if (!force && empreinte === n.empreinte && Date.now() - n.at < 12 * 3600000) return Promise.resolve(null);
@@ -720,9 +720,10 @@
   function boutonsMarche() {
     if (!marchesOn()) return '';
     return '<div class="acces-marche"><button class="cote-mini" data-act="cotepct" aria-label="Toutes les valeurs cotées, en %">' + svg('marches') + '<span>Valeurs cotées %</span></button>' +
-      '<div class="ronds-mini"><button data-act="voir" data-arg="matieres" aria-label="Matières premières">' + RONDS.matieres + '</button><button data-act="voir" data-arg="calendrier" aria-label="Calendrier économique">' + RONDS.calendrier + '</button></div></div>';
+      '<div class="ronds-mini"><button data-act="voir" data-arg="matieres" aria-label="Matières premières">' + RONDS.matieres + '</button><button data-act="voir" data-arg="calendrier" aria-label="Calendrier économique">' + RONDS.calendrier + '</button><button data-act="voir" data-arg="monde" aria-label="Monde : actualité, énergie, marchés">' + RONDS.monde + '</button></div></div>';
   }
   var RONDS = {
+    monde: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#2f7fd1" stroke="#1b5596" stroke-width=".8"/><path d="M6 6.500c2-1 4-1 5 .3s-.4 2.200-1.600 3 .2 2.600-1.200 3.300S4.600 11.500 4 9.800zM13.500 4.200c2.500.3 4.600 1.700 5.800 3.800-1.300.9-3 .6-4-.4s-2.300-2-1.800-3.400zM13 12.500c1.800-.9 4.400-.5 5.300 1s-1.200 4.800-3.400 5.800c-1.300-1.100-.8-2.500-1.300-3.700s-1.600-2.200-.6-3.100z" fill="#57b36a"/></svg>',
     matieres: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 3.5C6 7 4 9.6 4 12.2a4.5 4.5 0 0 0 9 0C13 9.6 11 7 8.5 3.5z" fill="#39424e" stroke="#fff" stroke-width=".8"/><path d="M12.200 14h6.600l2.200 6.500H10z" fill="#f2bd3a" stroke="#8d5d05" stroke-width=".8" stroke-linejoin="round"/></svg>',
     calendrier: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="3" fill="#fff" stroke="#8a94a6" stroke-width=".8"/><path d="M3.500 9.500V8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v1.500z" fill="#d8392b"/><path d="M8 3v4M16 3v4" stroke="#5a6475" stroke-width="1.600" stroke-linecap="round"/><path d="M7 17.500v-2.500M12 17.500v-5M17 17.500v-3.500" stroke="#1f5fd0" stroke-width="2" stroke-linecap="round"/></svg>'
   };
@@ -1100,11 +1101,13 @@
     if (tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0) return 'Marchés';
     if (tag === 'marches') return 'Marchés publics';
     if (tag === 'cal') return 'Calendrier';
+    if (tag === 'monde') return 'Monde';
     return 'BLESS';
   }
   /* L'écran à ouvrir quand on touche une notification de la cloche (null = on l'ouvre en entier sur place). */
   function cibleNotif(x) {
     var tag = String(x.tag || '');
+    if (tag === 'monde') return { mot: 'Voir la page Monde', aller: function () { ui.mdOnglet = 'une'; ouvrir('monde'); } };
     if (x.liens && x.liens.length) return null;
     if (tag.indexOf('news:') === 0 && tag.length > 5) return { mot: 'Voir les news', aller: function () { ACT.news(tag.slice(5).replace(/:\d+$/, '')); } };
     if (tag === 'pluie') return { mot: 'Voir la pluie', aller: function () { ouvrir('pluie'); } };
@@ -1123,7 +1126,7 @@
     var k = L.dayKey(new Date(at)), t = today();
     return (k === t ? 'Aujourd’hui' : k === L.addDays(t, -1) ? 'Hier' : dateCourte(k)) + ' · ' + hhmm(at).replace(':', ' h ');
   }
-  var EMO_NOTIF = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Duaa': '🤲', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
+  var EMO_NOTIF = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Duaa': '🤲', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅', 'Monde': '🌍' };
   function teteNotif(x) {
     var g = genreNotif(x.tag);
     return '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO_NOTIF[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small></span>';
@@ -3735,6 +3738,7 @@
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
+      '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="monde">🌍 Monde : actualité, énergie, marchés</button></div>' +
             '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="matieres">🌾 Matières premières</button></div>' +
       blocMarcheNews() +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. La source et le type de prix sont écrits sous chaque cours. Un contrat à terme n’a pas le même prix que le comptant.</small>' : '') +
@@ -3823,6 +3827,81 @@
       }).join('') : '<div class="boite large"><small>Aucun événement 3 étoiles pour le moment.</small></div>') +
       (aMaroc ? '' : '<div class="note">🇲🇦 Maroc : Bank Al-Maghrib n’a pas encore publié les dates 2027 de son Conseil (taux directeur). Elles seront ajoutées dès leur publication. Les grandes news marocaines restent dans Finances.</div>') +
       '<small>Chiffres américains et européens (inflation, emploi, PIB…) : ForexFactory, publiés chaque dimanche pour la semaine qui commence ; « prévu » = prévision des économistes. Le chiffre réel vient de l’organisme officiel quand il est lisible (BEA, BLS, Fed, BCE) ; au Maroc, de deux journaux d’accord entre eux. Réunions de la Fed et de la BCE : calendriers officiels 2027 (federalreserve.gov, ecb.europa.eu), heure de l’annonce. Ce ne sont pas des conseils.</small>' + retour());
+  }
+  /* ---------- Monde : actualité mondiale choisie par le facteur toutes les 20 min (/monde). Chaque bloc sans donnée est caché. ---------- */
+  var mondeAt = 0;
+  function chargerMonde(force) {
+    if (!FACTEUR || (!force && Date.now() - mondeAt < 5 * 60000)) return;
+    mondeAt = Date.now();
+    fetch(FACTEUR + 'monde').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (!r || !r.at || !r.reg) return;
+      try { localStorage.setItem('bless-monde', JSON.stringify(r)); } catch (e) { /* plein */ }
+      if (ui.view === 'monde') render();
+    }).catch(function () { mondeAt = 0; });
+  }
+  var MD_ONGLETS = [['une', 'Essentiel'], ['reg', 'Régions'], ['energie', 'Énergie'], ['marches', 'Marchés']];
+  var MD_REGIONS = [['mo', 'Moyen-Orient'], ['us', 'États-Unis'], ['eu', 'Europe'], ['as', 'Asie'], ['monde', 'Monde']];
+  var MD_COURS = { brent: 'Brent', wti: 'Pétrole US', gaz: 'Gaz US', or: 'Or', argent: 'Argent', dxy: 'Dollar', us10: 'Taux US 10 ans', btc: 'Bitcoin', sp: 'S&P 500', nas: 'Nasdaq', dax: 'DAX', nik: 'Nikkei' };
+  function nombreFr(v, d) { return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function pctMonde(p) { return typeof p === 'number' ? '<span class="' + (p >= 0 ? 'haut' : 'bas') + '">' + (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + nombreFr(Math.abs(p), 1) + ' %</span>' : ''; }
+  function ligneMonde(x, c) {
+    var k = x.k && c && c[x.k];
+    return '<a class="nouv" href="' + esc(lienSur(x.l)) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.t) + '</b><small>' + esc(x.s) +
+      (x.n > 1 ? ' et ' + (x.n - 1) + (x.n > 2 ? ' autres journaux' : ' autre journal') : '') + ' · ' + ilya(x.d) + (x.tr ? ' · titre traduit' : x.en ? ' · en anglais' : '') +
+      (k && x.k !== 'us10' ? ' · ' + esc(MD_COURS[x.k]) + ' ' + pctMonde(k.p) : '') + '</small></a>';
+  }
+  function listeMonde(titre, l, c) { return l && l.length ? (titre ? '<h2>' + titre + '</h2>' : '') + '<div class="boite large news">' + l.map(function (x) { return ligneMonde(x, c); }).join('') + '</div>' : ''; }
+  function barreMonde(nom, part, texte, cls) { return '<div class="md-p"><span>' + nom + '</span><span class="md-j"><i class="' + (cls || '') + '" style="width:' + Math.max(3, Math.min(100, Math.round(part))) + '%"></i></span><b>' + texte + '</b></div>'; }
+  function caseMonde(titre, v, sous) { return '<div class="boite"><small>' + titre + '</small><b class="md-v">' + v + '</b><small>' + sous + '</small></div>'; }
+  function dateMonde(t) { return new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }); }
+  function mdUne(r) {
+    var max = ((r.chauds || [])[0] || {}).n || 1;
+    return (r.bref && r.bref.p && Date.now() - r.bref.at < 24 * 3600000 ? '<h2>En bref</h2><div class="boite large md-bref">' + r.bref.p.map(function (x) { return '<p>' + esc(x.t) + ' <small>(' + esc(x.s.join(', ')) + ')</small></p>'; }).join('') +
+        '<small>Résumé écrit par une IA à partir des titres, ' + ilya(r.bref.at) + '. Il peut se tromper : touche les titres pour vérifier.</small></div>' : '') +
+      (listeMonde('À la une', r.une) || '<h2>À la une</h2><div class="boite large"><small>Aucun sujet repris par plusieurs journaux pour le moment.</small></div>') +
+      (r.chauds && r.chauds.length ? '<h2>Pays chauds</h2><div class="boite large">' + r.chauds.map(function (x) { return barreMonde(esc(x.p), x.n / max * 100, x.n, 'chaud'); }).join('') +
+        '<small>Nombre d’articles de crise des dernières 24 h qui citent ce pays, compté par BLESS. Ce n’est pas une mesure officielle, ni la note de World Monitor.</small></div>' : '');
+  }
+  function mdRegions(r) {
+    var k = ui.mdRegion || 'mo', l = (r.reg && r.reg[k]) || [];
+    return '<div class="langues md-reg">' + MD_REGIONS.map(function (x) { return '<button class="choix petit' + (x[0] === k ? ' actif' : '') + '" data-act="mdregion" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (listeMonde('', l) || '<div class="boite large"><small>Pas de news pour le moment.</small></div>');
+  }
+  var MD_ETAT = ['Normal', 'Perturbé', 'Très perturbé'];
+  function mdEnergie(r) {
+    var c = r.chiffres || {}, d = r.detroits, cases = '';
+    ['brent', 'gaz', 'or'].forEach(function (k) { if (c[k]) cases += caseMonde(MD_COURS[k], nombreFr(c[k].v, k === 'or' ? 0 : 2) + ' $', pctMonde(c[k].p) + ' sur la séance'); });
+    if (c.stock) cases += caseMonde('Stocks de brut, États-Unis', (c.stock.v > 0 ? '+' : c.stock.v < 0 ? '−' : '') + nombreFr(Math.abs(c.stock.v) / 1e6, 1) + ' M', 'barils, semaine du ' + dateMonde(c.stock.t));
+    return (cases ? '<h2>Chiffres</h2><div class="md-g">' + cases + '</div>' : '') +
+      (d && d.l ? '<h2>Passages maritimes</h2><div class="boite large">' + d.l.map(function (x) { return barreMonde(esc(x.n), x.s, MD_ETAT[x.e] || '', ['', 'moyen', 'chaud'][x.e]); }).join('') +
+        '<small>Niveau de perturbation, relevé du ' + esc(dateMonde(Date.parse(d.jour + 'T12:00:00Z'))) + '. Source : <a href="https://www.worldmonitor.app/docs/methodology/chokepoints" target="_blank" rel="noopener">World Monitor</a>, données ouvertes <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, noms traduits.</small></div>' : '') +
+      listeMonde('Pétrole, gaz, énergie', r.energie) + listeMonde('Or et métaux', r.or) + listeMonde('Transport et approvisionnement', r.mer);
+  }
+  function humeurVix(v) { return v < 15 ? 'calme' : v < 20 ? 'normal' : v < 30 ? 'nerveux' : 'peur'; }
+  function mdMarches(r) {
+    chargerCal();
+    var c = r.chiffres || {}, cal = lireCache('bless-cal'), cases = '';
+    var p = cal && (cal.liste || []).filter(function (e) { return Date.parse(e.t) > Date.now(); }).sort(function (a, b) { return Date.parse(a.t) - Date.parse(b.t); })[0];
+    if (c.vix) cases += caseMonde('Nervosité des marchés', nombreFr(c.vix.v, 1), humeurVix(c.vix.v) + ' · indice VIX');
+    if (p) cases += '<button class="boite" data-act="voir" data-arg="calendrier"><small>Prochain chiffre ' + (DRAPEAU[p.z] || '') + '</small><b class="md-n">' + esc(p.n) + '</b><small>' + jourMaroc(p.t) + ', ' + heureMaroc(p.t) + (p.prev ? ' · prévu ' + esc(chiffreCal(p.prev)) : '') + ' ›</small></button>';
+    var bourses = ['sp', 'nas', 'dax', 'nik', 'dxy', 'us10'].filter(function (k) { return c[k]; }).map(function (k) { return '<div class="md-c"><span>' + esc(MD_COURS[k]) + '</span><span>' + nombreFr(c[k].v, k === 'us10' || k === 'dxy' ? 2 : 0) + (k === 'us10' ? ' %' : '') + '</span>' + (k === 'us10' ? '<span></span>' : pctMonde(c[k].p)) + '</div>'; }).join('');
+    return (cases ? '<div class="md-g">' + cases + '</div>' : '') +
+      (bourses ? '<h2>Bourses et taux</h2><div class="boite large">' + bourses + '<small>Dernier cours connu (TradingView), lu ' + ilya(c.at) + '. Le week-end et les jours fériés, c’est celui de la dernière séance.</small></div>' : '') +
+      (r.positions && r.positions.l.length ? '<h2>Marchés ouverts 24 h/24</h2><div class="boite large">' + r.positions.l.map(function (x) {
+        return '<div class="md-c"><span>' + esc(x.n) + '<small>' + (Math.abs(x.f) < 1 ? 'paris équilibrés' : x.f > 0 ? 'plus de paris à la hausse' : 'plus de paris à la baisse') + '</small></span><span>' + nombreFr(x.v, 0) + ' $</span>' + pctMonde(x.p) + '</div>'; }).join('') +
+        '<small>Hyperliquid, variation sur 24 h, lu ' + ilya(r.positions.at) + '. Le côté des paris est déduit des frais payés entre acheteurs et vendeurs.</small></div>' : '') +
+      (r.paris && r.paris.l.length ? '<h2>Prédictions</h2><div class="boite large">' + r.paris.l.map(function (x) {
+        return '<a class="md-pari" href="' + esc(lienSur(x.l)) + '" target="_blank" rel="noopener"><span>' + esc(x.t || x.o) + '</span><b>' + x.p + ' %</b><span class="md-j"><i style="width:' + x.p + '%"></i></span></a>'; }).join('') +
+        '<small>Probabilités tirées des paris sur Polymarket, lues ' + ilya(r.paris.at) + ', questions traduites. C’est l’avis des parieurs, pas une prévision sûre.</small></div>' : '') +
+      listeMonde('News et marchés', r.marches, c) + '<small>À côté du titre : la variation du cours lié, sur la dernière séance. Cela ne prouve pas que la news en est la cause. Ce ne sont pas des conseils.</small>';
+  }
+  function vMonde() {
+    chargerMonde();
+    var r = lireCache('bless-monde'), k = ui.mdOnglet || 'une';
+    if (!r || !r.reg) return page('Monde', 'Lecture des news…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    return page('Monde', 'Mis à jour ' + age(r.at) + '.', '<div class="langues md-on">' + MD_ONGLETS.map(function (x) { return '<button class="choix' + (x[0] === k ? ' actif' : '') + '" data-act="mdonglet" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (k === 'reg' ? mdRegions(r) : k === 'energie' ? mdEnergie(r) : k === 'marches' ? mdMarches(r) : mdUne(r)) +
+      '<small class="md-pied">Presse relue toutes les 20 min, de 6 h à minuit : BBC, Al Jazeera, OilPrice, gCaptain et la presse en français trouvée par Bing. L’article complet peut être payant.</small>' + retour());
   }
   /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
   var coteAt = 0;
@@ -4298,7 +4377,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation, tartil: Tartil.vues.tartil, tartilchap: Tartil.vues.tartilchap, tartilregle: Tartil.vues.tartilregle, tartilsigne: Tartil.vues.tartilsigne, tartilsourate: Tartil.vues.tartilsourate, tartiltest: Tartil.vues.tartiltest };
+  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, monde: vMonde, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation, tartil: Tartil.vues.tartil, tartilchap: Tartil.vues.tartilchap, tartilregle: Tartil.vues.tartilregle, tartilsigne: Tartil.vues.tartilsigne, tartilsourate: Tartil.vues.tartilsourate, tartiltest: Tartil.vues.tartiltest };
   Tartil.relier({ get state() { return state; }, save: save, render: render, esc: esc, page: page, retour: retour, today: today, demain: function () { return L.addDays(today(), 1); }, coran: function () { return CORAN; }, acces: accesPF, envoyer: versetsEnvoyer,
     vue: function () { return ui.view; }, ouvrir: function (v) { coranCharger(); ouvrir(v); }, sortir: function () { ACT.retour(); },
     silence: function () { if (Sons.etat().joue) Sons.pause(); if ((Voix.etat() || {}).joue) Voix.pause(); } });
@@ -4344,7 +4423,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 91, resteVu = false;
+  var VERSION_APP = 92, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4806,6 +4885,8 @@
     },
     activernotif: activerNotif,
     coupernotif: couperNotif,
+    mdonglet: function (v) { ui.mdOnglet = v; render(); window.scrollTo(0, 0); },
+    mdregion: function (v) { ui.mdRegion = v; render(); },
     mnews: function (v) { ui.mnCote = v; if (ui.view === 'mnews') render(); else ouvrir('mnews'); },
     cotepct: function () { ui.coteTri = 'var'; ui.coteChoix = null; ouvrir('cote'); },
     cotetri: function (v) { ui.coteTri = v; ui.coteChoix = null; render(); },
@@ -5220,6 +5301,7 @@
     if (ui.view === 'cote') chargerCote(true);
     if (ui.view === 'marches' || ui.view === 'mnews') chargerMarcheNews(true);
     if (ui.view === 'calendrier') chargerCal(true);
+    if (ui.view === 'monde') chargerMonde(true);
     if (ui.view === 'cote' || ui.view === 'pf' || ui.view === 'marches') render();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
