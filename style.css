@@ -1756,3 +1756,7 @@ u[data-c], .tj-a[data-c], span[data-c] { color: var(--tj); }
 .duaa .arabe, #notif-plein .arabe { font-family: "Amiri Quran", "Geeza Pro", serif; font-size: 23px; line-height: 2.1; white-space: normal; }
 .duaa .arabe, #notif-plein .arabe { margin-bottom: 8px; }
 .duaa small { display: block; margin-top: 8px; }
+/* mc-91 : comparaison avec le MASI à parts égales */
+.cmp-res { margin: 12px 0 8px; font-size: 1.05em; }
+.compare .ct-n { white-space: normal; }
+.compare small { margin-top: 8px; }

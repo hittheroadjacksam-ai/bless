@@ -782,6 +782,23 @@
       (fixe.length ? '<small>Sans effet : ' + esc(fixe.map(function (x) { return x.n; }).join(', ')) + '.</small>' : '') +
       '<small>En points de %. Toutes les lignes ensemble font le total (aux arrondis près).</small></div>';
   }
+  /* Comparaison calculée par le facteur : ce portefeuille, et le même argent placé aux mêmes dates à parts égales dans toute la cote. Seuls des % arrivent ici. */
+  function blocComparaison(p) {
+    var c = p.cmp;
+    if (!c || !isFinite(c.reel) || !isFinite(c.egal)) return '';
+    var nb = function (x) { return (x < 0 ? '−' : '+') + Math.abs(x).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); };
+    var e = Math.round(c.reel * 10) / 10 - Math.round(c.egal * 10) / 10, ouvert = !!ui.pfCmpOuvert, max = Math.max(Math.abs(c.reel), Math.abs(c.egal), 0.1);
+    var tete = '<button class="contrib-tete" data-act="pfcmpvoir" aria-expanded="' + ouvert + '"><b>Comparé au MASI à parts égales</b><span aria-hidden="true">' + (ouvert ? '▴' : '▾') + '</span></button>';
+    if (!ouvert) return '<div class="boite large contrib compare">' + tete + '</div>';
+    var barre = function (t, x) { return '<div class="ct"><span class="ct-n">' + t + '</span><span class="ct-b"><i class="' + (x >= 0 ? 'plus' : 'moins') + '" style="width:' + (Math.abs(x) / max * 50).toFixed(1) + '%"></i></span><b class="' + (x >= 0 ? 'haut' : 'bas') + '">' + nb(x) + ' %</b></div>'; };
+    var pts = Math.abs(e).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + (Math.abs(e) >= 2 ? ' points' : ' point');
+    return '<div class="boite large contrib compare">' + tete + '<div class="cmp-res">' +
+      (Math.abs(e) < 0.5 ? '<b>Presque à égalité</b>' : e > 0 ? '<b class="haut">Ton portefeuille gagne de ' + pts + '</b>' : '<b class="bas">Les parts égales gagnent de ' + pts + '</b>') + '</div>' +
+      barre('Ton portefeuille', c.reel) + barre('MASI à parts égales', c.egal) +
+      '<small>Depuis le premier achat connu (' + dateCourte(c.dep) + ' ' + c.dep.slice(0, 4) + '). À chaque achat, le même montant est réparti à parts égales entre toutes les valeurs cotées ce jour-là ; à chaque vente, le même montant est retiré.</small>' +
+      '<small>Gain ou perte en % de l’argent investi en moyenne, dividendes et frais d’achat et de vente compris' + (Math.abs(c.net - c.reel) >= 0.05 ? '. Après les taxes sur tes ventes : ' + nb(c.net) + ' %' : '') + '. Ce n’est pas le même calcul que « Depuis l’achat », qui ne compte que les titres encore détenus.</small>' +
+      '<small>Cours suivis en direct. Achats, ventes et dividendes comptés jusqu’au ' + dateCourte(c.maj) + ' ' + c.maj.slice(0, 4) + '. Estimation : valeurs cotées et non liste officielle du MASI.</small></div>';
+  }
   /* Une ligne par titre : cours maintenant, prix d'achat, variation depuis l'achat (en % et en DH). */
   function titresPF(p) {
     if (!p.titres || !p.titres.length) return '';
@@ -886,7 +903,7 @@
         ligne('Aujourd’hui', (p.jour < 0 ? '−' : '+') + dh(p.jour) + ' · ' + pc(p.pct), p.pct >= 0 ? 'haut' : 'bas') +
         ligne('Prix d’achat (PRMP)', dh(p.achat)) +
         ligne('Depuis l’achat', (p.latent < 0 ? '−' : '+') + dh(p.latent) + ' · ' + pc(p.pctTotal), p.pctTotal >= 0 ? 'haut' : 'bas') +
-      '</div>' + blocContribution(p) + titresPF(p) +
+      '</div>' + blocContribution(p) + blocComparaison(p) + titresPF(p) +
       '<small>Cours des actions : Bourse de Casablanca (TradingView en secours), relus chaque minute pendant la séance. ' +
       (gold ? 'Attijari Gold : VL du ' + dateCourte(gold.d) + ', publiée une fois par semaine. ' : '') +
       'Quantités et prix d’achat (PRMP, frais compris) : relevé ' + (p.p > 1 ? '' : 'Wafa Bourse ') + (p.releve ? 'du ' + dateCourte(p.releve) : '') + ', puis tes achats et ventes envoyés à Claude.' +
@@ -4327,7 +4344,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 90, resteVu = false;
+  var VERSION_APP = 91, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4677,6 +4694,7 @@
     newsfrais: function () { chargerNews(ui.newsNom, true); render(); },
     newslangue: function (v) { ui.newsLangue = v; render(); },
     pfchoix: function (v) { ui.pfP = +v || 1; render(); },
+    pfcmpvoir: function () { ui.pfCmpOuvert = !ui.pfCmpOuvert; render(); },
     pfcontribvoir: function () { ui.pfContribOuvert = !ui.pfContribOuvert; render(); },
     pfcontrib: function (v) { ui.pfContrib = v === 'achat' ? 'achat' : 'jour'; render(); },
     retour: function () { if (ui.view === 'docajout') nettoyerFormDoc(); ouvrir(ui.pile.pop() || 'main', true); },
