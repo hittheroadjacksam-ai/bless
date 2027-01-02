@@ -32,6 +32,8 @@
       if (s.marches === undefined) etat.marches = true;   /* une app déjà installée garde ses marchés */
       /* mc-26 : il a demandé l'ayah du matin et le mot du soir en notification : allumés une fois (il peut les couper dans Plus). */
       if (etat.notif && etat.notif.choix && !etat.notif.mc26) { etat.notif.choix.ayah = true; etat.notif.choix.mot = true; etat.notif.mc26 = true; }
+      /* Les duaas arrivent seules une première fois ; ensuite, c'est le réglage qui décide. */
+      if (etat.notif && etat.notif.choix && !etat.notif.duaas) { etat.notif.choix.duaa = true; etat.notif.duaas = true; }
       etat.bio = L.bioNormaliser(s.bio);   /* mc-12 : analyses de la thyroïde, vides au départ */
       return avecRappels(etat);
     } catch (e) {
@@ -354,7 +356,7 @@
   /* ---------- notifications : le « facteur » sur Cloudflare les envoie à l'heure ---------- */
   var FACTEUR = 'https://bless-facteur.hittheroadjack-sam.workers.dev/';
   var PUBLIQUE = 'BMKGsyGebHzSek3dZd6Loznb6Vci3UMOOGkhm_Hv_Z3_hwfrrH6zqRUeyB7_8iKKMZkH7t_szJ12jMCFzgoBn_w';
-  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
+  var CHOIX = [['salat', 'Salat (5 min avant et à l’heure)'], ['stock', 'Boîte presque vide (sans nom du médicament)'], ['duaa', 'Duaas (7 h et 19 h 30)'], ['ayah', 'Ayah du matin (8 h)'], ['mot', 'Mot du soir (21 h)'],
     ['masi', 'MASI après la clôture (lun.–ven.)'], ['semaine', 'Brent et or (vendredi soir)'], ['fao', 'Indice FAO (chaque mois)'], ['marches', 'Nouveau marché INDH à Sefrou'], ['news', 'News utiles de mon portefeuille (toutes les 30 min)'], ['pluie', 'Pluie à Fès, El Hajeb, Sefrou (15 km)']];
   function choisi(k) { return !!(state.notif && state.notif.choix && state.notif.choix[k] !== false); }
   function installee() { return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
@@ -386,6 +388,22 @@
   function bandeCle() {
     return ui.clePerimee ? '<div class="note alerte avec-bouton"><span>Les notifications n’arrivent plus sur cet appareil. Un appui suffit.</span><button class="pilule" data-act="renouvelernotif">Renouveler les notifications</button></div>' : '';
   }
+  /* L'élément du jour : on avance d'un pas fixe chaque jour, sans diviseur commun avec la longueur, donc tout passe avant qu'un seul revienne. */
+  function rangDuJour(n, graine, d) {
+    var pgcd = function (a, b) { return b ? pgcd(b, a % b) : a; }, pas = Math.max(1, Math.round(n * 0.618));
+    while (pgcd(n, pas) !== 1) pas++;
+    return (graine + Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) * pas) % n;
+  }
+  function arabeSimple(t) { return t.replace(/\u08f0/g, '\u064b').replace(/\u08f1/g, '\u064c').replace(/\u08f2/g, '\u064d'); }
+  /* L'arabe n'est jamais coupé : s'il n'y a plus de place pour le sens, il se lit dans BLESS. */
+  function texteSacre(ar, sens, fin) {
+    ar = arabeSimple(ar);
+    var t = ar + '\n' + sens + (fin ? '\n' + fin : '');
+    if (t.length > 590) t = ar + '\nTouche pour lire le sens.' + (fin ? '\n' + fin : '');
+    return t.length <= 600 ? t : ar + (fin ? '\n' + fin : '');
+  }
+  function finDuaa(x) { return (x.fois ? 'À dire ' + x.fois + ' fois · ' : '') + x.ref; }
+  function duaasDe(m) { return (D.duaas || []).map(function (x, i) { return i; }).filter(function (i) { return D.duaas[i].m === m; }); }
   /* Ce que le facteur devra envoyer dans les 7 prochains jours. */
   function aEnvoyer(now) {
     var n = state.notif, c = n.choix, items = [], l = lieu(), j0 = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
@@ -400,9 +418,16 @@
         });
       }
       if (c.ayah) {
-        var a = D.ayahs[(n.graine + k + d.getDate() * 7) % D.ayahs.length];
-        items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8).getTime(), titre: 'Ayah du jour · ' + a.ref,
-          texte: (a.ar.replace(/ࣰ/g, 'ً').replace(/ࣱ/g, 'ٌ').replace(/ࣲ/g, 'ٍ') + '\n' + a.sens).slice(0, 590), tag: 'ayah' });
+        var ia = rangDuJour(D.ayahs.length, n.graine, d), a = D.ayahs[ia];
+        items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 8).getTime(), titre: (/^À /.test(a.theme) ? a.theme : 'Ayah du jour') + ' · ' + a.ref,
+          texte: texteSacre(a.ar, a.sens), tag: 'ayah:' + ia });
+      }
+      if (c.duaa) {
+        [['m', 7, 0], ['s', 19, 30]].forEach(function (q) {
+          var l2 = duaasDe(q[0]); if (!l2.length) return;
+          var id = l2[rangDuJour(l2.length, n.graine, d)], u = D.duaas[id];
+          items.push({ t: new Date(d.getFullYear(), d.getMonth(), d.getDate(), q[1], q[2]).getTime(), titre: 'Duaa · ' + u.quand, texte: texteSacre(u.ar, u.sens, finDuaa(u)), tag: 'duaa:' + id });
+        });
       }
       if (c.mot !== false && D.mots.length) {
         var w = D.mots[(n.graine * 3 + k + d.getDate() * 11) % D.mots.length];
@@ -483,7 +508,7 @@
       return r;
     });
   }
-  window.BLESS_ESSAI = { aEnvoyer: function (now) { var n = state.notif; state.notif = n || { choix: { salat: true, medoc: true, ayah: true }, graine: 1 }; var r = aEnvoyer(now); state.notif = n; return r; } };
+  window.BLESS_ESSAI = { aEnvoyer: function (now) { var n = state.notif; state.notif = n || { choix: { salat: true, medoc: true, ayah: true, duaa: true }, graine: 1 }; var r = aEnvoyer(now); state.notif = n; return r; }, voirNotif: voirNotif };
   function activerNotif() {
     var k = PUBLIQUE;
     if (!installee()) { ui.msg = { text: 'Ouvre BLESS depuis son icône sur l’écran d’accueil, puis réessaie.' }; return render(); }
@@ -503,7 +528,7 @@
     }).then(function (sub) {
       var n = state.notif || {};
       state.notif = { on: true, id: n.id || auHasard(), cle: n.cle || auHasard(), graine: n.graine || Math.floor(Math.random() * 1000),
-        choix: n.choix || { salat: true, medoc: false, ayah: true }, empreinte: null, at: 0, k: k };
+        choix: n.choix || { salat: true, medoc: false, ayah: true, duaa: true }, duaas: true, empreinte: null, at: 0, k: k };
       ui.clePerimee = false;
       return synchroniser(true, sub, true);
     }).then(function (r) {
@@ -1044,7 +1069,8 @@
     if (tag.indexOf('news:') === 0) return 'News PF';
     if (tag === 'pluie') return 'Pluie';
     if (tag.indexOf('medoc') === 0 || tag === 'stock' || tag === 'prise-info' || tag.indexOf('prise:') === 0) return 'Médocs';
-    if (tag === 'ayah') return 'Ayah';
+    if (/^ayah(:|$)/.test(tag)) return 'Ayah';
+    if (/^duaa(:|$)/.test(tag)) return 'Duaa';
     if (tag === 'mot') return 'Mot du soir';
     if (tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0) return 'Marchés';
     if (tag === 'marches') return 'Marchés publics';
@@ -1060,7 +1086,8 @@
     if (tag === 'meteo') return { mot: 'Voir la météo', aller: function () { ui.panel = 'meteo'; render(); } };
     if ((tag === 'masi' || tag === 'semaine' || tag === 'fao' || tag.indexOf('cours') === 0 || tag === 'marches') && marchesOn()) return { mot: 'Voir Finances', aller: function () { ouvrir('marches'); } };
     if (tag === 'cal' && marchesOn()) return { mot: 'Voir le calendrier', aller: function () { ouvrir('calendrier'); } };
-    if (tag === 'ayah') return { mot: 'Lire', aller: function () { ouvrir('matin'); } };
+    if (/^ayah(:|$)/.test(tag)) return { mot: 'Lire', aller: function () { ouvrir('matin'); var i = Number(tag.slice(5)); if (tag.length > 5 && D.ayahs[i]) { ui.ayah = i; render(); } } };
+    if (/^duaa(:|$)/.test(tag)) return { mot: 'Voir toutes les duaas', aller: function () { ouvrirDuaas(tag.length > 5 ? Number(tag.slice(5)) : null); } };
     if (tag === 'mot') return { mot: 'Lire', aller: function () { ouvrir('soir'); } };
     if (tag.indexOf('medoc:') === 0) return { mot: 'Noter la prise', aller: function () { ouvrir('main'); } };
     if (tag === 'stock' || tag === 'medoc') return { mot: 'Voir Médocs', aller: function () { ouvrir('dose'); } };
@@ -1071,7 +1098,7 @@
     var k = L.dayKey(new Date(at)), t = today();
     return (k === t ? 'Aujourd’hui' : k === L.addDays(t, -1) ? 'Hier' : dateCourte(k)) + ' · ' + hhmm(at).replace(':', ' h ');
   }
-  var EMO_NOTIF = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
+  var EMO_NOTIF = { 'Flash news': '⚡', 'News PF': '📈', 'Pluie': '🌧️', 'Médocs': '💊', 'Ayah': '📖', 'Duaa': '🤲', 'Mot du soir': '🌙', 'Marchés': '📊', 'Marchés publics': '🏛️', 'Calendrier': '📅' };
   function teteNotif(x) {
     var g = genreNotif(x.tag);
     return '<span class="notif-tete"><span class="notif-ico" aria-hidden="true">' + (EMO_NOTIF[g] || '🔔') + '</span><small><b>' + g + '</b> · ' + quandNotif(x.at) + '</small></span>';
@@ -1092,7 +1119,8 @@
   function voirNotif(x) {
     fermerNotif();
     var lien = x.lien && lienSur(x.lien) !== '#' ? lienSur(x.lien) : null, liens = (x.liens || []).filter(function (l) { return lienSur(l.lien) !== '#'; }), c = cibleNotif(x);
-    var texte = '<h2 dir="auto">' + esc(x.titre) + '</h2>' + (x.texte ? '<p dir="auto">' + esc(x.texte) + '</p>' : ''), ext = ' target="_blank" rel="noopener"';
+    var sacre = /^(ayah|duaa):(\d+)$/.exec(x.tag || ''), sa = sacre && (sacre[1] === 'ayah' ? D.ayahs : D.duaas || [])[sacre[2]];
+    var texte = '<h2 dir="auto">' + esc(x.titre) + '</h2>' + (sa ? '<p class="arabe" lang="ar" dir="rtl">' + esc(sa.ar) + '</p><p>' + esc(sa.sens) + '</p><p><small>' + esc(sacre[1] === 'duaa' ? finDuaa(sa) : sa.ref) + ' · sens simple, pas une traduction officielle</small></p>' : x.texte ? '<p dir="auto">' + esc(x.texte) + '</p>' : ''), ext = ' target="_blank" rel="noopener"';
     var f = document.createElement('div');
     f.id = 'notif-plein';
     f.innerHTML = '<div class="np" role="dialog" aria-modal="true" aria-label="Notification"><div class="np-haut">' + teteNotif(x) + '<button class="np-x" data-np="fermer" aria-label="Fermer">✕</button></div>' +
@@ -1520,7 +1548,7 @@
     return page('Historique', 'Touche une heure pour la corriger.', (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
       (marchesOn() ? '<button class="secondaire bouton-graphe" data-act="graphemasi" aria-expanded="' + !!ui.masi + '">' + svg('graphe') + ' MASI : ce mois-ci, année par année</button>' + (ui.masi ? grapheMasiAnnee() : '') : '') +
       (corps || '<div class="boite large">Rien pour le moment.</div>') + periodesHistorique() +
-      '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
+      '<div class="essai">Revoir : <button data-act="voir" data-arg="matin">l’ayah du matin</button> · <button data-act="voirduaas">les duaas</button> · <button data-act="voir" data-arg="soir">le mot du soir</button></div>' +
       retour());
   }
 
@@ -2431,12 +2459,27 @@
       'Si l’iPhone coupe le son (appel, autre app qui joue, longue pause), relance-le depuis l’écran verrouillé ou depuis BLESS. ' +
       'Les fichiers restent dans BLESS : ils ne sont pas dans « Envoyer une copie », et supprimer l’icône de BLESS les efface.</small></details>';
   }
+  function listeDuaas() {
+    var une = function (i) {
+      var x = D.duaas[i];
+      return '<details class="duaa" id="duaa-' + i + '"' + (ui.duaa === i ? ' open' : '') + '><summary>' + esc(x.quand) + '</summary><p class="arabe" lang="ar" dir="rtl">' + esc(x.ar) + '</p><p>' + esc(x.sens) + '</p><small>' + esc(finDuaa(x)) + '</small></details>';
+    };
+    return '<h2>Duaas de 7 h</h2>' + duaasDe('m').map(une).join('') + '<h2>Duaas de 19 h 30</h2>' + duaasDe('s').map(une).join('') +
+      '<small class="source-coran">Une duaa du matin à 7 h, une du soir à 19 h 30. Réglage : Plus > Notifications. Textes : le Coran et les recueils de hadiths (Al-Bukhârî, Muslim, Abû Dâwûd, At-Tirmidhî, Ibn Mâja), avec le numéro. Sens simple en français, pas une traduction officielle.</small>';
+  }
+  function ouvrirDuaas(i) {
+    ui.coranOnglet = 'duaas'; ui.duaa = i; ouvrir('coran');
+    var e = i != null && document.getElementById('duaa-' + i);
+    if (e) e.scrollIntoView({ block: 'center' });
+  }
   function vCoran() {
     coranCharger();
-    var onglet = /^(passages|apprendre)$/.test(ui.coranOnglet || '') ? ui.coranOnglet : 'recit';
+    var onglet = /^(passages|apprendre|duaas)$/.test(ui.coranOnglet || '') ? ui.coranOnglet : 'recit';
     var haut = '<div class="langues coran-onglets"><button class="choix' + (onglet === 'recit' ? ' actif' : '') + '" data-act="coranonglet" data-arg="recit">🎧 Récitations ' + mesSons('coran').length + '</button>' +
       '<button class="choix' + (onglet === 'passages' ? ' actif' : '') + '" data-act="coranonglet" data-arg="passages">📖 Passages ' + (state.passages || []).length + '</button>' +
-      '<button class="choix' + (onglet === 'apprendre' ? ' actif' : '') + '" data-act="coranonglet" data-arg="apprendre">🎓 Tajwid</button></div>';
+      '<button class="choix' + (onglet === 'apprendre' ? ' actif' : '') + '" data-act="coranonglet" data-arg="apprendre">🎓 Tajwid</button>' +
+      '<button class="choix' + (onglet === 'duaas' ? ' actif' : '') + '" data-act="coranonglet" data-arg="duaas">🤲 Duaas</button></div>';
+    if (onglet === 'duaas') return page('Coran', 'Les duaas, avec leur source.', haut + listeDuaas() + retour());
     if (onglet === 'apprendre') return page('Coran', 'Les règles et les signes, avec des exemples du Coran.', haut + Tartil.onglet() + retour());
     var msg = ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '';
     if (onglet === 'recit') return page('Coran', 'Tes récitations, gardées sur l’iPhone.', haut + msg + lecteurBarre('coran') + versetCadre() + outilsSons('coran') + listeSons('coran') + aideSons('coran') + retour());
@@ -4265,7 +4308,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 87, resteVu = false;
+  var VERSION_APP = 88, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4321,6 +4364,7 @@
   }
   var ACT = {
     voir: function (v) { ouvrir(v); },
+    voirduaas: function () { ouvrirDuaas(null); },
     tartil: function (v) { Tartil.agir(v); },
     coranonglet: function (v) { ui.coranOnglet = v; ui.coranForm = null; ui.msg = null; ui.sure = null; ui.sonMenu = null; render(); },
     coranform: function (v) { ui.coranForm = v || null; ui.coranS = ui.coranS || 1; ui.msg = null; render(); },

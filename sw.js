@@ -1,5 +1,5 @@
 /* L'app s'ouvre sans internet. Changer VERSION à chaque mise à jour. */
-const VERSION = 'mc-87';
+const VERSION = 'mc-88';
 /* Moteur des voix importées : gardé à part, il ne se retélécharge pas à chaque version. Changer ce nom si vendor/voix change. */
 const MOTEUR = 'bless-moteur-voix-1';
 /* Outils des livres et extraits de voix : gardés à part, sinon il faudrait internet pour rouvrir un livre après chaque mise à jour. Changer ce nom si vendor/livres change. */

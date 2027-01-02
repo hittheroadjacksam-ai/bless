@@ -1567,8 +1567,8 @@ html.bord-tire, html.bord-tire body { overflow-x: clip; } html.bord-tire body { 
 
 /* ---------- Coran, onglet « Tajwid » (mc-79) ---------- */
 @font-face { font-family: "WarshKF"; src: url("polices/warsh-kfgqpc-10.woff2") format("woff2"); font-display: swap; }
-.coran-onglets { flex-wrap: nowrap; }
-.coran-onglets .choix { flex: 1 1 auto; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
+.coran-onglets { flex-wrap: wrap; }
+.coran-onglets .choix { flex: 1 1 40%; padding: 8px 7px; font-size: 13px; white-space: nowrap; }
 .ap-c { --ap: #0b7a45; --apt: var(--vert); padding: 15px; border-radius: 20px; background: var(--boite); border: 1px solid var(--trait); display: flex; flex-direction: column; gap: 10px; }
 .ap-c small { color: var(--second); }
 .ap-titre { font-size: 20px; }
@@ -1741,3 +1741,13 @@ u[data-c], .tj-a[data-c], span[data-c] { color: var(--tj); }
 .col.droite:has(.mini-son) .cote-mini { flex: 1; min-width: 0; min-height: 30px; padding: 0 2px; font-size: 11px; line-height: 1.05; white-space: normal; }
 .col.droite:has(.mini-son) .cote-mini svg { display: none; }
 .col.droite:has(.mini-son) .ronds-mini { gap: 4px; } .col.droite:has(.mini-son) .ronds-mini button { width: 29px; height: 29px; } .col.droite:has(.mini-son) .ronds-mini button::after { inset: -6px -2px; }
+
+/* Duaas : onglet du Coran et notification ouverte en entier. */
+.duaa { margin: 8px 0; padding: 0 14px; border-radius: 16px; background: var(--boite); }
+.duaa summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; list-style: none; }
+.duaa summary::-webkit-details-marker { display: none; }
+.duaa summary::after { content: '⌄'; margin-left: auto; padding-left: 10px; opacity: .6; }
+.duaa[open] { padding-bottom: 14px; }
+.duaa .arabe, #notif-plein .arabe { font-family: "Amiri Quran", "Geeza Pro", serif; font-size: 23px; line-height: 2.1; white-space: normal; }
+.duaa .arabe, #notif-plein .arabe { margin-bottom: 8px; }
+.duaa small { display: block; margin-top: 8px; }
