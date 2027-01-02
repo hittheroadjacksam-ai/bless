@@ -164,7 +164,7 @@
     pile: [], maj: false, anim: false, version: null, stockage: null, restaurerCopie: null,
     docVue: 'date', docFiltre: null, docForm: null, docId: null, docSupprimer: null, docUrls: {},
     bioForm: null, bioParam: 'tsh', bioA: null, bioB: null };
-  var TOP = { main: 1, recap: 1, historique: 1, marches: 1, pluie: 1, plus: 1 };
+  var TOP = { main: 1, recap: 1, infos: 1, marches: 1, pluie: 1, plus: 1 };
 
   /* ---------- petites aides ---------- */
   /* Un lien reçu de l'extérieur n'est suivi que s'il est en http(s) : jamais de javascript: ni data:. */
@@ -206,6 +206,7 @@
     maison: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>',
     pilule: '<path d="M10.5 20.5a5 5 0 0 1-7-7l9-9a5 5 0 0 1 7 7z"/><path d="M8.5 8.5l7 7"/>',
     barres: '<path d="M5 20v-7M12 20V5M19 20v-10"/>',
+    journal: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2h-1M7.5 9h6M7.5 12.5h6M7.5 16h3.5"/>',
     histo: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     marches: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
     pluie: '<path d="M7 15a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 7.5a3.75 3.75 0 0 1 .5 7.5"/><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5"/>',
@@ -1337,7 +1338,7 @@
     return !!((n && n.on && (n.erreur || Date.now() - n.at > 24 * 3600000)) || L.rappelCopie(state, new Date()) !== null || ui.maj);
   }
   function ongletsListe() {
-    var T = [['main', 'Aujourd’hui', 'maison'], ['recap', 'Récap', 'barres'], ['historique', 'Historique', 'histo'], ['marches', 'Finances', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
+    var T = [['main', 'Aujourd’hui', 'maison'], ['recap', 'Récap', 'barres'], ['infos', 'News', 'journal'], ['marches', 'Finances', 'marches'], ['pluie', 'Pluie', 'pluie'], ['plus', 'Plus', 'points']];
     return marchesOn() ? T : T.filter(function (t) { return t[0] !== 'marches'; });
   }
   function onglets() {
@@ -1498,9 +1499,10 @@
   function retour() { return TOP[ui.view] ? '' : '<div class="pied"><button class="secondaire" data-act="retour">Retour</button></div>'; }
 
   /* ---------- récap ---------- */
+  function versHistorique() { return '<button class="ligne menu cote-btn" data-act="voir" data-arg="historique"><span class="mi">' + svg('histo') + '</span><span class="mt">Historique<small>Toutes les prises, jour par jour, à corriger si besoin</small></span><b>›</b></button>'; }
   function vRecap() {
     var liste = actifs();
-    if (!liste.length) return page('Mon récap', 'Ajoute d’abord un médicament dans « Médocs ».', retour());
+    if (!liste.length) return page('Mon récap', 'Ajoute d’abord un médicament dans « Médocs ».', versHistorique() + retour());
     if (!liste.some(function (m) { return m.id === ui.recapMed; })) ui.recapMed = liste[0].id;
     var r = L.recap(state, ui.recapMed, ui.recapDays, new Date());
     var choix = '<div class="deux">' + [7, 30].map(function (n) { return '<button class="bascule' + (ui.recapDays === n ? ' on' : '') + '" aria-pressed="' + (ui.recapDays === n) + '" data-act="periode" data-arg="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>' +
@@ -1516,7 +1518,7 @@
         L.SLOTS.map(function (s) { return '<tr><th>' + NOM[s] + '</th>' + semaine.map(function (d) { return d[s] === false ? '<td class="rate">✗</td>' : '<td>' + (d[s] === true ? '✓' : '·') + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>' +
         '<small>✗ = rien n’a été noté</small>';
     }
-    return page('Mon récap', 'Les journées terminées.', choix + corps +
+    return page('Mon récap', 'Les journées terminées.', versHistorique() + choix + corps +
       (r.days.length ? '<button class="secondaire" data-act="recappdf" data-arg="' + ui.recapMed + '">Récap pour le médecin (PDF)' + (liste.length > 1 ? ' : ' + esc(med(ui.recapMed).name) : '') + '</button>' : '') + retour());
   }
 
@@ -3738,15 +3740,14 @@
       '<button class="ligne menu cote-btn" data-act="voir" data-arg="cote"><span class="mi">' + svg('marches') + '</span><span class="mt">Toutes les valeurs cotées<small>Cours, variation, volume · ● = dans ton portefeuille</small></span><b>›</b></button>' +
       (pf ? '<h2>Portefeuilles</h2><div class="pf-marches">' + pf + '</div>' : '') +
       '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="calendrier">📅 Calendrier économique <span class="etoiles">★★★</span></button></div>' +
-      '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="monde">🌍 Monde : actualité, énergie, marchés</button></div>' +
             '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="matieres">🌾 Matières premières</button></div>' +
-      blocMarcheNews() +
+      '<div class="cal-bouton"><button class="puce" data-act="voir" data-arg="mnews">📰 News de la bourse</button></div>' +
       (cc ? '<h2>Cours</h2>' + cc + '<small>Touche un cours pour ses news. La source et le type de prix sont écrits sous chaque cours. Un contrat à terme n’a pas le même prix que le comptant.</small>' : '') +
       '<h2>MASI, jour par jour</h2>' + grapheMasi() +
       '<h2>Indice FAO</h2><div class="boite large fao-grand"><small>' + f.titre + '</small><b>' + f.valeur + ' <span class="' + (/▲/.test(f.variation) ? 'haut' : 'bas') + '">' + f.variation + '</span></b><small>Mis à jour automatiquement chaque mois.</small></div>' +
       '<h2>Sefrou · INDH</h2><div class="avis-liste">' + corpsAvis() + '</div>');
   }
-  /* ---------- News du marché (Finances) : Maroc d'abord, puis monde. Choisies par le facteur toutes les 20 min (/marche-news). ---------- */
+  /* ---------- News du marché (News > Bourse) : Maroc d'abord, puis monde. Choisies par le facteur toutes les 20 min (/marche-news). ---------- */
   var mnAt = 0, calAt = 0;
   function chargerMarcheNews(force) {
     if (!FACTEUR || (!force && Date.now() - mnAt < 5 * 60000)) return;
@@ -3755,34 +3756,20 @@
       if (!r || (!(r.maroc || []).length && !(r.monde || []).length)) return;
       r.recu = Date.now();
       try { localStorage.setItem('bless-mnews', JSON.stringify(r)); } catch (e) { /* plein */ }
-      if (ui.view === 'marches' || ui.view === 'mnews') render();
+      if (ui.view === 'infos') render();
     }).catch(function () { mnAt = 0; });
   }
   function ligneNewsMarche(x) {
     var badge = x.type === 'officiel' ? '<span class="tag off">Officiel</span>' : x.type === 'doute' ? '<span class="tag dou">À confirmer</span>' : '';
     return '<a class="nouv" href="' + esc(lienSur(x.lien)) + '" target="_blank" rel="noopener"><b dir="auto">' + esc(x.titre) + '</b><small>' + badge + esc(x.source || '') + (x.d ? ' · ' + ilya(x.d) : '') + '</small></a>';
   }
-  var MN_MONTRE = 6;
-  function blocMarcheNews() {
-    chargerMarcheNews();
-    var r = lireCache('bless-mnews');
-    if (!r) return '<h2>News du marché</h2><div class="boite large"><small>Lecture des news… (il faut internet)</small></div>';
-    var part = function (cle, titre) {
-      var l = r[cle] || [];
-      return '<h3 class="mn-titre">' + titre + '</h3><div class="boite large news">' +
-        (l.length ? l.slice(0, MN_MONTRE).map(ligneNewsMarche).join('') : '<small>Pas de news pour le moment.</small>') +
-        (l.length > MN_MONTRE ? '<button class="lien mn-plus" data-act="mnews" data-arg="' + cle + '">Voir les ' + l.length + ' news ›</button>' : '') + '</div>';
-    };
-    return '<h2>News du marché</h2>' + part('maroc', '🇲🇦 Maroc · Bourse de Casablanca') + part('monde', '🌍 International') +
-      '<small>Choisies toutes les 20 min parmi les médias reconnus (Médias24, Boursenews, L’Économiste, Challenge, AMMC… ; Reuters, Bloomberg, Financial Times, Wall Street Journal, New York Times, CNBC, Les Echos…), 3 derniers jours, sans doublons. Titres étrangers traduits automatiquement ; l’article complet peut être payant. Ce ne sont pas des conseils.</small>';
-  }
   function vMNews() {
     chargerMarcheNews();
     var r = lireCache('bless-mnews'), cle = ui.mnCote === 'monde' ? 'monde' : 'maroc';
-    if (!r) return page('News du marché', 'Lecture des news…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    if (!r) return page('News', 'Lecture des news…', nwHaut() + '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
     var bouton = function (k, t) { return '<button class="choix' + (cle === k ? ' actif' : '') + '" data-act="mnews" data-arg="' + k + '">' + t + ' ' + (r[k] || []).length + '</button>'; };
     var l = r[cle] || [];
-    return page('News du marché', 'Les 3 derniers jours · choisies ' + age(r['at_' + cle] || r.at) + '.',
+    return page('News', 'Bourse, 3 derniers jours · choisies ' + age(r['at_' + cle] || r.at) + '.', nwHaut() +
       '<div class="langues">' + bouton('maroc', '🇲🇦 Maroc') + bouton('monde', '🌍 International') + '</div>' +
       '<div class="boite large news">' + (l.length ? l.map(ligneNewsMarche).join('') : '<small>Pas de news pour le moment.</small>') + '</div>' +
       '<small>« Officiel » = communiqué ou source AMMC / Bourse. « À confirmer » = le titre parle de sources ou de rumeur. Le reste est de la presse : à vérifier avant d’agir. Ce ne sont pas des conseils.</small>' + retour());
@@ -3836,7 +3823,7 @@
     fetch(FACTEUR + 'monde').then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r || !r.at || !r.reg) return;
       try { localStorage.setItem('bless-monde', JSON.stringify(r)); } catch (e) { /* plein */ }
-      if (ui.view === 'monde') render();
+      if (ui.view === 'infos') render();
     }).catch(function () { mondeAt = 0; });
   }
   var MD_ONGLETS = [['une', 'Essentiel'], ['reg', 'Régions'], ['energie', 'Énergie'], ['marches', 'Marchés']];
@@ -3897,11 +3884,29 @@
   }
   function vMonde() {
     chargerMonde();
-    var r = lireCache('bless-monde'), k = ui.mdOnglet || 'une';
-    if (!r || !r.reg) return page('Monde', 'Lecture des news…', '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
-    return page('Monde', 'Mis à jour ' + age(r.at) + '.', '<div class="langues md-on">' + MD_ONGLETS.map(function (x) { return '<button class="choix' + (x[0] === k ? ' actif' : '') + '" data-act="mdonglet" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+    var r = lireCache('bless-monde'), k = ui.mdOnglet === 'marches' && !marchesOn() ? 'une' : ui.mdOnglet || 'une';
+    if (!r || !r.reg) return page('News', 'Lecture des news…', nwHaut() + '<div class="boite large"><small>Il faut internet.</small></div>' + retour());
+    return page('News', 'Monde · mis à jour ' + age(r.at) + '.', nwHaut() + '<div class="langues md-on">' + MD_ONGLETS.filter(function (x) { return marchesOn() || x[0] !== 'marches'; }).map(function (x) { return '<button class="choix' + (x[0] === k ? ' actif' : '') + '" data-act="mdonglet" data-arg="' + x[0] + '" aria-pressed="' + (x[0] === k) + '">' + x[1] + '</button>'; }).join('') + '</div>' +
       (k === 'reg' ? mdRegions(r) : k === 'energie' ? mdEnergie(r) : k === 'marches' ? mdMarches(r) : mdUne(r)) +
       '<small class="md-pied">Presse relue toutes les 20 min, de 6 h à minuit : BBC, Al Jazeera, OilPrice, gCaptain et la presse en français trouvée par Bing. L’article complet peut être payant.</small>' + retour());
+  }
+  /* ---------- onglet News (mc-93) : Monde, Bourse, Mes valeurs. Marchés éteints = Monde seulement. ---------- */
+  var NW = [['monde', 'Monde'], ['bourse', 'Bourse'], ['valeurs', 'Mes valeurs']];
+  function nwOnglet() { return marchesOn() && ui.nwOnglet || 'monde'; }
+  function nwHaut() {
+    if (!marchesOn()) return '';
+    return '<div class="langues md-on nw-on">' + NW.map(function (x) { var on = x[0] === nwOnglet(); return '<button class="choix' + (on ? ' actif' : '') + '" data-act="nwonglet" data-arg="' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  }
+  function vInfos() { var k = nwOnglet(); return k === 'bourse' ? vMNews() : k === 'valeurs' ? vMesNews() : vMonde(); }
+  function newsGardees() { if (!Object.keys(NEWS).length) { try { NEWS = JSON.parse(localStorage.getItem('bless-news') || '{}') || {}; } catch (e) { NEWS = {}; } } }
+  function vMesNews() {
+    newsGardees();
+    var l = Object.keys(nomsPF()).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    if (!l.length) return page('News', 'Les valeurs de tes portefeuilles.', nwHaut() + '<div class="boite large"><small>Tes portefeuilles ne sont pas encore reçus sur ce téléphone.</small></div><button class="secondaire" data-act="voir" data-arg="pfacces">Afficher mes portefeuilles ici</button>');
+    return page('News', 'Touche une valeur pour lire ses news.', nwHaut() + '<div class="boite large news">' + l.map(function (n) {
+      var r = NEWS[n], der = r && r.liste ? r.liste.reduce(function (m, x) { return Math.max(m, x.d || 0); }, 0) : 0;
+      return '<button class="nouv nw-v" data-act="news" data-arg="' + esc(n) + '"><b>' + esc(n) + ' ›</b><small>' + (der ? 'Dernière news ' + ilya(der) + ', vue ' + age(r.recu || r.at) : 'Touche pour chercher') + '</small></button>';
+    }).join('') + '</div><small>Les valeurs de tous tes portefeuilles, sans aucun montant.</small>');
   }
   /* ---------- Cote complète (Finances > Toutes les valeurs) : lue chez le facteur (/cote), relue chaque minute écran ouvert. ---------- */
   var coteAt = 0;
@@ -4377,7 +4382,7 @@
   }
 
   /* ---------- affichage et actions ---------- */
-  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, mnews: vMNews, monde: vMonde, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation, tartil: Tartil.vues.tartil, tartilchap: Tartil.vues.tartilchap, tartilregle: Tartil.vues.tartilregle, tartilsigne: Tartil.vues.tartilsigne, tartilsourate: Tartil.vues.tartilsourate, tartiltest: Tartil.vues.tartiltest };
+  var VUES = {matieres: vMatieres, main: vMain, rappels: vRappels, copie: vCopie, apres: vApres, heure: vHeure, recap: vRecap, historique: vHistorique, marches: vMarches, cote: vCote, infos: vInfos, calendrier: vCalendrier, pluie: vPluie, plus: vPlus, reglages: vReglages, sante: vSante, dose: vDose, taches: vTaches, medecin: vMedecin, qibla: vQibla, pf: vPF, pfacces: vPfAcces, news: vNews, tapotements: vTapotements, photos: vPhotos, docs: vDocs, docajout: vDocForm, docvoir: vDocVoir, bio: vBio, bioform: vBioForm, bioparam: vBioParam, bioimprimer: vBioImprimer, matin: vMatin, soir: vSoir, coran: vCoran, passage: vPassage, musique: vMusique, album: vAlbum, radio: vRadio, radiosrc: vRadioSrc, utilisateurs: vUtilisateurs, livres: vLivres, livre: vLivre, videos: vVideos, formation: vFormation, tartil: Tartil.vues.tartil, tartilchap: Tartil.vues.tartilchap, tartilregle: Tartil.vues.tartilregle, tartilsigne: Tartil.vues.tartilsigne, tartilsourate: Tartil.vues.tartilsourate, tartiltest: Tartil.vues.tartiltest };
   Tartil.relier({ get state() { return state; }, save: save, render: render, esc: esc, page: page, retour: retour, today: today, demain: function () { return L.addDays(today(), 1); }, coran: function () { return CORAN; }, acces: accesPF, envoyer: versetsEnvoyer,
     vue: function () { return ui.view; }, ouvrir: function (v) { coranCharger(); ouvrir(v); }, sortir: function () { ACT.retour(); },
     silence: function () { if (Sons.etat().joue) Sons.pause(); if ((Voix.etat() || {}).joue) Voix.pause(); } });
@@ -4423,7 +4428,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 92, resteVu = false;
+  var VERSION_APP = 93, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4453,6 +4458,7 @@
   function ouvrir(v, sansPile) {
     if (/^tartil/.test(ui.view) && v !== ui.view) Tartil.quitter();
     if (v === 'marches' && !marchesOn()) v = 'main';
+    if (v === 'monde' || v === 'mnews') { ui.nwOnglet = v === 'monde' ? 'monde' : 'bourse'; v = 'infos'; }
     /* La pile garde d'où on vient : Retour ramène à l'écran d'avant. Un écran de la barre du bas la vide. */
     if (!sansPile) { if (TOP[v]) ui.pile = []; else if (v !== ui.view) ui.pile.push(ui.view); }
     if (v === 'docs' && TOP[ui.view]) ui.docFiltre = null;
@@ -4887,7 +4893,8 @@
     coupernotif: couperNotif,
     mdonglet: function (v) { ui.mdOnglet = v; render(); window.scrollTo(0, 0); },
     mdregion: function (v) { ui.mdRegion = v; render(); },
-    mnews: function (v) { ui.mnCote = v; if (ui.view === 'mnews') render(); else ouvrir('mnews'); },
+    mnews: function (v) { ui.mnCote = v; if (ui.view === 'infos') render(); else ouvrir('mnews'); },
+    nwonglet: function (v) { ui.nwOnglet = v; render(); window.scrollTo(0, 0); },
     cotepct: function () { ui.coteTri = 'var'; ui.coteChoix = null; ouvrir('cote'); },
     cotetri: function (v) { ui.coteTri = v; ui.coteChoix = null; render(); },
     cotechoix: function (v) { ui.coteChoix = ui.coteChoix === v ? null : v; render(); },
@@ -5299,9 +5306,9 @@
     chargerCours(Date.now() - coursAt > 15000);
     verifierClePush();
     if (ui.view === 'cote') chargerCote(true);
-    if (ui.view === 'marches' || ui.view === 'mnews') chargerMarcheNews(true);
+    if (ui.view === 'infos' && ui.nwOnglet === 'bourse') chargerMarcheNews(true);
     if (ui.view === 'calendrier') chargerCal(true);
-    if (ui.view === 'monde') chargerMonde(true);
+    if (ui.view === 'infos' && nwOnglet() === 'monde') chargerMonde(true);
     if (ui.view === 'cote' || ui.view === 'pf' || ui.view === 'marches') render();
     chercherMaj();
     if (ui.view === 'main' && m === 'matin' && state.morning !== today()) return ouvrir('matin');
@@ -5390,7 +5397,7 @@
         .catch(function () { ui.msg = { text: 'Ce fichier n’a pas pu être gardé.' }; render(); });
     }
   });
-  /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ Historique ↔ Marchés ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
+  /* ---------- glisser : entre les onglets (Aujourd’hui ↔ Récap ↔ News ↔ Finances ↔ Pluie ↔ Plus), entre les portefeuilles ; ailleurs vers la droite = retour ---------- */
   var tx = null, tirerCours = null, coursOccupe = false, indicateurCours = null, indicateurCoursTimer = null;
   function montrerIndicateurCours(texte, charge) {
     if (!indicateurCours) {

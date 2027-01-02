@@ -1779,3 +1779,5 @@ u[data-c], .tj-a[data-c], span[data-c] { color: var(--tj); }
 .md-c .haut, .md-c .bas { font-size: 14px; } .md-pied a, .md-p ~ small a { color: inherit; }
 .col.droite:has(.mini-son) .ronds-mini { gap: 3px; } .col.droite:has(.mini-son) .ronds-mini button { width: 27px; height: 27px; } .col.droite:has(.mini-son) .ronds-mini svg { width: 18px; height: 18px; }
 @media (max-width: 360px) { .col.droite:has(.mini-son) .ronds-mini { gap: 2px; } .col.droite:has(.mini-son) .ronds-mini button { width: 23px; height: 23px; } .col.droite:has(.mini-son) .ronds-mini svg { width: 15px; height: 15px; } .col.droite:has(.mini-son) .cote-mini { font-size: 9.5px; line-height: 1; padding: 0; } }
+.nw-on { margin-bottom: 2px; }
+.nw-v { width: 100%; text-align: left; font: inherit; background: none; border-width: 0 0 1px; }
