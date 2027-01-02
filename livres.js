@@ -488,7 +488,7 @@ var Livres = (function () {
           e.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + Math.abs(q[2] - q[0]) + 'px;height:' + Math.abs(q[3] - q[1]) + 'px'; calqueLu.append(e);
           if (haut0 === null || y < haut0) haut0 = y;
         });
-        if (haut0 !== null && (haut0 < cadre.scrollTop + 10 || haut0 > cadre.scrollTop + cadre.clientHeight - 90)) cadre.scrollTop = Math.max(0, haut0 - 60);
+        if (haut0 !== null && (haut0 < cadre.scrollTop + 10 || haut0 > cadre.scrollTop + cadre.clientHeight - 90)) cadre.scrollTo({ top: Math.max(0, haut0 - 60), behavior: 'smooth' });
       });
     }
     var lecture = {

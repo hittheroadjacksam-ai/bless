@@ -262,7 +262,7 @@ var Voix = (function () {
     taire(); oublier(); S.liste = null; S.repos = null; S.finie = false; S.suite = null; var j = S.jeton;
     S.lec.phrases(S.lang).then(function (r) {
       if (!S || j !== S.jeton) return;
-      S.liste = r.liste; S.i = r.debut || 0; S.dernier = r.u; S.finieDite = false; S.sec = true; if (S.joue) lire(); else { paroles(); place(); }
+      S.liste = r.liste; S.i = r.debut || 0; S.dernier = r.u; S.finieDite = false; if (S.joue) lire(); else { paroles(); place(); }
     }).catch(function () { if (S && j === S.jeton) erreur('Cette page n’a pas pu être lue.'); });
   }
   function suivante() { if (!S) return; S.i++; lire(); }
@@ -404,18 +404,19 @@ var Voix = (function () {
     bar.innerHTML = '<div class="lv-e-haut"><button class="lv-b lv-e-bas0" data-x="paroles" aria-label="Fermer le grand lecteur">' + trait('M5 9l7 7 7-7') + '</button>' +
       '<button class="lv-e-titre" data-x="grand" aria-label="Voix, vitesse et couverture"><span class="lv-vign"></span><span><b dir="auto"></b><small dir="auto">' + esc(o.livre.titre) + '</small></span></button>' +
       (lec.couleur ? '<button class="lv-b lv-coul" data-x="couleur" aria-label="Couleur de fond"><i></i></button>' : '') + '<button class="lv-b lv-lune" data-x="lune" aria-label="Minuteur de sommeil" hidden></button><button class="lv-b" data-x="liste" aria-label="Chapitres, marque-pages et recherche">' + trait('M4 7h16M4 12h16M4 17h10') + '</button><button class="lv-b" data-x="texte" aria-label="Voir la page du livre">' + trait('M6 3.5h9l3.5 3.5v13.5H6zM9 11h6.5M9 14h6.5M9 17h4') + '</button></div>' +
-      '<div class="lv-paroles" aria-label="Texte lu"></div>' +
+      '<div class="lv-paroles" aria-label="Texte lu"><div class="lv-fil"></div></div>' +
       '<div class="lv-pochette"><span class="lv-vign"></span><b dir="auto">' + esc(o.livre.titre) + '</b><small dir="auto">' + esc(o.livre.auteur || '') + '</small><div class="lv-e-l"><span>Voix</span><div class="lv-e-seg"></div></div>' +
       '<label class="lv-e-l lv-vit"><span>Vitesse</span><input type="range" data-vitesse min="' + VMIN + '" max="' + VMAX + '" step="0.05" aria-label="Vitesse de la voix"><button data-x="un" type="button" title="Revenir à 1×" aria-label="Revenir à la vitesse normale"></button></label></div>' +
       '<div class="lv-e-bas"><div class="lv-info2" role="status" hidden></div><button class="lv-e-prog" data-x="aller" aria-label="Avancer ou reculer"><span><i></i></span></button><div class="lv-e-t"><span></span><span></span></div>' +
       '<div class="lv-e-c"><button data-x="grand" class="lv-pil" aria-label="Régler la vitesse"></button><button data-x="avant" aria-label="Phrase précédente">' + svg('M6 5h2.4v14H6zM20 5v14L9.5 12z') + '</button><button data-x="jouer" class="lv-gros"></button><button data-x="apres" aria-label="Phrase suivante">' + svg('M15.6 5H18v14h-2.4zM4 5v14l10.5-7z') + '</button><button data-x="voix" class="lv-pil">' + trait('M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2') + '</button></div><div class="lv-av" hidden></div></div>';
     zone.parentNode.insertBefore(bar, pan);
-    S = { o: o, lec: lec, bar: bar, pan: pan, info: bar.querySelector('.lv-info2'), par: bar.querySelector('.lv-paroles'), fen: 14, ccar: 0, lang: o.livre.langue || 'fr', installees: [], jeton: 0, four: 0, cson: 0, cms: 0, i: 0, liste: null, joue: false };
+    S = { o: o, lec: lec, bar: bar, pan: pan, info: bar.querySelector('.lv-info2'), par: bar.querySelector('.lv-paroles'), fil: bar.querySelector('.lv-fil'), fen: 14, ccar: 0, lang: o.livre.langue || 'fr', installees: [], jeton: 0, four: 0, cson: 0, cms: 0, i: 0, liste: null, joue: false };
     var s = S;
     /* pendant qu'on glisse, on montre le chiffre ; la voix change quand on lâche */
     var barre = bar.querySelector('[data-vitesse]');
     barre.addEventListener('input', function () { if (S) { S.glisse = true; bar.querySelector('[data-x=un]').textContent = fois(+barre.value); } });
     barre.addEventListener('change', function () { if (S) { S.glisse = false; changerVitesse(+barre.value); } });
+    ['touchstart', 'wheel'].forEach(function (t) { S.par.addEventListener(t, figer, { passive: true }); });
     S.par.addEventListener('scroll', function () {   /* la personne fait défiler : on montre plus de phrases, et la voix ne ramène pas l'écran tout de suite */
       if (S !== s || Date.now() < s.auto) return; s.touche = Date.now();
       var z = s.par; if (z.scrollTop < 300 || z.scrollTop + z.clientHeight > z.scrollHeight - 300) { if (!s.plus) s.plus = setTimeout(function () { s.plus = 0; if (S === s) { s.fen += 15; if (s.liste && s.i + s.fen > s.liste.length && !s.finie) etendre().then(paroles, function () {}); paroles(); } }, 120); }
@@ -445,32 +446,50 @@ var Voix = (function () {
   function trait(d) { return '<svg class="tr" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
   /* Trois façons de voir l'écoute : « paroles » (grandes phrases), « grand » (couverture et réglages), '' (la page du livre). */
   function vue(v) {
-    if (!S) return; S.bar.dataset.vue = v; S.bar.hidden = !v; S.pan.hidden = true; S.touche = 0; S.sec = true;
+    if (!S) return; S.bar.dataset.vue = v; S.bar.hidden = !v; S.pan.hidden = true; S.touche = 0;
     if (v && !S.liste && !S.joue && !S.finieDite) depuisPage();
     if (v) { maj(); paroles(); var b = S.bar.querySelector('[data-x=jouer]'); try { b.focus({ preventScroll: true }); } catch (e) { /* rien */ } }
     prevenir();
   }
-  /* Les phrases autour de celle qui est lue. On garde celles déjà à l'écran : le défilement reste doux. */
-  var DOUX = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  /* Les phrases autour de celle qui est lue.
+     mc-90 : le texte monte en glissant, sans saut. On range d'abord tout à sa place finale, puis on fait glisser l'ensemble depuis l'endroit où la personne le voyait (un « transform », fluide même quand l'iPhone calcule la voix). Si une phrase arrive pendant le mouvement, il repart de là où il en est. */
+  function glisser(f, dy, ms, lance) {
+    if (Math.abs(dy) < 1 || !f.animate) return;
+    var g = f._g = f.animate([{ transform: 'translate3d(0,' + dy + 'px,0)' }, { transform: 'none' }], { duration: ms, easing: lance ? 'cubic-bezier(.2,.5,.35,1)' : 'cubic-bezier(.45,.05,.35,1)' });   /* déjà en route : on garde l'élan */
+    g.onfinish = function () { if (f._g === g) f._g = null; };
+  }
+  /* Le doigt se pose pendant le mouvement : le texte s'arrête là où il est. */
+  function figer() {
+    if (!S || !S.fil._g) return;
+    var z = S.par, h = S.fil.getBoundingClientRect().top; S.fil._g.cancel(); S.fil._g = null;
+    S.auto = Date.now() + 150; S.touche = Date.now(); z.scrollTop += S.fil.getBoundingClientRect().top - h;
+  }
   function paroles() {
     if (!S || S.bar.hidden || S.bar.dataset.vue !== 'paroles' || document.hidden || !S.liste) return;
-    var z = S.par, a = Math.max(0, S.i - Math.min(S.fen, 40)), l = S.liste.slice(a, S.i + S.fen), la = S.liste[S.i], vus = new Map(), n = z.firstChild, repere = null, y = 0;
-    Array.prototype.forEach.call(z.children, function (e) { vus.set(e._p, e); });
-    var garde = l.filter(function (p) { return vus.has(p); })[0]; if (garde) { repere = vus.get(garde); y = repere.offsetTop; }
-    Array.prototype.slice.call(z.children).forEach(function (e) { if (l.indexOf(e._p) < 0) { if (e === n) n = e.nextSibling; e.remove(); } });
-    n = z.firstChild;
-    l.forEach(function (p) {
-      var e = vus.get(p);
-      if (!e || !e.isConnected) { e = document.createElement('p'); e._p = p; e.dir = 'auto'; e.textContent = p.texte; e.lang = S.lang; z.insertBefore(e, n); } else n = e.nextSibling;
-      if ((p === la) !== e.classList.contains('on')) { e.classList.toggle('on', p === la); if (p === la) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); }
+    var z = S.par, f = S.fil, a = Math.max(0, S.i - Math.min(S.fen, 40)), l = S.liste.slice(a, S.i + S.fen), la = S.liste[S.i], vus = new Map(), n, repere = null, y = 0, haut = function (e) { return e.getBoundingClientRect().top; };
+    Array.prototype.forEach.call(f.children, function (e) { vus.set(e._p, e); });
+    var garde = la && vus.has(la) ? la : l.filter(function (p) { return vus.has(p); })[0]; if (garde) { repere = vus.get(garde); y = haut(repere); }
+    Array.prototype.slice.call(f.children).forEach(function (e) { if (l.indexOf(e._p) < 0) e.remove(); });
+    n = f.firstChild;
+    l.forEach(function (p, k) {
+      var e = vus.get(p), c = p === la ? 'on' : a + k === S.i + 1 ? 'suite' : '';
+      if (!e || !e.isConnected) { e = document.createElement('p'); e._p = p; e.dir = 'auto'; e.textContent = p.texte; e.lang = S.lang; f.insertBefore(e, n); } else n = e.nextSibling;
+      if (e.className !== c) { e.className = c; if (c === 'on') e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); }
     });
-    if (repere && repere.offsetTop !== y) { S.auto = Date.now() + 150; z.scrollTop += repere.offsetTop - y; }
-    if (la && Date.now() - (S.touche || 0) > 5000) {
-      var c = z.querySelector('.on'); if (!c) return;
-      var but = Math.max(0, c.offsetTop - Math.max(24, (z.clientHeight - c.offsetHeight) * 0.36));
-      if (Math.abs(but - z.scrollTop) > 2) { S.auto = Date.now() + 900; z.scrollTo({ top: but, behavior: S.sec || Math.abs(but - z.scrollTop) > z.clientHeight * 1.5 ? 'auto' : DOUX }); }
-      S.sec = false;
+    var suit = la && Date.now() - (S.touche || 0) > 5000, c = suit && f.querySelector('.on');
+    if (!c) {   /* la personne lit ailleurs : on ne bouge rien sous ses yeux */
+      if (repere) { var ec = haut(repere) - y; if (Math.abs(ec) > 1) { S.auto = Date.now() + 150; z.scrollTop += ec; } }
+      return;
     }
+    var encours = f._g, depuis = repere ? y : null;
+    if (encours && f._p === la && repere && Math.abs(haut(repere) - y) < 1) return;   /* la suite du livre vient d'être ajoutée plus bas : le mouvement continue */
+    f._p = la;
+    if (encours) { encours.cancel(); f._g = null; }   /* les mesures qui suivent se font texte posé */
+    var but = Math.max(0, z.scrollTop + haut(c) - z.getBoundingClientRect().top - Math.max(24, (z.clientHeight - c.offsetHeight) * 0.36));
+    S.auto = Date.now() + 200; if (Math.abs(but - z.scrollTop) > 1) z.scrollTop = but;
+    var dy = depuis === null ? 0 : depuis - haut(repere), loin = depuis === null || Math.abs(dy) > z.clientHeight * 1.5;
+    if (loin) { if (f.animate) f.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' }); }   /* autre chapitre : le texte apparaît en fondu */
+    else glisser(f, dy, Math.max(encours ? 400 : 600, Math.min(1700, la.texte.length / 14.5 / vitesse() * 750, 900 + Math.abs(dy) * 3)), !!encours);
   }
   /* Où on en est : dans le chapitre (EPUB) ou dans le livre (PDF). Le temps est estimé d'après la longueur du texte. */
   function duree(car) { var m = car / (S.cson > 30 ? S.ccar / S.cson : 14.5) / vitesse() / 60; return m < 1 ? 'moins d’1 min' : m < 60 ? Math.round(m) + ' min' : Math.floor(m / 60) + ' h ' + ('0' + Math.round(m % 60)).slice(-2); }
@@ -490,7 +509,7 @@ var Voix = (function () {
     if (!S.liste || !S.liste[S.i]) return;
     var u = S.liste[S.i].u, l = [], n = 0, k = 0; S.liste.forEach(function (p, i) { if (p.u === u) { l.push([i, n]); n += p.texte.length; } });
     while (k + 1 < l.length && l[k + 1][1] <= f * n) k++;
-    S.touche = 0; S.sec = true; if (l[k][0] !== S.i) sauter(l[k][0] - S.i);
+    S.touche = 0; if (l[k][0] !== S.i) sauter(l[k][0] - S.i);
   }
   function fermer() {
     if (!S) return;
@@ -506,7 +525,7 @@ var Voix = (function () {
   document.addEventListener('visibilitychange', function () {
     if (document.hidden || !S) return;
     if (S.liste && S.liste[S.i]) S.lec.montrer(S.liste[S.i].ref, false);   /* l'écran rattrape la voix */
-    S.sec = true; paroles(); place(); avance(); if (!S.joue) return;
+    paroles(); place(); avance(); if (!S.joue) return;
     var v = voixCourante(); if (!v) return;
     if (v.sorte === 'tel') { S.verrou = null; if (!synth.speaking) { S.jeton++; lire(); } }
     else if (son && son.paused && S.cours) son.play().catch(function () { erreur('Touche Lecture pour reprendre.'); });

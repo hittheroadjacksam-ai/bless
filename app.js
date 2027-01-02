@@ -970,15 +970,19 @@
   }
   /* Fond de la case de la date : une vraie photo selon la météo déjà lue et l'heure (img/meteo, gardées hors ligne).
      Photos libres : Unsplash et Pexels ; lune : NASA. */
+  /* Combien de photos par temps : on en change toutes les 4 heures, et chaque jour à la même heure (voir img/meteo/CREDITS.txt). */
+  var PHOTOS_DATE = { matin: 5, soir: 6, 'jour-soleil': 7, 'jour-nuages': 7, 'jour-pluie': 3, 'jour-brouillard': 3, 'jour-neige': 3, 'nuit-soleil': 7, 'nuit-nuages': 3, 'nuit-neige': 2 };
+  function photoDate(nom, d) {
+    var n = PHOTOS_DATE[nom] || 1, k = (Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) + Math.floor(d.getHours() / 4)) % n;
+    return 'img/meteo/' + nom + (nom === 'matin' ? '-' + (k + 1) : k ? '-' + (k + 1) : '') + '.webp';
+  }
   function fondMeteo() {
-    var m = Live.meteo.lire(lieu().cle);
-    if (!m || m.code == null) return '';
-    var c = m.code, now = new Date(), h = now.getHours(), jour = m.jour != null ? m.jour === 1 : (h >= 7 && h < 19);
-    var type = c <= 1 ? 'soleil' : c <= 3 ? 'nuages' : (c === 45 || c === 48) ? 'brouillard' : c >= 95 ? 'orage' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'neige' : 'pluie';
-    var j = c <= 3 ? Priere.jour(lieu(), now) : null, m4 = j && j.h && j.h[3] ? (now - j.h[3]) / 6e4 : 999;
-    var soir = m4 > -40 && m4 < 30, photo = soir ? 'soir' : (jour ? 'jour-' : 'nuit-') + type;
-    return '<span class="fond-meteo fm-' + type + (jour || soir ? ' fm-jour' : ' fm-nuit') + '" aria-hidden="true"><img src="img/meteo/' + photo + '.webp" alt="" decoding="sync">' +
-      (!jour && !soir && c <= 2 ? luneSVG(now) : '') + '</span>';
+    var m = Live.meteo.lire(lieu().cle), now = new Date(), s = Priere.soleil(lieu(), now), nuit = now < s.lever || now >= s.coucher;
+    if (!m || m.code == null) { if (!nuit) return ''; m = { code: 0 }; }   /* la nuit, la lune se calcule sans internet */
+    var c = m.code, type = c <= 1 ? 'soleil' : c <= 3 ? 'nuages' : (c === 45 || c === 48) ? 'brouillard' : c >= 95 ? 'orage' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'neige' : 'pluie';
+    var ml = (now - s.lever) / 6e4, mc = (now - s.coucher) / 6e4, matin = c <= 3 && ml > -20 && ml < 60, soir = c <= 3 && mc > -40 && mc < 30;
+    return '<span class="fond-meteo fm-' + type + (!nuit || soir || matin ? ' fm-jour' : ' fm-nuit') + '" aria-hidden="true"><img src="' + photoDate(soir ? 'soir' : matin ? 'matin' : (nuit ? 'nuit-' : 'jour-') + type, now) + '" alt="" decoding="sync">' +
+      (nuit && !soir && !matin ? luneSVG(now) : '') + '</span>';
   }
   /* Angle de phase de la lune en degrés : 0 = pleine, 180 = nouvelle (Meeus, chap. 48). */
   function phaseLune(d) {
@@ -990,10 +994,14 @@
   /* La vraie lune du soir : photo entière, dont on n'éclaire que la partie visible aujourd'hui (à droite quand elle grandit). */
   function luneSVG(d) {
     var p = phaseLune(d), k = Math.cos(p.i * Math.PI / 180), part = (1 + k) / 2;
-    if (part < .015) return '';
     var eclaire = 'M50 2A48 48 0 0 1 50 98A' + (48 * Math.abs(k)).toFixed(2) + ' 48 0 0 ' + (k > 0 ? 1 : 0) + ' 50 2Z', img = '<image href="img/meteo/lune.webp" width="100" height="100"';
-    return '<svg class="fm-lune" data-part="' + Math.round(part * 100) + '" viewBox="0 0 100 100" style="--halo:' + (part * .75).toFixed(2) + '"><defs><mask id="fm-m"><path d="' + eclaire + '" fill="#fff"' + (p.monte ? '' : ' transform="matrix(-1 0 0 1 100 0)"') + '/></mask></defs>' +
-      img + ' opacity=".12"/>' + img + ' mask="url(#fm-m)"/></svg>';
+    return '<svg class="fm-lune" data-part="' + Math.round(part * 100) + '" viewBox="0 0 100 100" style="--halo:' + (part * .75).toFixed(2) + ';--l:' + ([50, 44][Math.max(0, d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }).length - 9)] || 28) + 'px"><defs><mask id="fm-m"><path d="' + eclaire + '" fill="#fff"' + (p.monte ? '' : ' transform="matrix(-1 0 0 1 100 0)"') + '/></mask></defs>' +
+      '<circle cx="50" cy="50" r="48" fill="rgba(8,14,28,.55)" stroke="rgba(255,255,255,.3)" stroke-width="1"/>' + img + ' opacity=".14"/>' + img + ' mask="url(#fm-m)" class="fm-clair"/></svg>';
+  }
+  /* « Dernier croissant, éclairée à 28 % » */
+  function nomLune(d) {
+    var p = phaseLune(d), part = Math.round((1 + Math.cos(p.i * Math.PI / 180)) * 50);
+    return (part < 2 ? 'Nouvelle lune' : part > 98 ? 'Pleine lune' : part >= 45 && part <= 55 ? (p.monte ? 'Premier quartier' : 'Dernier quartier') : part < 45 ? (p.monte ? 'Premier croissant' : 'Dernier croissant') : (p.monte ? 'Lune gibbeuse croissante' : 'Lune gibbeuse décroissante')) + ', éclairée à ' + part + ' %';
   }
   function boutonMeteo() {
     var l = lieu(), m = Live.meteo.lire(l.cle);
@@ -1248,7 +1256,7 @@
     if (ui.panel === 'meteo') {
       var l = lieu(), m = Live.meteo.lire(l.cle);
       return '<div class="panneau droit" role="dialog" aria-label="Météo et position"><h2>' + esc(l.nom) + '</h2>' +
-        (m ? '<div><b>' + m.t + '°</b> · ' + m.temps + '<br>min ' + m.min + '° · max ' + m.max + '°</div>' : '<div>Météo indisponible pour le moment.</div>') +
+        (m ? '<div><b>' + m.t + '°</b> · ' + m.temps + '<br>min ' + m.min + '° · max ' + m.max + '°</div>' : '<div>Météo indisponible pour le moment.</div>') + '<div>' + nomLune(new Date()) + '</div>' +
         '<button class="bleu" data-act="maposition">' + (state.geo ? 'Actualiser ma position' : 'Utiliser ma position') + '</button>' +
         '<form class="rang" data-act="ville"><input id="ville" aria-label="Choisir une ville" placeholder="Ou choisir une ville" maxlength="60" autocomplete="off"><button class="bleu" type="submit">OK</button></form>' +
         (ui.msg ? '<div class="note">' + esc(ui.msg.text) + '</div>' : '') +
@@ -1476,7 +1484,7 @@
     if (!liste.some(function (m) { return m.id === ui.recapMed; })) ui.recapMed = liste[0].id;
     var r = L.recap(state, ui.recapMed, ui.recapDays, new Date());
     var choix = '<div class="deux">' + [7, 30].map(function (n) { return '<button class="bascule' + (ui.recapDays === n ? ' on' : '') + '" aria-pressed="' + (ui.recapDays === n) + '" data-act="periode" data-arg="' + n + '">' + n + ' jours</button>'; }).join('') + '</div>' +
-      '<div class="rang">' + liste.map(function (m) { return '<button class="choix' + (ui.recapMed === m.id ? ' on' : '') + '" aria-pressed="' + (ui.recapMed === m.id) + '" data-act="recapmed" data-arg="' + m.id + '">' + esc(m.name) + '</button>'; }).join('') + '</div>';
+      (liste.length > 1 ? '<h2>Quel médicament ?</h2>' : '') + '<div class="rang">' + liste.map(function (m) { return '<button class="choix' + (ui.recapMed === m.id ? ' on' : '') + '" aria-pressed="' + (ui.recapMed === m.id) + '" data-act="recapmed" data-arg="' + m.id + '">' + esc(m.name) + '</button>'; }).join('') + '</div>';
     var corps;
     if (!r.days.length) corps = '<div class="boite large">Le récap commence demain : il compte les journées terminées.</div>';
     else {
@@ -1489,7 +1497,7 @@
         '<small>✗ = rien n’a été noté</small>';
     }
     return page('Mon récap', 'Les journées terminées.', choix + corps +
-      (r.days.length ? '<button class="secondaire" data-act="voir" data-arg="medecin">Récap pour le médecin (PDF)</button>' : '') + retour());
+      (r.days.length ? '<button class="secondaire" data-act="recappdf" data-arg="' + ui.recapMed + '">Récap pour le médecin (PDF)' + (liste.length > 1 ? ' : ' + esc(med(ui.recapMed).name) : '') + '</button>' : '') + retour());
   }
 
   /* ---------- historique ---------- */
@@ -1788,7 +1796,7 @@
   function preparerPDF() {
     var el = document.querySelector('.medecin'), vue = ui.view;
     if (!el || typeof BlessPDF === 'undefined') { ui.pdf = { vue: vue, etat: 'erreur' }; return render(); }
-    var bio = vue === 'bioimprimer', nom = (bio ? 'BLESS-suivi-thyroide-' : 'BLESS-suivi-prises-') + today() + '.pdf';
+    var bio = vue === 'bioimprimer', nom = (bio ? 'BLESS-suivi-thyroide-' : 'BLESS-suivi-prises-' + (pdfMeds().length === 1 && actifs().length > 1 ? pdfMeds()[0].name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') + '-' : '')) + today() + '.pdf';
     ui.pdf = { vue: vue, etat: 'prep' }; render();
     el = document.querySelector('.medecin');
     BlessPDF.depuis(el, nom, bio ? 'Suivi biologique thyroidien' : 'Suivi des prises', bio ? null : { filigrane: 'BLESS', pied: 'BLESS · Suivi des prises' }).then(function (f) {
@@ -1805,8 +1813,19 @@
       '<circle cx="38" cy="38" r="' + r + '" fill="none" stroke="' + coul + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (c * pc / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 38 38)"/>' +
       '<text x="38" y="43" text-anchor="middle" font-size="17" font-weight="800" fill="#0B2559">' + pc + '%</text></svg>';
   }
+  /* mc-90 : médicaments mis dans le PDF. ui.pdfMeds = null (tous) ou la liste des id choisis. */
+  function pdfMeds() {
+    var l = actifs(), c = ui.pdfMeds ? l.filter(function (m) { return ui.pdfMeds.indexOf(m.id) >= 0; }) : l;
+    return c.length ? c : l;
+  }
+  function choixPdf() {
+    var l = actifs(), c = pdfMeds(), tous = c.length === l.length, gele = ui.pdf && ui.pdf.etat === 'prep' ? ' disabled' : '';
+    if (l.length < 2) return '';
+    function b(id, nom, on) { return '<button class="choix' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pdfmed" data-arg="' + id + '"' + gele + '>' + (on ? '✓ ' : '') + esc(nom) + '</button>'; }
+    return '<div class="ecran-seul choix-pdf"><b>Médicaments dans ce récap</b><div class="rang">' + b('', 'Tous', tous) + l.map(function (m) { return b(m.id, m.name, !tous && c.indexOf(m) >= 0); }).join('') + '</div><small>Touche un nom pour l’ajouter ou l’enlever.</small></div>';
+  }
   function vMedecin() {
-    var maintenant = new Date(), liste = actifs(), debut = null, fin = null;
+    var maintenant = new Date(), liste = pdfMeds(), debut = null, fin = null;
     var blocs = liste.map(function (m) {
       var r = L.recap(state, m.id, 30, maintenant), v = version(m);
       if (!r.days.length) return '';
@@ -1831,7 +1850,7 @@
         }).join('') + '</table></section>';
     }).join('');
     var patient = state.bio && state.bio.nom ? state.bio.nom : '';
-    return '<div class="ecran page medecin rapport"><div class="feuille">' +
+    return '<div class="ecran page medecin rapport">' + choixPdf() + '<div class="feuille">' +
       '<div class="r-entete"><img src="img/icone-192.png" alt="" class="r-logo"><div class="r-titres"><small>BLESS · Suivi des médicaments</small><h1>Suivi des prises</h1>' +
         '<p>' + (patient ? 'Patient : <b>' + esc(patient) + '</b> · ' : '') + '30 derniers jours' + (debut ? ' · du ' + dateCourte(debut) + ' au ' + dateCourte(fin) : '') + '</p></div>' +
         '<div class="r-date"><small>Édité le</small><b>' + dateCourte(L.dayKey(maintenant)) + '</b><span>' + maintenant.getFullYear() + '</span></div></div>' +
@@ -4308,7 +4327,7 @@
     placerCours();
   }
   /* Version de cette page : le même numéro que VERSION dans sw.js (vérifié par tests/sw.test.js). Avant mc-85, on lisait le plus ancien cache : un reste mal effacé affichait un vieux numéro. */
-  var VERSION_APP = 89, resteVu = false;
+  var VERSION_APP = 90, resteVu = false;
   function lireVersion() {
     ui.version = VERSION_APP;
     /* Restes d'anciennes versions que l'iPhone n'a pas fini d'effacer. */
@@ -4862,6 +4881,16 @@
     },
     periode: function (n) { ui.recapDays = Number(n); render(); },
     recapmed: function (id) { ui.recapMed = id; render(); },
+    recappdf: function (id) { ui.pdfMeds = [id]; ouvrir('medecin'); },
+    pdfmed: function (id) {
+      if (ui.pdf && ui.pdf.etat === 'prep') return;
+      var l = actifs(), c = pdfMeds().map(function (m) { return m.id; });
+      if (!id) ui.pdfMeds = null;
+      else if (c.length === l.length) ui.pdfMeds = [id];
+      else if (c.indexOf(id) < 0) ui.pdfMeds = c.concat(id);
+      else if (c.length > 1) ui.pdfMeds = c.filter(function (x) { return x !== id; });
+      ui.pdf = null; render();
+    },
     corriger: function (id) { ui.edit = id; ui.sure = null; ui.msg = null; render(); },
     garder: function (id) {
       var e = state.entries.find(function (x) { return x.id === id; });

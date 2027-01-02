@@ -819,6 +819,7 @@ a.notif { text-decoration: none; }
 /* ---------- mc-33 : récap pour le médecin, mis en page ---------- */
 .rapport .feuille { background: #fff; color: #14213D; border-radius: 18px; padding: 18px 16px 14px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
 .rapport .feuille * { color: inherit; }
+.choix-pdf { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--boite); border: 1.5px solid var(--bord); }
 .r-entete { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 3px solid #1D5FD1; }
 .r-logo { width: 52px; height: 52px; border-radius: 13px; flex: none; }
 .r-titres { flex: 1; min-width: 0; }
@@ -1067,7 +1068,12 @@ b.util-n { display: block; font-size: 28px; }
 .ligne-date .titre.voilee:has(.fond-meteo) > :not(.fond-meteo) { position: relative; z-index: 1; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 10px rgba(0, 0, 0, .55); }
 .ligne-date .titre.voilee:has(.fond-meteo) .hijri { font-weight: 600; }
 .ligne-date .titre.voilee:has(.fond-meteo) .ferie { background: rgba(0, 0, 0, .5); }
-@media (max-width: 385px) { .ligne-date .fm-lune { width: 26px; height: 26px; } }
+/* mc-90 : la lune du soir, aussi grande que la date le permet, voilée par mauvais temps */
+.ligne-date .fm-lune { top: 7px; width: var(--l); height: var(--l); } .fm-clair { filter: brightness(1.45); }
+.ligne-date .fm-pluie .fm-lune, .ligne-date .fm-neige .fm-lune, .ligne-date .fm-orage .fm-lune, .ligne-date .fm-brouillard .fm-lune { opacity: .85; }
+.ligne-date .titre.voilee .hijri { font-size: 12.3px; letter-spacing: -.015em; }
+@media (max-width: 385px) { .ligne-date .fm-lune { top: 5px; right: 6px; width: calc(var(--l) * .76); height: calc(var(--l) * .76); } }
+@media (min-width: 900px) { .ligne-date .fm-lune { top: 10px; right: 14px; width: 62px; height: 62px; } }
 /* v2 : cloche, glisser à gauche pour retirer, ✕ discret */
 .notif-w { position: relative; overflow: hidden; border-radius: 14px; }
 .notif-w > .notif { position: relative; z-index: 1; transition: transform .18s ease; width: 100%; }
@@ -1331,7 +1337,7 @@ select.choix { width: auto; max-width: 100%; appearance: auto; font-size: 13px; 
 .lv-lune[hidden] { display: none !important; } .lv-e-haut .lv-lune.on { width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 22px; background: var(--c-pan); font-size: 14px; } .lv-lune.on svg { width: 18px; height: 18px; fill: currentColor; } .lv-durees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .lv-durees button { min-height: 52px; border: 0; border-radius: 26px; background: var(--c-pan); color: var(--c-enc); font-size: 16px; font-weight: 700; cursor: pointer; }
 .lv-e-titre { flex: 1; min-width: 0; min-height: 50px; padding: 0 6px 0 4px; display: flex; align-items: center; gap: 12px; text-align: left; } .lv-e-titre > span:last-child { min-width: 0; } .lv-e-titre b, .lv-e-titre small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lv-e-titre b { font-size: 15px; } .lv-e-titre small { font-size: 12.5px; color: var(--c-doux); }
 .lv-paroles { flex: 1; min-height: 0; position: relative; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 20px max(22px, calc(50% - 390px)) 0; font-size: 25px; line-height: 1.25; font-weight: 750; letter-spacing: -.012em; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(transparent, #000 32px, #000 calc(100% - 56px), transparent); }
-.lv-paroles::after { content: ""; display: block; height: 45vh; } .lv-paroles::-webkit-scrollbar { display: none; } .lv-paroles p { margin: 0 0 17px; color: var(--c-dit); cursor: pointer; transition: color .25s; overflow-wrap: anywhere; } .lv-paroles p.on { color: var(--c-enc); } .lv-paroles p[lang=ar] { letter-spacing: 0; line-height: 1.6; }
+.lv-paroles::after { content: ""; display: block; height: 45vh; } .lv-paroles::-webkit-scrollbar { display: none; } .lv-paroles p { margin: 0 0 17px; color: var(--c-dit); cursor: pointer; transition: color .8s ease; overflow-wrap: anywhere; } .lv-paroles p.suite { color: color-mix(in srgb, var(--c-enc) 30%, var(--c-dit)); } .lv-paroles p.on { color: var(--c-enc); } .lv-paroles p[lang=ar] { letter-spacing: 0; line-height: 1.6; }
 .lv-pochette { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 6px; padding: 8px 22px; width: 100%; max-width: 520px; margin: 0 auto; text-align: center; } .lv-pochette > .lv-vign { width: auto; height: min(38vh, 300px); aspect-ratio: 2 / 3; border-radius: 9px; box-shadow: 0 26px 44px -16px rgba(0,0,0,.75); margin-bottom: 14px; } .lv-pochette > b { font-size: 19px; line-height: 1.25; } .lv-pochette > small { color: var(--c-doux); min-height: 1em; } .lv-pochette .lv-e-l { width: 100%; margin-top: 8px; text-align: left; } .lv-e-l > span { width: 58px; flex: none; }
 .lv-ecoute .lv-vit { max-width: none; } .lv-ecoute .lv-vit input { flex: 1; min-width: 0; margin: 0; } .lv-ecoute .lv-vit button { min-width: 58px; min-height: 44px; padding: 0; border-radius: 22px; background: var(--c-pan); font-weight: 700; font-size: 14.5px; }
 .lv-ecoute[data-vue=paroles] .lv-pochette, .lv-ecoute[data-vue=paroles] .lv-e-bas0, .lv-ecoute[data-vue=grand] .lv-paroles { display: none; } .lv-ecoute[data-vue=grand] .lv-e-titre { visibility: hidden; }
@@ -1345,7 +1351,6 @@ select.choix { width: auto; max-width: 100%; appearance: auto; font-size: 13px; 
 @media (max-height: 480px) { .lv-ecoute:not([hidden]) { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 312px; } .lv-e-haut { grid-column: 1 / 3; padding-top: 2px; } .lv-e-bas { align-self: center; padding: 0 16px 8px; } .lv-e-c button { min-width: 44px; } .lv-pochette { justify-content: flex-start; } .lv-pochette > .lv-vign { display: none; } .lv-panneau { max-height: 92%; } .lv-bas .lv-b, .lv-prog { height: 32px; min-height: 32px; } .lv-m-t { min-height: 46px; padding: 2px 0 2px 12px; } .lv-mini .lv-vign { height: 34px; width: 23px; } .lv-calque .lv-m-j { width: 40px; height: 40px; } .lv-mini { margin-bottom: 4px; } }
 @media (max-width: 360px) { .lv-haut .lv-vign { display: none; } .lv-titre { padding-left: 2px; } .lv-e-bas { padding-left: 16px; padding-right: 16px; } .lv-e-c button { min-width: 44px; } .lv-e-c .lv-pil { min-width: 54px; } .lv-pochette { padding-left: 14px; padding-right: 14px; } .lv-pochette > .lv-vign { height: 15vh; } .lv-pochette .lv-e-l:not(.lv-vit) > span { display: none; } .lv-e-seg button { font-size: 13px; padding: 0 4px; } .lv-pochette .lv-e-l { margin-top: 2px; } .lv-ecoute .lv-info2 { padding: 7px 12px; font-size: 13px; } .lv-calque .lv-seg button, .lv-calque .lv-seg select { font-size: 13px; padding: 0 4px; } }
 .lv-calque button:focus-visible, .cv-calque button:focus-visible, .cv-calque select:focus-visible, .lv-calque input:not([type=range]):focus-visible, .lv-calque input[type=range]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .lv-paroles p { transition: none; } }
 
 /* mc-68 : sur téléphone et tablette, le livre prend tout l'écran ; les commandes passent par-dessus */
 .lv-calque:not(.lv-tact) .lv-pied, .lv-voir, .lv-tact .lv-sortie { display: none; } .lv-bulle, .lv-copier { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); } .lv-bulle[hidden], .lv-copier[hidden] { display: none; }

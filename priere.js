@@ -159,5 +159,5 @@ window.Priere = (function () {
     return { nuit: true, fin: soleil(lieu, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12)).lever };
   }
 
-  return { nuit: nuit, NOMS: NOMS, VILLES: VILLES, proche: proche, auMaroc: auMaroc, jour: jour, charger: charger };
+  return { nuit: nuit, soleil: soleil, NOMS: NOMS, VILLES: VILLES, proche: proche, auMaroc: auMaroc, jour: jour, charger: charger };
 })();
